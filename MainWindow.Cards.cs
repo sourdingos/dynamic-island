@@ -71,6 +71,7 @@ public partial class MainWindow
     /// <summary>A card just shown stands under the island, below those that are there already, till it goes.</summary>
     private void Stand(SideToast card)
     {
+        card.Owner ??= this;   // over the island, also when it opens where the card is
         if (!_cards.Contains(card)) _cards.Add(card);
         if (_cardsKnown.Add(card))
             card.Gone += async () =>
@@ -88,7 +89,11 @@ public partial class MainWindow
     {
         if (_cards.Count == 0 || _cards.Any(c => c.IsMouseOver)) return;   // not away from under the pointer
         var at = AlarmCardPlace();
-        bool? above = null;
-        foreach (var c in _cards) (at, above) = c.Follow(at, above, slide);
+        var screen = SideToast.ScreenOf(at);
+        double tall = _cards.Sum(c => c.Step);
+        bool low = at.Bottom + tall > screen.Bottom, above = low && at.Top - tall >= screen.Top;
+        // no room on either side (a small screen, the island open): over its lower part
+        if (low && !above) at = new Rect(at.X, at.Y, at.Width, Math.Max(1, screen.Bottom - tall - at.Y));
+        foreach (var c in _cards) at = c.Follow(at, above, slide);
     }
 }

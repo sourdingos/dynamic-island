@@ -96,7 +96,15 @@ public partial class MainWindow
 
         // two of one minute and a timer: a card each, one under another, under the island also when it opens
         static Rect Pill(SideToast c) { var p = (FrameworkElement)c.Content; return new Rect(p.PointToScreen(new Point()), p.PointToScreen(new Point(p.ActualWidth, p.ActualHeight))); }
-        bool Apart() => _cards.Zip(_cards.Skip(1)).All(p => Pill(p.Second).Top > Pill(p.First).Bottom) && Pill(_cards[0]).Top > AlarmCardPlace().Bottom;
+        // under the island; on a screen too small for that, at its bottom, over the island. Never one over another, never behind
+        bool Apart()
+        {
+            var all = _cards.Select(Pill).ToList();
+            var screen = SideToast.ScreenOf(AlarmCardPlace());
+            bool OnTop(SideToast c) { var p = Pill(c); return Native.WindowFromPoint(new Native.POINT { X = (int)(p.Left + 20), Y = (int)(p.Top + p.Height / 2) }) == new System.Windows.Interop.WindowInteropHelper(c).Handle; }
+            return all.Zip(all.Skip(1)).All(p => p.Second.Top > p.First.Bottom) && all[^1].Bottom <= screen.Bottom + 1
+                && (all[0].Top > AlarmCardPlace().Bottom || all[^1].Bottom > screen.Bottom - 12) && _cards.All(OnTop);
+        }
         heard.Clear();
         Reminder milk = new() { Title = "Купить молоко", When = DateTime.Now.AddSeconds(-1) }, call = new() { Title = "Позвонить Ане", When = DateTime.Now.AddSeconds(-1) };
         _settings.Reminders.AddRange([milk, call]);
@@ -111,7 +119,7 @@ public partial class MainWindow
         Expand();
         await Task.Delay(1500);
         Desk(folder, "cards-open");
-        check($"the island opens: they stand under it ({AlarmCardPlace().Bottom:0}, the first from {Pill(_cards[0]).Top:0})", _cards.Count == 3 && Apart());
+        check($"the island opens: they stand under it ({AlarmCardPlace().Bottom:0}, the first from {Pill(_cards[0]).Top:0}, the last to {Pill(_cards[^1]).Bottom:0})", _cards.Count == 3 && Apart());
         var boxes = FindAll<Border>(HomeTiles).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Купить молоко").ToList();
         check("a box to tick on the widget", boxes.Count == 1);
         boxes[0].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });

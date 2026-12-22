@@ -156,24 +156,28 @@ public sealed class SideToast : Window
         _timer.Start();
     }
 
-    private static System.Drawing.Rectangle ScreenOf(Rect at) =>
+    internal static System.Drawing.Rectangle ScreenOf(Rect at) =>
         System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)at.X, (int)at.Y, (int)Math.Max(1, at.Width), (int)Math.Max(1, at.Height))).WorkingArea;
 
+    /// <summary>How much height it takes in a column of cards, with the gap before it (screen pixels).</summary>
+    public double Step => (ActualHeight - _pill.Margin.Top + 2) * VisualTreeHelper.GetDpi(this).DpiScaleY;
+
     /// <summary>
-    /// Under <paramref name="at"/> (screen pixels): the island, or the card above this one. Above it where there is no room
-    /// below, or where the others are (<paramref name="above"/>). Returns where its own pill is now, and on which side.
+    /// Under <paramref name="at"/> (screen pixels): the island, or the card above this one; or above it: where the others
+    /// are, by itself where there is room only there. Returns where its own pill is now.
     /// </summary>
     /// <param name="slide">It glides there (a card above it has gone); otherwise at once, with the island.</param>
-    public (Rect Pill, bool Above) Follow(Rect at, bool? above = null, bool slide = false)
+    public Rect Follow(Rect at, bool? above = null, bool slide = false)
     {
         var dpi = VisualTreeHelper.GetDpi(this);
         var screen = ScreenOf(at);
         double w = ActualWidth * dpi.DpiScaleX, h = ActualHeight * dpi.DpiScaleY, gap = 2 * dpi.DpiScaleX;
         double y = at.Bottom + gap;
-        bool up = above ?? y + h > screen.Bottom;
+        double mx = _pill.Margin.Left * dpi.DpiScaleX, my = _pill.Margin.Top * dpi.DpiScaleY;   // (its shadow may go past the edge of the screen)
+        bool up = above ?? y + h - my > screen.Bottom && at.Top - gap - h + my >= screen.Top;
         if (up) y = at.Top - gap - h;
         double x = Math.Clamp(at.Left + at.Width / 2 - w / 2, screen.Left, Math.Max(screen.Left, screen.Right - w));
-        y = Math.Max(screen.Top, y);
+        y = Math.Clamp(y, screen.Top - my, Math.Max(screen.Top - my, screen.Bottom - h + my));
         _pill.RenderTransformOrigin = new Point(0.5, up ? 1 : 0);
         double left = x / dpi.DpiScaleX, top = y / dpi.DpiScaleY, was = Top;
         if (Math.Abs(Left - left) > 0.4) Left = left;
@@ -184,8 +188,7 @@ public sealed class SideToast : Window
             if (slide && !Motion.Reduced && was > -5000)
                 BeginAnimation(TopProperty, new DoubleAnimation(was, top, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
         }
-        double mx = _pill.Margin.Left * dpi.DpiScaleX, my = _pill.Margin.Top * dpi.DpiScaleY;
-        return (new Rect(x + mx, y + my, Math.Max(1, w - 2 * mx), Math.Max(1, h - 2 * my)), up);
+        return new Rect(x + mx, y + my, Math.Max(1, w - 2 * mx), Math.Max(1, h - 2 * my));
     }
 
     private void Answer(Action go)
