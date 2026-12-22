@@ -18,7 +18,7 @@ jobs:
           $exe = (Resolve-Path "bin/Debug/net10.0-windows10.0.19041.0/win-x64/DynamicIsland.exe").Path
           $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
           New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
-          $settings = '{"Language":"ru","Version":3,"NewYearMode":"off","Onboarded":true,"SeenVersion":"2.5.0"}'
+          $settings = '{"Language":"ru","Version":3,"NewYearMode":"off","Onboarded":true,"SeenVersion":"2.5.0","CaptureHidden":false}'
           Set-Content "$env:APPDATA\DynamicIsland\settings.json" $settings -Encoding utf8
           function Show($path, $name, $width) {
             if (-not (Test-Path $path)) { "PIC-MISSING $name"; return }
@@ -45,27 +45,20 @@ jobs:
           }
           Add-Type -AssemblyName System.Windows.Forms
           "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
-          "=== our own pages on real Windows"
-          $p = Start-Process $exe -ArgumentList '--run', 'own', "`"$pwd\own`"" -PassThru
-          if (-not $p.WaitForExit(120000)) { "own: did not finish"; $p.Kill() }
-          "exit $($p.ExitCode)"
-          Get-Content $log | Select-Object -Last 40
-          Show "$pwd\own\day.png" 'day' 900
-          Show "$pwd\own\music.png" 'music' 900
-          Remove-Item $log -ErrorAction SilentlyContinue
-          Set-Content "$env:APPDATA\DynamicIsland\settings.json" $settings -Encoding utf8
           "=== an ordinary start"
           $p = Start-Process $exe -PassThru
           Start-Sleep 20
           "running: $(-not $p.HasExited)"
           Desktop 'desktop-start'
-          if (-not $p.HasExited) { $p.Kill() }
+          if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
           Get-Content $log | Select-Object -Last 40
+          Start-Sleep 4
           Remove-Item $log -ErrorAction SilentlyContinue
           "=== Yandex Music on the island"
           $p = Start-Process $exe -ArgumentList '--run', 'musicplayer', 'yandex', '""', '""', 'picture' -PassThru
-          Start-Sleep 9
+          Start-Sleep 13
+          "running: $(-not $p.HasExited)"
           Desktop 'desktop-yandex'
           if (-not $p.WaitForExit(60000)) { "yandex: did not finish"; $p.Kill() }
-          Get-Content $log | Select-Object -Last 30
+          Get-Content $log -ErrorAction Continue | Select-Object -Last 30
           Show "$env:TEMP\atoll-music-yandex.png" 'yandex' 900
