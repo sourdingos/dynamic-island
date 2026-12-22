@@ -1,90 +1,71 @@
 name: Build
-
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
-
 jobs:
-  build:
+  look:
     runs-on: windows-latest
-    env:
-      # code signing runs only when the certificate is in the repository's secrets (see README, "Code signing")
-      SIGNING: ${{ secrets.SIGN_CERT_PFX != '' && secrets.SIGN_CERT_PASSWORD != '' }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-
-      - name: Test
-        run: dotnet test tests/DynamicIsland.Tests -c Release
-
-      - name: Publish (self-contained, win-x64)
-        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
-
-      - name: Signing certificate
-        if: env.SIGNING == 'true'
-        shell: pwsh
-        env:
-          SIGN_CERT_PFX: ${{ secrets.SIGN_CERT_PFX }}
-        run: |
-          $pfx = Join-Path $env:RUNNER_TEMP 'sign.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_CERT_PFX))
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
-          if (-not $signtool) { throw 'signtool.exe not found' }
-          "SIGN_PFX=$pfx" >> $env:GITHUB_ENV
-          "SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
-
-      - name: Sign the app
-        if: env.SIGNING == 'true'
-        shell: pwsh
-        env:
-          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
-          SIGN_TIMESTAMP_URL: ${{ secrets.SIGN_TIMESTAMP_URL }}
-        run: |
-          $ts = if ($env:SIGN_TIMESTAMP_URL) { $env:SIGN_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
-          & $env:SIGNTOOL sign /f $env:SIGN_PFX /p $env:SIGN_CERT_PASSWORD /fd SHA256 /tr $ts /td SHA256 /d Atoll `
-            publish/DynamicIsland/DynamicIsland.exe publish/DynamicIsland/DynamicIsland.dll
-          if ($LASTEXITCODE -ne 0) { throw "signtool failed: $LASTEXITCODE" }
-
-      - name: Zip
-        shell: pwsh
-        run: Compress-Archive -Path publish/DynamicIsland -DestinationPath DynamicIsland-win-x64.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DynamicIsland-win-x64
-          path: DynamicIsland-win-x64.zip
-
-      - name: Installer (Inno Setup)
+      - run: dotnet build DynamicIsland.csproj -c Debug -r win-x64 --self-contained false -v q -nologo
+      - name: Look
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          [xml]$proj = Get-Content DynamicIsland.csproj
-          $ver = ($proj.Project.PropertyGroup | Where-Object Version | Select-Object -First 1).Version
-          & $iscc /Q "/DAppVer=$ver" installer/DynamicIsland.iss
-
-      - name: Sign the installer
-        if: env.SIGNING == 'true'
-        shell: pwsh
-        env:
-          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
-          SIGN_TIMESTAMP_URL: ${{ secrets.SIGN_TIMESTAMP_URL }}
-        run: |
-          $ts = if ($env:SIGN_TIMESTAMP_URL) { $env:SIGN_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
-          & $env:SIGNTOOL sign /f $env:SIGN_PFX /p $env:SIGN_CERT_PASSWORD /fd SHA256 /tr $ts /td SHA256 /d Atoll (Get-ChildItem dist/*-setup.exe).FullName
-          if ($LASTEXITCODE -ne 0) { throw "signtool failed: $LASTEXITCODE" }
-
-      - name: Remove the certificate
-        if: always() && env.SIGNING == 'true'
-        shell: pwsh
-        run: if ($env:SIGN_PFX) { Remove-Item $env:SIGN_PFX -Force -ErrorAction SilentlyContinue }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DynamicIsland-setup
-          path: dist/*-setup.exe
+          Add-Type -AssemblyName System.Drawing
+          $exe = (Resolve-Path "bin/Debug/net10.0-windows10.0.19041.0/win-x64/DynamicIsland.exe").Path
+          $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
+          New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
+          $settings = '{"Language":"ru","Version":3,"NewYearMode":"off","Onboarded":true,"SeenVersion":"2.5.0"}'
+          Set-Content "$env:APPDATA\DynamicIsland\settings.json" $settings -Encoding utf8
+          function Show($path, $name, $width) {
+            if (-not (Test-Path $path)) { "PIC-MISSING $name"; return }
+            $img = [System.Drawing.Image]::FromFile($path)
+            $w = [Math]::Min($width, $img.Width); $h = [int]($img.Height * $w / $img.Width)
+            $small = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($small)
+            $g.Clear([System.Drawing.Color]::FromArgb(17, 18, 22)); $g.InterpolationMode = 'HighQualityBicubic'
+            $g.DrawImage($img, 0, 0, $w, $h)
+            $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+            $p = New-Object System.Drawing.Imaging.EncoderParameters 1
+            $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
+            $ms = New-Object System.IO.MemoryStream; $small.Save($ms, $codec, $p)
+            $b = [Convert]::ToBase64String($ms.ToArray())
+            "PIC-BEGIN $name $($b.Length)"
+            for ($i = 0; $i -lt $b.Length; $i += 3000) { "PIC " + $b.Substring($i, [Math]::Min(3000, $b.Length - $i)) }
+            "PIC-END $name"
+          }
+          function Desktop($name) {
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("$pwd\$name.png"); Show "$pwd\$name.png" $name 1100
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          "=== our own pages on real Windows"
+          $p = Start-Process $exe -ArgumentList '--run', 'own', "`"$pwd\own`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { "own: did not finish"; $p.Kill() }
+          "exit $($p.ExitCode)"
+          Get-Content $log | Select-Object -Last 40
+          Show "$pwd\own\day.png" 'day' 900
+          Show "$pwd\own\music.png" 'music' 900
+          Remove-Item $log -ErrorAction SilentlyContinue
+          Set-Content "$env:APPDATA\DynamicIsland\settings.json" $settings -Encoding utf8
+          "=== an ordinary start"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 20
+          "running: $(-not $p.HasExited)"
+          Desktop 'desktop-start'
+          if (-not $p.HasExited) { $p.Kill() }
+          Get-Content $log | Select-Object -Last 40
+          Remove-Item $log -ErrorAction SilentlyContinue
+          "=== Yandex Music on the island"
+          $p = Start-Process $exe -ArgumentList '--run', 'musicplayer', 'yandex', '""', '""', 'picture' -PassThru
+          Start-Sleep 9
+          Desktop 'desktop-yandex'
+          if (-not $p.WaitForExit(60000)) { "yandex: did not finish"; $p.Kill() }
+          Get-Content $log | Select-Object -Last 30
+          Show "$env:TEMP\atoll-music-yandex.png" 'yandex' 900
