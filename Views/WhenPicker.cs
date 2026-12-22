@@ -153,7 +153,7 @@ public sealed class WhenPicker : Grid
         var monday = new DateTime(2024, 1, 1);
         for (int i = 0; i < 7; i++)
         {
-            var d = new TextBlock { Text = Loc.Culture.DateTimeFormat.GetShortestDayName(monday.AddDays(i).DayOfWeek), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
+            var d = new TextBlock { Text = DayName(monday.AddDays(i).DayOfWeek), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
             d.SetResourceReference(TextBlock.ForegroundProperty, "Fg3");
             _days.Children.Add(d);
         }
@@ -162,6 +162,14 @@ public sealed class WhenPicker : Grid
         for (int n = 1; n <= days; n++) _days.Children.Add(Day(_month.AddDays(n - 1), today));
         // always six weeks high: the page under it doesn't jump from month to month
         for (int i = _days.Children.Count; i < 49; i++) _days.Children.Add(new Border { Height = DaySize - 4 });
+    }
+
+    /// <summary>"пн": Windows' shortest name is one letter ("П", and Friday the same).</summary>
+    internal static string DayName(DayOfWeek day)
+    {
+        var f = Loc.Culture.DateTimeFormat;
+        string shortest = f.GetShortestDayName(day), usual = f.GetAbbreviatedDayName(day).TrimEnd('.');
+        return shortest.Length < 2 && usual.Length <= 3 ? usual : shortest;
     }
 
     private Border Day(DateTime day, DateTime today)

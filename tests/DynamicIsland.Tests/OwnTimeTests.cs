@@ -176,6 +176,14 @@ public class OwnTimeTests
     [InlineData("2026-12-22 08:45", "2026-12-22 09:00")]
     public void A_new_reminder_starts_from_the_next_hour(string now, string at) => Assert.Equal(D(at), WhenPicker.NextHour(D(now)));
 
+    [Fact]
+    public void Every_day_of_the_week_has_a_name_of_its_own()   // Windows' shortest: "П" for Monday and for Friday
+    {
+        var names = Enum.GetValues<DayOfWeek>().Select(WhenPicker.DayName).ToList();
+        Assert.Equal(7, names.Distinct().Count());
+        Assert.All(names, n => Assert.InRange(n.Length, 1, 3));
+    }
+
     // ---------------------------------------------------------------- the sounds
 
     [Fact]
