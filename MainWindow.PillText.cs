@@ -104,6 +104,7 @@ public partial class MainWindow
     /// <summary>The pill's own line shows one of these values: the island keeps it fresh (the load is read only then).</summary>
     private bool PillWants(params string[] keys)
     {
+        if (MiniWants(keys)) return true;   // a small part shows it
         if (_settings.PillClock != "custom") return false;
         var f = Look("clock.format");
         foreach (var k in keys) if (f.Contains("{" + k + "}", StringComparison.Ordinal)) return true;

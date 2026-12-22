@@ -66,6 +66,7 @@
           </MenuItem>
           <MenuItem Header="Настроить главную…" Click="HomeEdit_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Изменить размер…" Click="EditSize_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE740;"/></MenuItem.Icon></MenuItem>
+          <MenuItem Header="Капсула и кружочки…" Click="MiniEdit_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xECC8;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Ателье…" Click="Atelier_Click" ToolTip="Alt+клик по части острова"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE771;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Выровнять по центру" Click="ResetPosition_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE8E3;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Сменить тему" InputGestureText="Ctrl+Alt+T" Click="ToggleTheme_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE790;"/></MenuItem.Icon></MenuItem>
@@ -164,6 +165,8 @@
             <Border x:Name="MiniArt" Width="22" Height="22" CornerRadius="7" Margin="6,0,0,0" Background="{DynamicResource ChipBg}"
                     Visibility="Collapsed"/>
             <Ellipse x:Name="RecDot" Width="10" Height="10" Fill="{DynamicResource Danger}" Visibility="Collapsed"/>
+            <!-- (own) the user's small parts (MainWindow.Sides.cs) -->
+            <StackPanel x:Name="PillPartsLeft" Orientation="Horizontal" VerticalAlignment="Center"/>
           </StackPanel>
 
           <TextBlock x:Name="CompactTime" Grid.Column="1" Text="00:00" FontSize="13" FontWeight="SemiBold"
@@ -180,6 +183,7 @@
                     Margin="0,0,6,0" Visibility="Collapsed">
               <TextBlock x:Name="UnreadText" FontSize="10.5" FontWeight="SemiBold" Foreground="White"/>
             </Border>
+            <StackPanel x:Name="PillPartsRight" Orientation="Horizontal" VerticalAlignment="Center"/>
           <Grid VerticalAlignment="Center">
             <StackPanel x:Name="CompactWeather" Orientation="Horizontal">
               <TextBlock x:Name="CompactWeatherIcon" FontFamily="{StaticResource SymbolFont}" FontSize="13"
@@ -1574,5 +1578,15 @@
         <v:SnowView x:Name="SnowLayer" Margin="-70,-24,-70,-120" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
     </Border>
+
+    <!-- (own) the user's circles beside the folded capsule (MainWindow.Sides.cs): not inside the island, or the cursor on them
+         would open it; as solid as it is, and going where it goes -->
+    <Grid x:Name="SidesHost" HorizontalAlignment="Center" VerticalAlignment="Top" Width="200" Height="36" Margin="0,8,0,0" IsHitTestVisible="False"
+          LayoutTransform="{Binding LayoutTransform, ElementName=Island}" Opacity="{Binding Opacity, ElementName=Island}" Visibility="{Binding Visibility, ElementName=Island}">
+      <Grid.RenderTransform>
+        <TranslateTransform X="{Binding X, ElementName=IslandShift}" Y="{Binding Y, ElementName=IslandShift}"/>
+      </Grid.RenderTransform>
+      <v:SidesPanel x:Name="Sides" Visibility="Hidden"/>
+    </Grid>
   </Grid>
 </Window>

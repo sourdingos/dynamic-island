@@ -143,6 +143,14 @@ public partial class MainWindow
         }
         else fill.Freeze();
         IslandShape.Fill = fill;
+
+        // the circles beside it: as the folded island is, only denser where it has a blurred picture under it, and they have not
+        double side = photo ? 0.8 : liquid ? Math.Max(LiquidAlpha(), 0.62) : pane ? Math.Max(MatteGlass ? LiquidAlpha() : ClearAlpha(), 0.55) : overPicture ? Math.Max(tint, 0.88) : 1;
+        var plate = A(side);
+        if (FindResource("SidePlate") is SolidColorBrush had && had.Color == plate) return;
+        var plates = new SolidColorBrush(plate);
+        plates.Freeze();
+        Resources["SidePlate"] = plates;
     }
 
     private bool? _excluded;

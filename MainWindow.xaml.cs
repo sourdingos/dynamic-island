@@ -191,6 +191,7 @@ public partial class MainWindow : Window
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
+        Safely("small parts", BuildMinis);   // after the control centre: its switches are among them
 
         OnTick();
         _tick.Start();
@@ -3629,6 +3630,8 @@ public partial class MainWindow : Window
         if (_hShrinking && shownH < _h.Target) shownH = _h.Target - 8 * Math.Tanh((_h.Target - shownH) / 8);
         Island.Height = Math.Max(10, shownH);
         if (_garlandShown) StretchGarland();
+        if (!_split.IsSettled && _sidesShown) PlaceSides();   // the second bubble comes out: the circles make room for it
+        else if (!_sidesShown && AtItsSize) SyncSides();
         ShiftIsland();
         FollowEdge();   // near the screen's edge (or attached to one) the island opens inward: the window moves with its size
 
@@ -3919,6 +3922,7 @@ public partial class MainWindow : Window
         }, r, r);
         if (!_rendering) UpdateShape(false);
         PlaceCards();
+        if (_sidesShown) PlaceSides();
     }
 
     // ================================================================ modes
@@ -3936,8 +3940,9 @@ public partial class MainWindow : Window
             CompactView.Visibility = vis;
             // what the content needs, plus what the user pulled the edge out (or in) by
             // (a sung line may be long: the island goes as wide as it needs, up to what fits beside the screen centre)
-            double max = Karaoke.Visibility == Visibility.Visible ? 760 : 440;
-            return Math.Max(Vertical ? 100 : 140, Math.Clamp(need + 8, Vertical ? 100 : 200, max) + Math.Clamp(_settings.PillExtra, PillExtraMin, PillExtraMax));
+            double max = Karaoke.Visibility == Visibility.Visible ? 760 : _pillMinis.Count > 0 ? 560 : 440;
+            double min = Vertical ? 100 : _settings.PillClock == "none" ? 120 : 200;   // without a clock only what is on it counts
+            return Math.Max(Math.Min(min, 140), Math.Clamp(need + 8, min, max) + Math.Clamp(_settings.PillExtra, PillExtraMin, PillExtraMax));
         }
     }
 
@@ -4033,7 +4038,7 @@ public partial class MainWindow : Window
         }
 
         MorphTo(TargetSize(mode));
-        if (mode != old) GarlandTick();   // after the new size is set: what hangs round the pill goes at once, and comes back when the island is there
+        if (mode != old) { GarlandTick(); SyncSides(); }   // after the new size is set: what is round the pill goes at once, and comes back when the island is there
         UpdateEyesVisibility();
         ApplyGlass();
     }
@@ -4346,6 +4351,7 @@ public partial class MainWindow : Window
         if (_mode != Mode.Compact && _mode != Mode.Claude) SetMode(Mode.Compact);
         _hidden = true;
         GarlandTick();
+        SyncSides();
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
         LeaveGhost(show: true);
         UpdateAuraVisibility();

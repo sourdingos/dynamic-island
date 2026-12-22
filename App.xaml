@@ -10,6 +10,8 @@
 
     <!-- Theme brushes: replaced at runtime by Theme.Apply (dark/light + island colour). -->
     <SolidColorBrush x:Key="IslandBg" Color="#000000"/>
+    <!-- the plates of the circles beside the capsule: as it is itself, see-through or not (MainWindow.Glass.cs) -->
+    <SolidColorBrush x:Key="SidePlate" Color="#000000"/>
     <SolidColorBrush x:Key="GlassRim" Color="#1FFFFFFF"/>
     <SolidColorBrush x:Key="GlassShine" Color="Transparent"/>
     <SolidColorBrush x:Key="TileBg" Color="#1A1A1D"/>

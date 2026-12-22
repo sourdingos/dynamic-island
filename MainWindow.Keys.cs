@@ -126,7 +126,7 @@ public partial class MainWindow
         _settings.Ghost = !_settings.Ghost;
         _settings.Save();
         GhostToggled?.Invoke();
-        Log.Write("see-through: " + (_settings.Ghost ? "on" : "off") + " (the key)");
+        Log.Write("see-through: " + (_settings.Ghost ? "on" : "off"));
         ShowToast(_settings.Ghost ? "\uED1A" : "\uE7B3", _settings.Ghost ? L.T("Остров прозрачный") : L.T("Остров обычный"),
             _settings.Ghost ? L.T("Клики проходят сквозь него") : _settings.ExpandOnHover ? L.T("Открывается под курсором") : L.T("Открывается по клику"), ms: 1800);
     }

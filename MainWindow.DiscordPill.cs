@@ -78,7 +78,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(1), ToolTip = L.T("Звонок в Discord · нажмите, чтобы открыть"),
             RenderTransformOrigin = new Point(0, 0.5), RenderTransform = new ScaleTransform(0.6, 0.6), Visibility = Visibility.Collapsed,
         };
-        _callPill.SetResourceReference(Border.BackgroundProperty, "IslandBg");
+        _callPill.SetResourceReference(Border.BackgroundProperty, "SidePlate");
         _callPill.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
         _callPill.MouseLeftButtonUp += (_, e) => { if (!e.Handled) FocusApp("Discord"); };
         _sideLayer.Children.Add(_callPill);
@@ -116,7 +116,7 @@ public partial class MainWindow
         // (the island is centred in its window, and the window's width doesn't change: nothing here moves by a
         // fraction of a pixel from frame to frame, so "is there room" gets one answer for the whole opening)
         double final = (_mode == Mode.Compact ? Island.ActualWidth : Math.Max(_w.Target, 1)) * UiScale;
-        double x = Math.Round(Root.ActualWidth / 2 + final / 2) + 10 + skip + SplitTaken;
+        double x = Math.Round(Root.ActualWidth / 2 + final / 2) + 10 + skip + SplitTaken + SidesTaken;
         if (x + size.Width > Root.ActualWidth - 4) return false;
         double pillH = 36 * UiScale;
         Canvas.SetLeft(e, x);

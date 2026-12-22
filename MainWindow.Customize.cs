@@ -424,10 +424,11 @@ public partial class MainWindow
         var right = new List<(string, string)> { ("weather", L.T("Погода")) };
         if (BatteryPercent() >= 0) right.Add(("battery", L.T("Батарея")));
         right.Add(("none", L.T("Ничего")));
+        IslandTopHost.Children.Add(MiniTile());
         IslandTopHost.Children.Add(SettingsTile(L.T("ПИЛЮЛЯ"),
             SettingsHint(L.T("Свёрнутый остров можно тянуть за край: вправо — шире, вниз — крупнее. То же — правым кликом по острову.")),
             buttons,
-            SettingsChoice(L.T("В центре"), "PillClock", [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата")), ("custom", L.T("Свой формат"))], () => _settings.PillClock, v => _settings.PillClock = v),
+            SettingsChoice(L.T("В центре"), "PillClock", [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата")), ("custom", L.T("Свой формат")), ("none", L.T("Ничего"))], () => _settings.PillClock, v => _settings.PillClock = v),
             SettingsChoice(L.T("Справа"), "PillRight", right.ToArray(), () => _settings.PillRight, v => _settings.PillRight = v),
             SettingsSwitch(L.T("12-часовой формат времени"), () => _settings.Clock12, v => _settings.Clock12 = v),
             SettingsSwitch(L.T("Показывать секунды"), () => _settings.ClockSeconds, v => _settings.ClockSeconds = v)));
@@ -527,7 +528,7 @@ public partial class MainWindow
         if (_hidden || _fullscreenHidden) { _idleDim = null; return; }
         int idle = Math.Clamp(_settings.IdleOpacity, 30, 100);
         if (QuietNight) idle = Math.Min(idle, 45);   // night: dimmer still
-        bool dim = idle < 100 && _mode == Mode.Compact && !Island.IsMouseOver && !_editMode && !_dragging
+        bool dim = idle < 100 && _mode == Mode.Compact && !Island.IsMouseOver && !Sides.IsMouseOver && !_editMode && !_dragging
                    && _reach.Target < 0.02 && !_recording.IsRecording && _demoMedia == null;
         double to = dim ? idle / 100.0 : 1;
         if (to == _idleDim) return;
@@ -549,6 +550,7 @@ public partial class MainWindow
             "timedate" => $"{time} · {now.ToString("ddd d", culture)}",
             "date" => now.ToString("ddd, d MMM", culture),
             "custom" => OwnClockText(now, culture, time) ?? time,
+            "none" => "",
             _ => time,
         };
     }

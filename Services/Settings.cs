@@ -17,6 +17,37 @@ public sealed class WidgetTodo
     public DateTime? DoneAt { get; set; }
 }
 
+/// <summary>(own) A small part of the folded capsule or in a circle beside it: what it is (MainWindow.Mini.cs), and how it looks.</summary>
+public sealed class MiniPart
+{
+    /// <summary>"mic", "cpu", "tab:TabMusic"…; "open:" and a path or an address: a program, a file, a folder, a site.</summary>
+    public string Id { get; set; } = "";
+    /// <summary>One of its looks ("icon", "ring", "num", "value", "graph", "name"…; "": the usual one where it stands).</summary>
+    public string Look { get; set; } = "";
+    /// <summary>A colour of the user's own, #RRGGBB ("": the part's).</summary>
+    public string Color { get; set; } = "";
+    /// <summary>The words of a part made of words.</summary>
+    public string Text { get; set; } = "";
+
+    public MiniPart Copy() => new() { Id = Id, Look = Look, Color = Color, Text = Text };
+}
+
+/// <summary>(own) The parts by where they stand: circles left and right of the capsule, and inside it, left and right of the clock.</summary>
+public sealed class MiniParts
+{
+    public List<MiniPart> Left { get; set; } = [];
+    public List<MiniPart> InLeft { get; set; } = [];
+    public List<MiniPart> InRight { get; set; } = [];
+    public List<MiniPart> Right { get; set; } = [];
+
+    [JsonIgnore] public IEnumerable<MiniPart> All => Left.Concat(InLeft).Concat(InRight).Concat(Right);
+    public MiniParts Copy() => new()
+    {
+        Left = Left.Select(p => p.Copy()).ToList(), InLeft = InLeft.Select(p => p.Copy()).ToList(),
+        InRight = InRight.Select(p => p.Copy()).ToList(), Right = Right.Select(p => p.Copy()).ToList(),
+    };
+}
+
 /// <summary>An outfit: the island's whole look under a name, put on by hand or by a rule (a program in front, hours).</summary>
 public sealed class IslandOutfit
 {
@@ -38,6 +69,8 @@ public sealed class IslandOutfit
     public string Accent { get; set; } = "";
     public string Aura { get; set; } = "aurora";
     public string Scene { get; set; } = "";
+    /// <summary>(own) The small parts on the capsule and beside it (null: saved before there were any, they stay as they are).</summary>
+    public MiniParts? Parts { get; set; }
     /// <summary>Put on while one of these programs is in front ("photoshop, steam").</summary>
     public string Apps { get; set; } = "";
     /// <summary>Put on from this hour to that one (-1: no hours).</summary>
@@ -138,6 +171,12 @@ public sealed class Settings
     public string PillClock { get; set; } = "time";
     /// <summary>The right side of the idle pill: "weather", "battery" or "none".</summary>
     public string PillRight { get; set; } = "weather";
+    /// <summary>(own) The small parts on the capsule and in the circles beside it.</summary>
+    public MiniParts Parts { get; set; } = new();
+    /// <summary>(own) Minutes the timer part starts with (its wheel changes them).</summary>
+    public int PartTimer { get; set; } = 5;
+    /// <summary>(own) How large the circles beside the capsule are (DIP; the capsule is 36).</summary>
+    public int SideSize { get; set; } = 32;
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];

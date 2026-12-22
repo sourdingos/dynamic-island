@@ -144,7 +144,7 @@ public partial class MainWindow
         FrameworkElement? el = Island.IsVisible ? Island : Handle.IsVisible ? Handle : null;
         if (el == null || PresentationSource.FromVisual(el) == null) return false;
         var r = new Rect(el.PointToScreen(new Point(0, 0)), el.PointToScreen(new Point(el.ActualWidth, el.ActualHeight)));
-        r.Inflate(120, 120);
+        r.Inflate(_sidesShown ? 340 : 120, 120);   // the circles beside it reach further
         return r.Contains(screen);
     }
 }

@@ -611,7 +611,7 @@ public partial class MainWindow
         var own = ClockFormatBox();
         own.Visibility = _settings.PillClock == "custom" ? Visibility.Visible : Visibility.Collapsed;
         return AtelierStack(
-            AtelierChoice(L.T("Показывает"), [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата")), ("custom", L.T("Свой формат"))], _settings.PillClock, "clock.show", v =>
+            AtelierChoice(L.T("Показывает"), [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата")), ("custom", L.T("Свой формат")), ("none", L.T("Ничего"))], _settings.PillClock, "clock.show", v =>
             {
                 _settings.PillClock = v;
                 own.Visibility = v == "custom" ? Visibility.Visible : Visibility.Collapsed;

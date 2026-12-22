@@ -23,6 +23,7 @@ public partial class MainWindow
         PillRight = _settings.PillRight, TabIcons = _settings.TabIcons, Character = _settings.Character, Font = _settings.Font,
         ThemeId = _settings.ThemeId, Dark = _settings.DarkTheme, Island = _settings.IslandColor, Accent = _settings.AccentColor,
         Aura = _settings.Aura, Scene = _settings.Scene,
+        Parts = _settings.Parts.Copy(),
     };
 
     /// <summary>The outfit on the island: its looks, its pill, its font, its theme (if it is another one).</summary>
@@ -42,6 +43,7 @@ public partial class MainWindow
         if (_settings.ThemeId != o.ThemeId || _settings.DarkTheme != o.Dark || _settings.IslandColor != o.Island
             || _settings.AccentColor != o.Accent || _settings.Aura != o.Aura || _settings.Scene != o.Scene)
             ApplyThemePreset(new ThemePreset(o.ThemeId, o.Name, o.Dark, o.Island, o.Accent, o.Aura, o.Scene));
+        if (o.Parts != null) { _settings.Parts = o.Parts.Copy(); BuildMinis(); RenderMiniEditor(); }
         _settings.Save();
         AtelierRefresh(all: true);
         UpdatePillRight();

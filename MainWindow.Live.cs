@@ -199,11 +199,14 @@ public partial class MainWindow
         CamDot.Visibility = _privacy.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UnreadBadge.Visibility = _unread > 0 ? Visibility.Visible : Visibility.Collapsed;
         UnreadText.Text = _unread > 99 ? "99+" : _unread.ToString();
-        if (text != null && text.Length > 18)   // keep the pill compact
+        bool longText = text != null && text.Length > 18;   // keep the pill compact
+        if (longText)
         {
             CompactWeather.Visibility = Visibility.Collapsed;
             if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed;
         }
+        PillPartsLeft.Visibility = PillPartsRight.Visibility = longText || _recording.IsRecording ? Visibility.Collapsed : Visibility.Visible;
+        UpdateMinis();
 
         if (_mode == Mode.Compact && !_hidden)
         {
@@ -348,6 +351,7 @@ public partial class MainWindow
 
         CheckCalendar();
         if (PillWants("net")) SampleNet();
+        FeedMinis();
         if (_slowCount % 2 == 1) CheckOutfitRules();
 
         if (_slowCount % 2 == 0 && _settings.MirrorNotifications) await Measure("notifications", PollNotificationsAsync);

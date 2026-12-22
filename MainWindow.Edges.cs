@@ -202,7 +202,9 @@ public partial class MainWindow
     /// <summary>What changes with the edge: the folded content turns upright on a side, and the island squeezes toward its edge.</summary>
     private void ApplyEdgeLayout()
     {
+        bool turned = _upright != Vertical;
         StandUpright(Vertical);
+        if (turned && IsLoaded) BuildMinis();   // the capsule's own parts stand another way, the circles beside it are gone (or back)
         Island.RenderTransformOrigin = _edge switch
         {
             Edge.Left => new Point(0, 0.5),
@@ -211,7 +213,7 @@ public partial class MainWindow
             _ => new Point(0.5, 0),
         };
         Island.Margin = new Thickness(0, IslandTopMargin, 0, 0);
-        ShadowHost.Margin = Island.Margin;
+        ShadowHost.Margin = SidesHost.Margin = Island.Margin;
         _bodyX.Snap(0); _bodyY.Snap(0); _leadX.Snap(0); _leadY.Snap(0);
         if (Island.ActualWidth > 0) Island_SizeChanged(this, null!);
         UpdateGlassFill();
