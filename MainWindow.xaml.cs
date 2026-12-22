@@ -213,7 +213,7 @@ public partial class MainWindow : Window
                 {
                     "music" => TabMusic, "weather" => TabWeather, "chat" => TabChat,
                     "timer" => TabTimer, "clip" => TabClip, "notes" => TabNotes,
-                    "calendar" => TabCalendar, "system" => TabSystem, "widgets" => TabWidgets,
+                    "calendar" => TabCalendar, "day" => TabDay, "system" => TabSystem, "widgets" => TabWidgets,
                     "settings" => TabSettings, _ => TabHome,
                 };
                 tab.IsChecked = true;
@@ -3035,6 +3035,7 @@ public partial class MainWindow : Window
                 if (action == "snowmotiontest") { await RunSnowMotionTestAsync(); return; }
                 if (action == "tailortest") { await RunTailorTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "ateliertest") { await RunAtelierTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "own") { await RunOwnTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "budnitest") { await RunBudniTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "headertest") { await RunHeaderTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "newyearshot") { await RunNewYearShotsAsync(args[r + 2], args.ElementAtOrDefault(r + 3) ?? "all"); return; }
@@ -3509,6 +3510,7 @@ public partial class MainWindow : Window
         _sideToast?.Close();
         ShutdownChat();
         ShutdownMusicPlayer();
+        _usage?.Save(wait: true);
         _settings.Save();
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
@@ -3934,9 +3936,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets, TabSettings];
+    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabDay, TabSystem, TabWidgets, TabSettings];
 
-    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, SystemPage, WidgetsPage, SettingsPage];
+    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, DayPage, SystemPage, WidgetsPage, SettingsPage];
 
     private FrameworkElement CurrentPage
     {
@@ -4129,6 +4131,7 @@ public partial class MainWindow : Window
         else if (TabNotes.IsChecked == true) RenderNotes();
         else if (TabCalendar.IsChecked == true) RenderCalendar();
         else if (TabTimer.IsChecked == true) RenderTimer();
+        else if (TabDay.IsChecked == true) { _dayBack = 0; RenderDay(); }
         else if (TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
         else if (TabWidgets.IsChecked == true) RenderWidgetsPage();
         Remeasure();
@@ -4656,7 +4659,7 @@ public partial class MainWindow : Window
 
     /// <param name="keep">A notification (a message, Claude, a timer, a download…), not an answer to what the user just
     /// did: it also goes on the Home page's stack, shown or not.</param>
-    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false, Color? glow = null)
+    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false, Color? glow = null, ImageSource? from = null)
     {
         Views.NotificationStack.Item? kept = null;
         if (keep)
@@ -4685,6 +4688,8 @@ public partial class MainWindow : Window
         }
         _toastKept = kept;
         ToastIcon.Text = glyph;
+        ToastFrom.Source = from;   // the messenger's logo on the sender's photo
+        ToastFrom.Visibility = from != null ? Visibility.Visible : Visibility.Collapsed;
         ToastTitle.Text = title;
         ToastText.Text = text ?? "";
         ToastText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;

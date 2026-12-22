@@ -44,6 +44,7 @@ public partial class MainWindow
         _timer.Finished += (title, text) =>
         {
             PlayChime();
+            CountTimer();
             if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
             {
                 if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
@@ -275,6 +276,7 @@ public partial class MainWindow
         _slowCount++;
         FocusMode.Tick();
         UiStep("slow tick");
+        WatchUsage();
         // the Downloads folder can sit on a sleeping or network drive: never wait for it on the UI thread
         if (!_downloadsBusy)
         {
@@ -442,12 +444,13 @@ public partial class MainWindow
         _settings.Save();
         var warm = (Brush)FindResource("Warm");
         void Open() => OpenTab(TabCalendar);
+        if (_mode == Mode.Expanded && TabNotes.IsChecked == true) RenderNotes();   // the bell of a note that has rung goes out
         var late = due.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
         PlayChime();
         foreach (var r in due.Except(late))
-            ShowToast("", L.T("Напоминание"), r.Title, Open, warm, ms: 8000, keep: true);
+            ShowToast("", L.T("Напоминание"), r.Title, () => OpenReminder(r), warm, ms: 8000, keep: true);
         if (late.Count == 1)
-            ShowToast("", L.F("Пропущено напоминание · {0}", late[0].When.ToString(late[0].When.Date == now.Date ? "HH:mm" : L.T("dd.MM в HH:mm"))), late[0].Title, Open, warm, ms: 10000, keep: true);
+            ShowToast("", L.F("Пропущено напоминание · {0}", late[0].When.ToString(late[0].When.Date == now.Date ? "HH:mm" : L.T("dd.MM в HH:mm"))), late[0].Title, () => OpenReminder(late[0]), warm, ms: 10000, keep: true);
         else if (late.Count > 1)
             ShowToast("", L.F("Пропущено напоминаний: {0}", late.Count), string.Join(" · ", late.Select(r => r.Title)), Open, warm, ms: 10000, keep: true);
     }

@@ -222,6 +222,7 @@ public partial class MainWindow
         NotifySwitch.IsChecked = _settings.MirrorNotifications;
         RefreshNotifyHint();
         NotifyAllSwitch.IsChecked = _settings.MirrorAllApps;
+        NotifyPhotoSwitch.IsChecked = _settings.SenderPictures;
         ColorBox.Text = _settings.IslandColor;
         HomeActionsChip.IsChecked = _settings.HomeActions;
         HomeMusicChip.IsChecked = _settings.HomeMusic;
@@ -346,6 +347,7 @@ public partial class MainWindow
         _settings.MirrorNotifications = NotifySwitch.IsChecked == true;
         RefreshNotifyHint();
         _settings.MirrorAllApps = NotifyAllSwitch.IsChecked == true;
+        _settings.SenderPictures = NotifyPhotoSwitch.IsChecked == true;
         _settings.Save();
     }
 

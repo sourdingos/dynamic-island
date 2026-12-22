@@ -42,7 +42,8 @@ public partial class MainWindow
         _unread++;
         if (FocusMode.IsOn && !important) return;   // quiet, only the counter grows
         bool hide = rule?.HideText == true;
-        Brush? badge = m.Logo != null ? new ImageBrush(m.Logo) { Stretch = Stretch.UniformToFill } : null;
+        var photo = hide || !_settings.SenderPictures ? null : m.Picture;   // text hidden for a stream: neither is the face shown
+        Brush? badge = (photo ?? m.Logo) is { } face ? new ImageBrush(face) { Stretch = Stretch.UniformToFill } : null;
         var color = rule != null && Theme.Parse(rule.Color) is Color own ? own : AppColor(m.App, m.Logo);
         string title = hide ? m.App : m.Title;
         string text = hide ? L.T("Новое сообщение") : string.IsNullOrEmpty(m.Body) ? m.App : m.Body;
@@ -52,7 +53,7 @@ public partial class MainWindow
         {
             FlashEdge(color);
             if (important) PlayChime();
-            ShowToast(m.Logo != null ? "" : "", title, text, () => FocusApp(m.App), badge, ms: ms, keep: true, glow: color);
+            ShowToast(badge != null ? "" : "", title, text, () => FocusApp(m.App), badge, ms: ms, keep: true, glow: color, from: photo != null ? m.Logo : null);
         });
     }
 

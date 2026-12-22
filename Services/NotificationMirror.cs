@@ -11,7 +11,8 @@ namespace DynamicIsland.Services;
 /// </summary>
 public sealed class NotificationMirror
 {
-    public sealed record Message(string App, string Title, string Body, BitmapImage? Logo);
+    /// <param name="Picture">The sender's photo, when the messenger put one in the notification (<see cref="ToastPictures"/>).</param>
+    public sealed record Message(string App, string Title, string Body, BitmapImage? Logo, BitmapImage? Picture = null);
 
     private static readonly string[] Messengers =
         ["telegram", "discord", "viber", "whatsapp", "signal", "slack", "teams", "skype", "vk", "messenger", "element", "zoom"];
@@ -141,7 +142,15 @@ public sealed class NotificationMirror
                 }
                 catch { logo = null; }
 
-                result.Add(new Message(app, title, body, logo));
+                BitmapImage? picture = null;
+                if (Settings.Current.SenderPictures)
+                {
+                    string id = "";
+                    try { id = n.AppInfo?.AppUserModelId ?? ""; } catch { /* a program without an id: its logo will do */ }
+                    picture = ToastPictures.Find(id, texts);
+                }
+
+                result.Add(new Message(app, title, body, logo, picture));
             }
             catch (Exception e) { Problem("a notification: " + e.GetType().Name + ": " + e.Message); }
         }

@@ -217,6 +217,7 @@ public partial class MainWindow
     /// <summary>The editor, or (chosen in Settings, or in a game) saved and copied with only the island's notice.</summary>
     private void ShotTaken(BitmapSource img, bool quick = false)
     {
+        CountShot();
         if (!quick && !_settings.ScreenshotQuick) { new ScreenshotEditor(img).Show(); return; }
         var path = CaptureService.SavePng(img);
         bool copied = false;

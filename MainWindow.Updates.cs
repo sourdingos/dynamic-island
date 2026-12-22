@@ -22,6 +22,12 @@ public partial class MainWindow
     {
         AutoUpdateSwitch.IsChecked = _settings.AutoUpdateCheck;
         if (AppPackage.IsPackaged) { UpdatesTile.Visibility = Visibility.Collapsed; return; }   // the Store updates it
+        if (!Updater.FromUpstream)
+        {
+            UpdateStatus.Text = L.F("Своя сборка {0}. Обновления оригинального Atoll отключены.", Updater.Display);
+            CheckUpdatesButton.Visibility = AutoUpdateSwitch.Visibility = Visibility.Collapsed;
+            return;
+        }
         RefreshUpdateUi();
         if (IsToolRun) return;   // no network checks while filming or rendering
         _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
@@ -35,6 +41,7 @@ public partial class MainWindow
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
+        if (!Updater.FromUpstream) return;
         if (!manual && !_settings.AutoUpdateCheck) return;
         if (manual) UpdateStatus.Text = L.T("Проверяю…");
         try

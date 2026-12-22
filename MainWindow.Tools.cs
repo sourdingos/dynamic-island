@@ -326,6 +326,7 @@ public partial class MainWindow
         e.Handled = true;
         if (text.Length == 0) return;
         NotesStore.Notes.Insert(0, new Note { Text = text });
+        OfferReminder(NotesStore.Notes[0]);
         NotesStore.Save();
         NewNoteBox.Clear();
         RenderNotes();
@@ -358,13 +359,14 @@ public partial class MainWindow
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
             var copy = new Views.CopyButton(null) { Style = (Style)FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Скопировать"), Text = () => note.Text };
             var del = new Button { Style = (Style)FindResource("IconButton"), Content = "", Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Удалить") };
-            del.Click += (_, _) => { NotesStore.Notes.Remove(note); _openNotes.Remove(note); NotesStore.Save(); RenderNotes(); };
+            del.Click += (_, _) => { NotesStore.Notes.Remove(note); _openNotes.Remove(note); ForgetNoteReminder(note); NotesStore.Save(); RenderNotes(); };
+            buttons.Children.Add(NoteBell(note));
             buttons.Children.Add(copy);
             buttons.Children.Add(del);
             Grid.SetColumn(buttons, 1);
             row.Children.Add(buttons);
 
-            var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(12, 9, 6, 9), Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand, Child = row };
+            var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(12, 9, 6, 9), Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand, Child = WithReminder(row, note) };
             // a click opens a long note in full (and folds it again)
             body.MouseLeftButtonUp += (_, _) =>
             {

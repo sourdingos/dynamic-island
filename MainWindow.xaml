@@ -206,6 +206,9 @@
             <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
+          <!-- on a sender's photo: which messenger it came from -->
+          <Image x:Name="ToastFrom" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,24,-4,0"
+                 IsHitTestVisible="False" Visibility="Collapsed"/>
           <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="ToastText" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
@@ -300,6 +303,7 @@
             <RadioButton x:Name="TabClip" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Буфер" Tag="&#xE77F;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabNotes" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Заметки" Tag="&#xE70B;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabCalendar" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Календарь" Tag="&#xE787;" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabDay" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Итоги дня" Tag="&#xE9D2;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabSystem" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Система" Tag="&#xE7FC;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabWidgets" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Виджеты" Tag="&#xE8A9;" Checked="Tab_Checked"/>
           </v:RubberStack>
@@ -847,7 +851,7 @@
               <TextBox x:Name="NewNoteBox" Style="{StaticResource SoftBox}" MinHeight="36" MaxHeight="150" AcceptsReturn="True"
                        TextWrapping="Wrap" VerticalScrollBarVisibility="Hidden" PreviewKeyDown="NewNoteBox_KeyDown"
                        TextChanged="NewNoteBox_TextChanged" MaxLength="100000"/>
-              <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Hidden">
+              <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Hidden" Margin="0,8,0,0">
                 <StackPanel x:Name="NotesList"/>
               </ScrollViewer>
             </StackPanel>
@@ -894,6 +898,9 @@
                 </StackPanel>
               </Border>
             </StackPanel>
+
+            <!-- ======== THE DAY IN NUMBERS (built in code: MainWindow.Usage.cs) ======== -->
+            <StackPanel x:Name="DayPage" Width="640" Visibility="Collapsed"/>
 
             <!-- ======== SYSTEM ======== -->
             <StackPanel x:Name="SystemPage" Width="600" Visibility="Collapsed">
@@ -1353,6 +1360,7 @@
                     <TextBlock Style="{StaticResource Caption}" Text="СООБЩЕНИЯ" Margin="0,0,0,10"/>
                     <CheckBox x:Name="NotifySwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Сообщения Telegram, Discord, Viber… на острове"/>
                     <CheckBox x:Name="NotifyAllSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Уведомления всех приложений, не только мессенджеров"/>
+                    <CheckBox x:Name="NotifyPhotoSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Фото отправителя вместо значка программы"/>
                     <TextBlock x:Name="NotifyHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,8" Visibility="Collapsed"/>
                   </StackPanel>
                 </Border>
@@ -1516,7 +1524,7 @@
                     <DockPanel>
                       <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource AccentPill}" Padding="14,7"
                               Visibility="Collapsed" Click="UpdateNow_Click"/>
-                      <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Margin="0,0,8,0" Padding="12,7"
+                      <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Margin="0,0,8,0" Padding="12,7"
                               Click="CheckUpdates_Click" Content="Проверить сейчас"/>
                       <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Margin="0,0,8,0" Padding="12,7"
                               Click="WhatsNew_Click" Content="Что нового"/>

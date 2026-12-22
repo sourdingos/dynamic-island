@@ -16,6 +16,13 @@ namespace DynamicIsland.Services;
 public static class Updater
 {
     public const string Repo = "Fuwni/dynamic-island-windows";
+
+    /// <summary>
+    /// Off in this build: it is our own, changed version. The original's installer would put the original in its place,
+    /// so the island never asks GitHub about it and never downloads or runs its installer.
+    /// </summary>
+    public static bool FromUpstream => false;
+
     public static string ReleasesPage => $"https://github.com/{Repo}/releases/latest";
 
     public sealed record UpdateInfo(Version Version, string Tag, string? SetupUrl, long SetupSize, string? Sha256, string PageUrl);

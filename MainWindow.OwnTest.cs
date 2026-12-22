@@ -1,0 +1,146 @@
+#if DEBUG   // a look at what this build adds: not in the release build
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using DynamicIsland.Services;
+
+namespace DynamicIsland;
+
+/// <summary>"--run own &lt;folder&gt;": pictures of the day page, notes with reminders and a message with the sender's photo, on made-up data.</summary>
+public partial class MainWindow
+{
+    private async Task RunOwnTestAsync(string folder)
+    {
+        BeginDemo();
+        Loc.Init("ru");
+        Directory.CreateDirectory(folder);
+        Island.IsHitTestVisible = false;
+        _settings.ExpandOnHover = false;
+        _settings.NewYearMode = "off";
+        _settings.Character = "eyes";
+        _pinnedOpen = true;
+        int bad = 0;
+        void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }
+
+        // ---- the day
+        _usage = new DayUsage(Path.Combine(folder, "usage-demo.json"));
+        TabDay.IsChecked = true;
+        Expand();
+        await Task.Delay(1500);
+        Snap(folder, "day-empty");
+        var today = DateTime.Today;
+        (string Key, string Name, int[] Minutes)[] apps =
+        [
+            ("chrome", "Google Chrome", [0, 34, 41, 12, 20, 8, 25]), ("telegram", "Telegram", [6, 9, 4, 12, 7, 10, 6]), ("code", "Visual Studio Code", [0, 0, 11, 38, 30, 0, 22]),
+            ("figma", "Figma", [0, 0, 0, 0, 0, 34, 5]), ("discord", "Discord", [0, 3, 0, 5, 0, 6, 0]), ("explorer", "Проводник", [1, 2, 1, 2, 1, 1, 1]),
+            ("yandexmusic", "Яндекс Музыка", [1, 0, 2, 0, 1, 1, 0]), ("calc", "Калькулятор", [0, 0, 1, 1, 0, 0, 0]), ("mspaint", "Paint", [0, 0, 0, 0, 0, 2, 0]), ("notepad", "Блокнот", [0, 0, 0, 1, 0, 0, 0]),
+        ];
+        for (int back = 0; back < 4; back++)
+            foreach (var a in apps)
+                for (int h = 0; h < a.Minutes.Length; h++)
+                    if (a.Minutes[h] > 0) _usage.Add(today.AddDays(-back).AddHours(9 + h + (h > 2 ? 1 : 0)), a.Key, a.Minutes[h] * (60 - back * 7), a.Name, @"C:\demo\" + a.Key + ".exe");
+        for (int i = 0; i < 23; i++) _usage.AddTrack(today);
+        for (int i = 0; i < 4; i++) _usage.AddShot(today);
+        _usage.AddTimer(today); _usage.AddTimer(today); _usage.AddQuiet(today, 4800);
+        RenderDay();
+        await Task.Delay(900);
+        Snap(folder, "day");
+        _dayBack = 1; RenderDay();
+        await Task.Delay(700);
+        Snap(folder, "day-yesterday");
+        _dayBack = 99; RenderDay();
+        Check("the oldest day is where the arrows stop", _dayBack == 3);
+
+        // ---- notes
+        TabNotes.IsChecked = true;
+        await Task.Delay(500);
+        var notes = NotesStore.Notes;
+        RemindOfNote(notes[1], today.AddDays(1).AddHours(9));
+        Check("a reminder knows its note", ReminderOf(notes[1]) != null && _settings.Reminders.Count(r => r.Note == notes[1].Id) == 1);
+        RemindOfNote(notes[1], today.AddDays(1).AddHours(19));
+        Check("a second one replaces the first", _settings.Reminders.Count(r => r.Note == notes[1].Id) == 1);
+        var fresh = new Note { Text = "Позвонить в сервис завтра в 9:30" };
+        notes.Insert(0, fresh);
+        OfferReminder(fresh);
+        RenderNotes();
+        await Task.Delay(900);
+        Check("a time in the text is offered", _noteOffer is { } o && o.When == today.AddDays(1).AddHours(9.5));
+        Snap(folder, "notes-offer");
+        RemindOfNote(fresh, _noteOffer!.Value.When);
+        Check("the notice leaves the time out: " + ReminderOf(fresh)?.Title, ReminderOf(fresh)?.Title == "Позвонить в сервис");
+        _noteAsking = notes[2]; RenderNotes();
+        await Task.Delay(900);
+        Snap(folder, "notes-when");
+        _noteAsking = null;
+
+        // a reminder rings: the notice opens its note
+        _pinnedOpen = false;
+        SetMode(Mode.Compact);
+        await Task.Delay(700);
+        _settings.RemindersRingOnce = true;
+        ReminderOf(fresh)!.When = DateTime.Now.AddSeconds(-1);
+        CheckReminders(DateTime.Now);
+        await Task.Delay(1200);
+        Check("it rings on the island", _mode == Mode.Toast && ToastText.Text == "Позвонить в сервис");
+        Snap(folder, "reminder");
+        TabHome.IsChecked = true;
+        _toastAction?.Invoke();
+        await Task.Delay(700);
+        Check("a click opens the note", TabNotes.IsChecked == true && _openNotes.Contains(fresh) && ReminderOf(fresh) == null);
+        ForgetNoteReminder(notes[2]);
+        SetMode(Mode.Compact);
+        await Task.Delay(900);
+
+        // ---- a message with the sender's photo
+        static BitmapImage Picture(Color a, Color b, string letter)
+        {
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawEllipse(new LinearGradientBrush(a, b, 60), null, new Point(48, 48), 48, 48);
+                var t = new FormattedText(letter, Loc.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 44, Brushes.White, 1);
+                dc.DrawText(t, new Point(48 - t.Width / 2, 48 - t.Height / 2));
+            }
+            var rtb = new RenderTargetBitmap(96, 96, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(dv);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            var ms = new MemoryStream(); enc.Save(ms); ms.Position = 0;
+            var img = new BitmapImage();
+            img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.StreamSource = ms; img.EndInit(); img.Freeze();
+            return img;
+        }
+        var logo = Picture(Color.FromRgb(0x2A, 0xAB, 0xEE), Color.FromRgb(0x22, 0x9E, 0xD9), "T");
+        var face = Picture(Color.FromRgb(0xFF, 0x8A, 0x5E), Color.FromRgb(0xBF, 0x5A, 0xF2), "А");
+        ShowNotice(new NotificationMirror.Message("Telegram", "Анна", "Привет! Ты сегодня свободен вечером?", logo, face));
+        await Task.Delay(1300);
+        Check("the sender's face with the messenger on it", ToastFrom.Visibility == Visibility.Visible && (ToastBadge.Background as ImageBrush)?.ImageSource == face);
+        Snap(folder, "message-photo");
+        SetMode(Mode.Compact);
+        await Task.Delay(700);
+        _settings.SenderPictures = false;
+        ShowNotice(new NotificationMirror.Message("Telegram", "Анна", "Привет! Ты сегодня свободен вечером?", logo, face));
+        await Task.Delay(1300);
+        Check("switched off: the logo", ToastFrom.Visibility != Visibility.Visible && (ToastBadge.Background as ImageBrush)?.ImageSource == logo);
+        _settings.SenderPictures = true;
+
+        // ---- settings
+        _pinnedOpen = true;
+        TabSettings.IsChecked = true;
+        Expand();
+        ShowSettingsPageOf(NotifyPhotoSwitch);
+        await Task.Delay(1200);
+        Snap(folder, "settings-messages");
+        ShowSettingsPageOf(UpdateStatus);
+        await Task.Delay(900);
+        Snap(folder, "settings-general");
+        Check("the original's updates are off: " + UpdateStatus.Text, UpdateStatus.Text.StartsWith("Своя сборка") && CheckUpdatesButton.Visibility != Visibility.Visible);
+        TabHome.IsChecked = true;
+        await Task.Delay(1500);
+        Snap(folder, "home");
+        Log.Write($"own: done, {bad} failed");
+        Application.Current.Shutdown();
+    }
+}
+#endif

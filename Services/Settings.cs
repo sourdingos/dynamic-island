@@ -57,6 +57,8 @@ public sealed class Reminder
     public string Title { get; set; } = "";
     public DateTime When { get; set; }
     public bool Notified { get; set; }
+    /// <summary>The note it was set on (<see cref="Services.Note.Id"/>), or "" for a reminder of its own.</summary>
+    public string Note { get; set; } = "";
 }
 
 public sealed class CustomTheme
@@ -253,6 +255,9 @@ public sealed class Settings
     public string TabIcons { get; set; } = "hover";
     public int Version { get; set; }
 
+    /// <summary>«Итоги дня»: the time in each program is counted (names only, kept on this PC).</summary>
+    public bool TrackUsage { get; set; } = true;
+
     // live activities & extras
     public bool GameStats { get; set; }
     /// <summary>The FPS pill only for the programs in <see cref="GameStatsApps"/>, not for every full-screen one.</summary>
@@ -261,6 +266,8 @@ public sealed class Settings
     public List<string> GameStatsApps { get; set; } = [];
     public bool Karaoke { get; set; } = true;
     public bool MirrorNotifications { get; set; } = true;
+    /// <summary>A message shows the sender's photo, with the messenger's logo small on it, instead of the logo alone.</summary>
+    public bool SenderPictures { get; set; } = true;
     public bool MirrorAllApps { get; set; }
     public string CalendarIcs { get; set; } = "";
     /// <summary>Files parked on the shelf (paths only, the files stay where they are).</summary>
@@ -360,7 +367,8 @@ public sealed class Settings
     public string DoubleClickAction { get; set; } = "none";
     public string MiddleClickAction { get; set; } = "none";
     /// <summary>A word typed in the wrong layout ("ghbdtn") is typed again in the right one after the space, and the layout switches.</summary>
-    public bool LayoutFix { get; set; } = true;
+    /// <remarks>Off from the start in this build: it listens to every key typed (only here, on this PC), so it is the user's to switch on.</remarks>
+    public bool LayoutFix { get; set; }
     /// <summary>Programs (exe names) where the layout is never fixed.</summary>
     public string LayoutFixApps { get; set; } = "";
     /// <summary>Words never fixed: the ones put back by hand go here.</summary>

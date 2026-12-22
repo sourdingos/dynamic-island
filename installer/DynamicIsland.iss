@@ -10,9 +10,13 @@
 #ifndef AppVer
   #define AppVer "1.3.0"
 #endif
-; a beta ("2.3.0-beta.1"): /DAppNum=2.3.0 gives Windows the numbers it wants for the file version
+; "2.3.0-beta.1", "2.5.0-own.1": Windows wants only numbers for the file version, what stands before the dash
 #ifndef AppNum
-  #define AppNum AppVer
+  #if Pos("-", AppVer) > 0
+    #define AppNum Copy(AppVer, 1, Pos("-", AppVer) - 1)
+  #else
+    #define AppNum AppVer
+  #endif
 #endif
 
 [Setup]
@@ -23,7 +27,6 @@ AppVerName=Atoll {#AppVer}
 AppPublisher=Fuwni
 AppPublisherURL=https://github.com/Fuwni/dynamic-island-windows
 AppSupportURL=https://github.com/Fuwni/dynamic-island-windows/issues
-AppUpdatesURL=https://github.com/Fuwni/dynamic-island-windows/releases
 VersionInfoVersion={#AppNum}
 DefaultDirName={localappdata}\Programs\DynamicIsland
 DisableProgramGroupPage=yes

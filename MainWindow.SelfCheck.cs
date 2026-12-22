@@ -154,7 +154,7 @@ public partial class MainWindow
                 : new(L.T("Запуск с Windows"), CheckState.Warn, L.T("После перезагрузки остров придётся открывать вручную."), L.T("Включить"), () => Autostart.Set(true)));
 
         // updates
-        if (!AppPackage.IsPackaged)
+        if (!AppPackage.IsPackaged && Updater.FromUpstream)
             rows.Add(_update == null
                 ? new(L.T("Обновления"), _settings.AutoUpdateCheck ? CheckState.Ok : CheckState.Warn,
                       _settings.AutoUpdateCheck ? L.F("Установлена последняя версия · {0}", Updater.Display) : L.T("Автопроверка выключена: новые версии сами не придут."),
