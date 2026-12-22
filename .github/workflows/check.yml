@@ -1,0 +1,20 @@
+# Started by hand (Actions → Check on Windows → Run workflow): the program on a real Windows, with its own checks,
+# a real mouse and pictures of the screen written into the log.
+name: Check on Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build DynamicIsland.csproj -c Debug -r win-x64 --self-contained false -v q -nologo
+      - name: Look
+        shell: pwsh
+        run: ./.github/check.ps1
