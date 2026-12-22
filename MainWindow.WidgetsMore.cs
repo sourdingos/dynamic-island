@@ -340,7 +340,7 @@ public partial class MainWindow
         wave.RenderTransform = slide;
         var waveAnim = new DoubleAnimation(0, -Math.PI * 80, TimeSpan.FromSeconds(3.2)) { RepeatBehavior = RepeatBehavior.Forever };
         Timeline.SetDesiredFrameRate(waveAnim, 24);   // a slow wave doesn't need 60 frames a second
-        if (!Motion.Reduced) slide.BeginAnimation(TranslateTransform.XProperty, waveAnim);
+        if (!Motion.Reduced) WhileSeen(wave, on => slide.BeginAnimation(TranslateTransform.XProperty, on ? waveAnim : null));
         water.Children.Add(wave);
         wash.Child = water;
         wash.ClipToBounds = true;
@@ -609,7 +609,7 @@ public partial class MainWindow
         string last = "-";
         return () =>
         {
-            var apps = (Settings.ReadOnly ? DemoApps.Where(File.Exists) : _settings.DockApps.AsEnumerable()).Take(max).ToList();
+            var apps = (Settings.ReadOnly ? DemoApps.Where(File.Exists) : _settings.DockApps.Where(p => !SiteLinks.IsSite(p))).Take(max).ToList();
             var key = string.Join("|", apps);
             if (key == last) return;
             last = key;

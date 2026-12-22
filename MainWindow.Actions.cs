@@ -17,6 +17,8 @@ public partial class MainWindow
         ["region"] = ("#3A9BFF", "#0A6CE0"), ["full"] = ("#7B79F7", "#4B49C9"), ["ocr"] = ("#FFB340", "#F08A00"),
         ["qr"] = ("#4AE06F", "#22B348"), ["picker"] = ("#FF5C7F", "#E0264F"), ["cleantext"] = ("#6FDBFF", "#2BA6D6"),
         ["record"] = ("#FF6B61", "#E0352B"), ["command"] = ("#A0A0A8", "#6C6C74"),
+        ["dnd"] = ("#8E8CF8", "#5E5CE6"), ["mic"] = ("#FF9F6B", "#F0702E"), ["sound"] = ("#5AC8FA", "#2BA6D6"), ["output"] = ("#6FDBFF", "#2BA6D6"),
+        ["theme"] = ("#FFD60A", "#E0B400"), ["lock"] = ("#A0A0A8", "#6C6C74"), ["note"] = ("#FFD60A", "#E0B400"), ["timer5"] = ("#FFB340", "#F08A00"), ["find"] = ("#3A9BFF", "#0A6CE0"),
     };
 
     private static Brush ChipBrush(string id)
@@ -38,6 +40,16 @@ public partial class MainWindow
         ("cleantext", "", L.T("Чистый текст")),
         ("record", "", L.T("Запись экрана")),
         ("command", "", L.T("Команда")),
+        // (own) switches and shortcuts from the other tabs
+        ("dnd", "\uE708", L.T("Не беспокоить")),
+        ("mic", "\uE720", L.T("Микрофон")),
+        ("sound", "\uE767", L.T("Звук")),
+        ("output", "\uE7F6", L.T("Вывод звука")),
+        ("theme", "\uE793", L.T("Тема")),
+        ("lock", "\uE72E", L.T("Блокировка")),
+        ("note", "\uE70B", L.T("Новая заметка")),
+        ("timer5", "\uE916", L.T("Таймер 5 минут")),
+        ("find", "\uE721", L.T("Поиск")),
     ];
 
     private readonly ScreenRecording _recording = new();
@@ -45,6 +57,7 @@ public partial class MainWindow
 
     private void InitHome()
     {
+        InitHomeGrid();
         BuildHome();
         InitTileReorder();
     }
@@ -75,74 +88,76 @@ public partial class MainWindow
         var wide = chosen.Where(a => WideActions.Contains(a.Id)).ToList();
         var round = chosen.Where(a => !WideActions.Contains(a.Id)).ToList();
         double wideWidth = wide.Count == 0 ? 0 : Math.Floor((568 - 8.0 * wide.Count) / wide.Count);
-        double roundWidth = round.Count == 0 ? 0 : Math.Floor(Math.Min(113, 566.0 / Math.Max(5, round.Count)));
+        // up to seven in a row; more of them stand in even rows
+        int inRow = round.Count <= 7 ? Math.Max(5, round.Count) : (int)Math.Ceiling(round.Count / Math.Ceiling(round.Count / 7.0));
+        double roundWidth = round.Count == 0 ? 0 : Math.Floor(Math.Min(113, 566.0 / inRow));
 
-        foreach (var (id, glyph, label) in wide.Concat(round))
+        foreach (var (id, _, _) in wide.Concat(round))
         {
-            bool rec = id == "record" && _recording.IsRecording;
-            var (top, _) = ActionColors.GetValueOrDefault(id, ("#3A9BFF", "#0A6CE0"));
-            var b = new Button
-            {
-                Style = (Style)FindResource(WideActions.Contains(id) ? "WideAction" : "RoundAction"),
-                Tag = rec ? "\uE71A" : glyph,
-                Content = rec ? L.T("Стоп") : label,
-                Width = WideActions.Contains(id) ? wideWidth : roundWidth,
-                Uid = id,
-            };
-            if (WideActions.Contains(id)) b.Background = ChipBrush(id);
-            else
-            {
-                // round: coloured line icon on a quiet circle; recording fills it red
-                b.Foreground = TintText(top);
-                b.Background = rec ? TintBrush("#FF453A", 0xFF) : TintBrush(top, 0x22);
-                if (rec) b.Foreground = Brushes.White;
-            }
+            var b = new Button { Style = (Style)FindResource(WideActions.Contains(id) ? "WideAction" : "RoundAction"), Width = WideActions.Contains(id) ? wideWidth : roundWidth, Uid = id };
+            PaintAction(b);
             b.Click += (_, _) => _ = RunAction(id);
             ActionsGrid.Children.Add(b);
         }
+        ArrangeHome();
+    }
 
-        bool actions = _settings.HomeActions && ActionsGrid.Children.Count > 0;
-        ActionsGrid.Visibility = actions ? Visibility.Visible : Visibility.Collapsed;
-        HomeMusic.Visibility = _settings.HomeMusic ? Visibility.Visible : Visibility.Collapsed;
-        HomeWeather.Visibility = _settings.HomeWeather ? Visibility.Visible : Visibility.Collapsed;
-        HomeStrips.Visibility = _settings.HomeMusic || _settings.HomeWeather ? Visibility.Visible : Visibility.Collapsed;
-        HomeStrips.Margin = new Thickness(4, actions ? 6 : 0, 4, 0);
-        HomeApps.Visibility = _settings.HomeApps ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>A button as it is now: recording, muted and the like are filled with colour.</summary>
+    private void PaintAction(Button b)
+    {
+        string id = b.Uid;
+        var (_, glyph, label) = AllActions.First(a => a.Id == id);
+        bool on = ActionOn(id);
+        b.DataContext = on;
+        b.Tag = id switch { "record" when on => "\uE71A", "mic" when on => "\uEC54", "sound" when on => "\uE74F", _ => glyph };
+        b.Content = id switch { "record" when on => L.T("Стоп"), "mic" when on => L.T("Выключен"), "sound" when on => L.T("Без звука"), _ => label };
+        if (WideActions.Contains(id)) { b.Background = ChipBrush(id); return; }
+        // round: coloured line icon on a quiet circle; one that is on fills it (recording and what is switched off: red)
+        var (top, bottom) = ActionColors.GetValueOrDefault(id, ("#3A9BFF", "#0A6CE0"));
+        b.Foreground = on ? Brushes.White : TintText(top);
+        b.Background = on ? TintBrush(id == "dnd" ? bottom : "#FF453A", 0xFF) : TintBrush(top, 0x22);
+    }
 
-        // weather alone stretches over the whole row
-        if (!_settings.HomeMusic)
-        {
-            HomeStrips.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-            HomeStrips.ColumnDefinitions[1].Width = GridLength.Auto;
-            Grid.SetColumn(HomeWeather, 0);
-            Grid.SetColumnSpan(HomeWeather, 2);
-            HomeWeather.Width = double.NaN;
-            HomeWeather.Margin = new Thickness(0);
-        }
-        else
-        {
-            // the weather after the music, or before it (Ctrl + drag one onto the other)
-            bool weatherFirst = _settings.HomeWeatherFirst;
-            HomeStrips.ColumnDefinitions[0].Width = weatherFirst ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
-            HomeStrips.ColumnDefinitions[1].Width = weatherFirst ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-            Grid.SetColumn(HomeMusic, weatherFirst ? 1 : 0);
-            Grid.SetColumn(HomeWeather, weatherFirst ? 0 : 1);
-            Grid.SetColumnSpan(HomeWeather, 1);
-            HomeWeather.Width = 176;
-            HomeWeather.Margin = new Thickness(weatherFirst ? 0 : 8, 0, weatherFirst ? 8 : 0, 0);
-        }
+    /// <summary>Is what this button switches on now? (For the microphone and the sound: are they off.)</summary>
+    private bool ActionOn(string id) => id switch
+    {
+        "record" => _recording.IsRecording,
+        "dnd" => FocusMode.IsOn,
+        "mic" => _audio.MicMuted == true,
+        "sound" => _audio.MasterMuted,
+        _ => false,
+    };
 
-        if (!actions && !_settings.HomeMusic && !_settings.HomeWeather)
+    /// <summary>The buttons that show a state follow it (it may be changed anywhere: another tab, Discord, Windows).</summary>
+    private void RefreshActions()
+    {
+        foreach (var b in ActionsGrid.Children.OfType<Button>())
+            if (b.DataContext is bool was && was != ActionOn(b.Uid)) PaintAction(b);
+    }
+
+    /// <summary>The actions that are done at once; false: not one of them.</summary>
+    private bool RunSwitch(string id)
+    {
+        switch (id)
         {
-            // never leave Home empty
-            HomeStrips.Visibility = Visibility.Visible;
-            HomeMusic.Visibility = Visibility.Visible;
+            case "dnd": if (FocusMode.IsOn) FocusMode.End(); else FocusMode.Start(TimeSpan.FromHours(1)); _focusByPomodoro = false; break;
+            case "mic": _audio.MicMuted = !(_audio.MicMuted ?? false); break;
+            case "sound": _audio.MasterMuted = !_audio.MasterMuted; break;
+            case "output": _ = SwitchOutput(); break;
+            case "theme": ToggleTheme(); break;
+            case "lock": Native.LockWorkStation(); break;
+            case "note": NewNoteFromHome(); break;
+            case "timer5": StartQuickTimer(TimeSpan.FromMinutes(5)); break;
+            case "find": ToggleCommandBar(); break;
+            default: return false;
         }
-        Remeasure();
+        RefreshActions();
+        return true;
     }
 
     public async Task RunAction(string id)
     {
+        if (RunSwitch(id)) return;
         if (_busy) return;
         _busy = true;
         try
@@ -364,6 +379,8 @@ public partial class MainWindow
     /// </summary>
     private void InitTileReorder()
     {
+        // Home's own order is kept by ArrangeHome (blocks and widgets together)
+        Views.TileReorder.Attach(HomeTiles, KeepHomeOrder);
         void Keep(string name, Panel panel) { _settings.TileOrder[name] = Views.TileReorder.Order(panel); _settings.Save(); }
         void Reorderable(string name, Panel panel, Action? after = null)
         {
@@ -372,20 +389,12 @@ public partial class MainWindow
             Views.TileReorder.Attach(panel, () => { Keep(name, panel); after?.Invoke(); });
         }
 
-        Reorderable("home", HomePage);
         Views.TileReorder.Attach(ActionsGrid, () =>
         {
             var shown = Views.TileReorder.Order(ActionsGrid);
             _settings.Actions = shown.Concat(_settings.Actions.Where(a => !shown.Contains(a))).ToList();
             _settings.Save();
         }, can: (a, b) => WideActions.Contains(Views.TileReorder.KeyOf(a)) == WideActions.Contains(Views.TileReorder.KeyOf(b)));
-        Views.TileReorder.Attach(HomeStrips, () => _settings.Save(), move: (_, _) =>
-        {
-            _settings.HomeWeatherFirst = !_settings.HomeWeatherFirst;
-            BuildHome();
-            return true;
-        });
-
         Reorderable("system", SystemPage);
         foreach (var (name, row) in new[] { ("system-load", SystemLoads), ("system-row2", SystemRow2), ("system-row3", SystemRow3) })
             Reorderable(name, row, () => EvenGaps(row));

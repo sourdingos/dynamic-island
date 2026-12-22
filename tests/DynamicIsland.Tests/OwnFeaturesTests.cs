@@ -211,8 +211,9 @@ public class OwnFeaturesTests
     [Fact]
     public void Yandex_Music_is_the_first_source_and_searches_by_words()
     {
+        Assert.Equal(["yandex", "ytmusic", "youtube", "radio", "files"], MusicPlayers.All.Select(p => p.Id));
         var yandex = MusicPlayers.All[0];
-        Assert.Equal("yandex", yandex.Id);
+        Assert.Equal(yandex, MusicPlayers.ById("spotify"));   // chosen before it was taken out: the first one
         Assert.Equal("https://music.yandex.ru/search?text=%D0%9A%D0%B8%D0%BD%D0%BE%20%D0%9A%D1%83%D0%BA%D1%83%D1%88%D0%BA%D0%B0", MusicPlayers.AddressFor(yandex, "Кино Кукушка"));
         // called the same as the service a liked track is kept with: the track finds its way back to the island
         Assert.Equal(yandex, MusicPlayers.SiteNamed(MusicSources.Named("Яндекс Музыка")!.Name));
@@ -227,6 +228,7 @@ public class OwnFeaturesTests
     [InlineData("https://passport.yandex.ru/auth?retpath=https%3A%2F%2Fmusic.yandex.ru", true)]
     [InlineData("https://social.yandex.ru/broker2/start?provider=vk", true)]
     [InlineData("https://plus.yandex.ru/", false)]
+    [InlineData("https://open.spotify.com/", false)]
     [InlineData("https://yandex.ru/support/music/", false)]
     [InlineData("https://music.yandex.ru.example.com/", false)]
     [InlineData("http://passport.yandex.ru/auth", false)]

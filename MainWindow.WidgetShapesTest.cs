@@ -302,8 +302,8 @@ public partial class MainWindow
         string[] want =
         [
             "ThemeGallery,LookHost,NewYearHost,LiteSwitch", "CharacterGallery", "IslandTopHost,HomeActionsChip,IslandHost",
-            "HoverSwitch,HoverDelayHost,PlacePerAppSwitch,HideAppChips,GameStatsSwitch", "NotifySwitch,CapsSwitch,DiscordShowSwitch,SoundHost",
-            "CommandBox,ShotModeBox,CaptureSwitch,OpenHotkeyBox", "ClaudeHooksButton", "LanguageBox,UpdatesTile,AutostartSwitch,UninstallButton", "CheckHost",
+            "OpeningHost,HoverDelayHost,PlacePerAppSwitch,HideAppChips,GameStatsSwitch", "NotifySwitch,CapsSwitch,DiscordShowSwitch,SoundHost",
+            "CommandBox,ShotModeBox,CaptureSwitch,OpenHotkeyHost", "ClaudeHooksButton", "LanguageBox,UpdatesTile,AutostartSwitch,UninstallButton", "CheckHost",
         ];
         Check($"{SettingsNav.Children.Count} pages ({string.Join(", ", SettingsNav.Children.OfType<RadioButton>().Select(r => r.Content))})", SettingsNav.Children.Count == want.Length);
         for (int i = 0; i < SettingsNav.Children.Count && i < want.Length; i++)

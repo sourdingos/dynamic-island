@@ -75,6 +75,8 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape || e.Handled || _mode != Mode.Expanded) return;
+            if (_homeEditing) { EditHome(false); e.Handled = true; return; }   // first what was opened on Home
+            if (CloseHomeWidget()) { e.Handled = true; return; }
             _pinnedOpen = false;
             SetMode(Mode.Compact);
             e.Handled = true;
@@ -3035,7 +3037,8 @@ public partial class MainWindow : Window
                 if (action == "snowmotiontest") { await RunSnowMotionTestAsync(); return; }
                 if (action == "tailortest") { await RunTailorTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "ateliertest") { await RunAtelierTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "own") { await RunOwnTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "ghost") { await RunGhostTestAsync(); return; }
+                if (action == "own") { await RunOwnTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath(), args.ElementAtOrDefault(r + 3) ?? ""); return; }
                 if (action == "budnitest") { await RunBudniTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "headertest") { await RunHeaderTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "newyearshot") { await RunNewYearShotsAsync(args[r + 2], args.ElementAtOrDefault(r + 3) ?? "all"); return; }
@@ -3385,6 +3388,11 @@ public partial class MainWindow : Window
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
         ApplyCaptureExclusion();
         Native.AddClipboardFormatListener(_hwnd);
+        RegisterHotkeys();
+    }
+
+    private void RegisterHotkeys()
+    {
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
             if (!Native.RegisterHotKey(_hwnd, id, mods, vk))
@@ -3393,6 +3401,11 @@ public partial class MainWindow : Window
         RegisterOpenHotkey();
         if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
             Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
+    }
+
+    private void UnregisterHotkeys()
+    {
+        for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
     }
 
     // ---------------------------------------------------------------- the command bar's shortcut
@@ -3426,26 +3439,6 @@ public partial class MainWindow : Window
 
 
     // ---------------------------------------------------------------- open / fold the island from the keyboard
-
-    public static readonly (string Name, uint Mods, uint Vk)[] OpenHotkeys =
-    [
-        ("Ctrl+Alt+O", Native.MOD_CONTROL | Native.MOD_ALT, 0x4F),
-        ("Ctrl+Alt+A", Native.MOD_CONTROL | Native.MOD_ALT, 0x41),
-        ("Alt+Q", Native.MOD_ALT, 0x51),
-        ("Ctrl+Shift+Space", Native.MOD_CONTROL | 0x4, 0x20),
-    ];
-
-    /// <summary>Registers the chosen shortcut; false when another program already owns it.</summary>
-    private bool RegisterOpenHotkey()
-    {
-        if (_hwnd == IntPtr.Zero) return true;
-        Native.UnregisterHotKey(_hwnd, 7);
-        var hk = OpenHotkeys.FirstOrDefault(h => h.Name == _settings.OpenHotkey);
-        if (hk.Name == null) return true;   // off
-        bool ok = Native.RegisterHotKey(_hwnd, 7, hk.Mods | Native.MOD_NOREPEAT, hk.Vk);
-        if (!ok) Log.Write($"{hk.Name} is taken by another program");
-        return ok;
-    }
 
     private void ToggleOpenFromKeyboard()
     {
@@ -3504,7 +3497,8 @@ public partial class MainWindow : Window
     {
         if (_shutDown) return;
         _shutDown = true;
-        for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
+        UnregisterHotkeys();
+        _ghostClicks?.Dispose();
         CloseDebugPanel();
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
@@ -4109,6 +4103,7 @@ public partial class MainWindow : Window
         _tabIndex = Math.Max(0, index);
 
         var next = CurrentPage;
+        HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
         Reveal(next, 0.98, slide, 0);
         UpdatePageDots();
@@ -4338,6 +4333,7 @@ public partial class MainWindow : Window
         if (_mode != Mode.Compact && _mode != Mode.Claude) SetMode(Mode.Compact);
         _hidden = true;
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
+        LeaveGhost(show: true);
         UpdateAuraVisibility();
         _posActive = false;
         _settings.Hidden = true;
@@ -4482,6 +4478,7 @@ public partial class MainWindow : Window
             if (fs)
             {
                 if (_yield.Reset()) ClickThrough(false);
+                LeaveGhost(show: false);
                 Root.IsHitTestVisible = false;
                 Fade(Root, 0, 180, 0, () => { if (_fullscreenHidden) Root.Visibility = Visibility.Hidden; });
             }
@@ -4572,6 +4569,7 @@ public partial class MainWindow : Window
         if (_fakeCursor is Native.POINT fake) cursor = fake;   // screenshots / tests
         CheckClickOutside(cursor);
         UpdateYield(cursor);
+        UpdateGhost(cursor);
         if (_mode == Mode.Compact && !_rendering && _gazeTicks % 3 != 0)
         {
             double dx = cursor.X - (Left + Width / 2) * Dpi, dy = cursor.Y - Top * Dpi;
@@ -4721,6 +4719,7 @@ public partial class MainWindow : Window
     private void ApplyTheme()
     {
         Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor);
+        SyncHomeColors();
         ApplyLiquidBrushes();
     }
 
@@ -4769,6 +4768,7 @@ public partial class MainWindow : Window
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
+        _tray.ContextMenuStrip.Items.Add(L.T("Открыть остров"), null, (_, _) => { if (_mode != Mode.Expanded) ToggleOpenFromKeyboard(); });
         _tray.ContextMenuStrip.Items.Add(L.T("Показать / спрятать  (Ctrl+Alt+I)"), null, (_, _) => ToggleHidden());
         _tray.ContextMenuStrip.Items.Add(L.T("Скриншот области  (Ctrl+Alt+S)"), null, (_, _) => _ = RunAction("region"));
         _tray.ContextMenuStrip.Items.Add(L.T("Выровнять по центру"), null, (_, _) => AlignIsland());

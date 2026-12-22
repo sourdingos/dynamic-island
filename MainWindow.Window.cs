@@ -113,7 +113,7 @@ public partial class MainWindow
     private bool CatchesClicks(Point screen)
     {
         if (!IsVisible || Root.Visibility != Visibility.Visible || !Root.IsHitTestVisible || Root.Opacity < 0.05 || PresentationSource.FromVisual(Root) == null) return false;
-        if (OnOutline(screen)) return true;
+        if (!GhostNow && OnOutline(screen)) return true;   // see-through: only what lies beside it (a pill with a word to put back) takes a click
         bool hit = false;
         VisualTreeHelper.HitTest(Root, SkipForClicks, _ => { hit = true; return HitTestResultBehavior.Stop; }, new PointHitTestParameters(Root.PointFromScreen(screen)));
         return hit;

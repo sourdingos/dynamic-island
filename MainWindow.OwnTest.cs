@@ -8,10 +8,10 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-/// <summary>"--run own &lt;folder&gt;": pictures of the day page, notes with reminders and a message with the sender's photo, on made-up data.</summary>
+/// <summary>"--run own &lt;folder&gt; [opening|home]": pictures of the day page, notes with reminders, a message with the sender's photo, the opening settings and Home, on made-up data.</summary>
 public partial class MainWindow
 {
-    private async Task RunOwnTestAsync(string folder)
+    private async Task RunOwnTestAsync(string folder, string only)
     {
         BeginDemo();
         Loc.Init("ru");
@@ -23,6 +23,9 @@ public partial class MainWindow
         _pinnedOpen = true;
         int bad = 0;
         void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }
+        if (!only.StartsWith("home")) await OwnOpeningAsync(folder, Check);
+        if (only != "opening") await OwnHomeAsync(folder, Check, sheets: only == "homes");
+        if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
 
         // ---- the day
         _usage = new DayUsage(Path.Combine(folder, "usage-demo.json"));
@@ -158,6 +161,53 @@ public partial class MainWindow
         Snap(folder, "home");
         Log.Write($"own: done, {bad} failed");
         Application.Current.Shutdown();
+    }
+
+    /// <summary>What the cursor, a click and the key do: the settings of it, and a key taken by pressing it.</summary>
+    private async Task OwnOpeningAsync(string folder, Action<string, bool> check)
+    {
+        TabSettings.IsChecked = true;
+        Expand();
+        _settings.ExpandOnHover = true;
+        ShowSettingsPageOf(OpeningHost);
+        await Task.Delay(1300);
+        Snap(folder, "opening");
+        check("as before: the delay is offered, nothing about the see-through island", HoverDelayHost.IsVisible && YieldBlock.IsVisible && !GhostHost.IsVisible);
+        var chips = FindAll<RadioButton>(OpeningHost).ToList();
+        chips.First(c => (string)c.Tag == "through").IsChecked = true;
+        await Task.Delay(700);
+        Snap(folder, "opening-through");
+        check("see-through: its click and look are offered instead", _settings.Ghost && GhostHost.IsVisible && !HoverDelayHost.IsVisible && !YieldBlock.IsVisible);
+        FindAll<RadioButton>(GhostHost).First(c => (string)c.Tag == "rightdouble").IsChecked = true;
+        check("the click is kept", _settings.GhostOpen == "rightdouble");
+
+        var picker = FindAll<Views.KeyPicker>(OpenKeyHost).First();
+        var keys = (Button)picker.Children[0];
+        void Press() => keys.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Press();
+        await Task.Delay(300);
+        Snap(folder, "opening-key");
+        check("the keys are waited for: " + keys.Content, picker.IsListening);
+        picker.Press(0x4B, 0);
+        check("a letter alone is refused, it waits on", picker.IsListening && _settings.OpenHotkey == "Ctrl+Alt+O");
+        picker.Press(0x4B, Hotkeys.Ctrl | Hotkeys.Shift);
+        check("with Ctrl+Shift it is taken: " + keys.Content, !picker.IsListening && _settings.OpenHotkey == "Ctrl+Shift+K" && (string)keys.Content == "Ctrl+Shift+K");
+        Press(); picker.Press(0x1B, 0);
+        check("Esc leaves it", !picker.IsListening && _settings.OpenHotkey == "Ctrl+Shift+K");
+        Press(); picker.Press(0x53, Hotkeys.Ctrl | Hotkeys.Alt);
+        await Task.Delay(300);
+        Snap(folder, "opening-key-taken");
+        check("the island's own key is refused: " + _openKeyTrouble, _settings.OpenHotkey == "Ctrl+Shift+K" && (string)keys.Content == "Ctrl+Shift+K" && _openKeyTrouble != null);
+        ((Button)picker.Children[1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        check("switched off", _settings.OpenHotkey == "" && (string)keys.Content == L.T("Назначить клавишу"));
+        PickOpenHotkey("Ctrl+Alt+O");
+        chips.First(c => (string)c.Tag == "open").IsChecked = true;
+        await Task.Delay(300);
+        check("back to opening under the cursor", !_settings.Ghost && _settings.ExpandOnHover && HoverDelayHost.IsVisible);
+        ShowSettingsPageOf(OpenHotkeyHost);
+        await Task.Delay(900);
+        Snap(folder, "opening-actions");
+        _settings.ExpandOnHover = false;
     }
 }
 #endif

@@ -203,7 +203,7 @@ public sealed class Settings
     public int IslandScale { get; set; } = 100;
     /// <summary>Programs (exe names without .exe) in front of which the island hides.</summary>
     public List<string> HideInApps { get; set; } = [];
-    /// <summary>Shortcut that opens / folds the island: "Ctrl+Alt+O", "Ctrl+Alt+A", "Alt+Q", "Ctrl+Shift+Space" or "" (off).</summary>
+    /// <summary>Shortcut that opens / folds the island, as <see cref="Hotkeys"/> names it ("Ctrl+Alt+O", "F8"), or "" (off).</summary>
     public string OpenHotkey { get; set; } = "Ctrl+Alt+O";
     /// <summary>Shortcut of the command bar: "Alt+Space" (with Ctrl+Alt+Space), "Ctrl+Alt+Space", "Ctrl+Shift+Space" or "" (off).</summary>
     public string CommandHotkey { get; set; } = "Alt+Space";
@@ -315,6 +315,12 @@ public sealed class Settings
     public bool ExpandOnHover { get; set; } = true;
     /// <summary>A cursor flying onto the island over another window (a game, a hand on its way to the tabs) goes through it.</summary>
     public bool YieldToCursor { get; set; } = true;
+    /// <summary>Folded, the island lets every click through and nearly disappears under the cursor; the click below or the key opens it.</summary>
+    public bool Ghost { get; set; }
+    /// <summary>The click that opens it then: "double", "right", "rightdouble", or "none" (the key and the tray).</summary>
+    public string GhostOpen { get; set; } = "double";
+    /// <summary>How much of it is still seen under the cursor then, 0 … 60 percent.</summary>
+    public int GhostOpacity { get; set; } = 10;
     /// <summary>The island remembers where it was moved for each program in front, and floats there.</summary>
     public bool PlacePerApp { get; set; }
     /// <summary>Process name (lower case) → [centre x, top] in DIPs.</summary>
@@ -346,6 +352,8 @@ public sealed class Settings
     public bool HomeApps { get; set; } = true;
     /// <summary>The order the user put tiles in, by Ctrl + drag (the panel's name → its tiles' names).</summary>
     public Dictionary<string, List<string>> TileOrder { get; set; } = [];
+    /// <summary>The widgets on Home and their shapes ("notes" → "M"); where they stand is in TileOrder's "homegrid", as "w:notes".</summary>
+    public Dictionary<string, string> HomeWidgets { get; set; } = [];
     /// <summary>The Atelier's looks: element.property → value ("clock.font" → "Georgia", "pill.stroke" → "1.5"…).</summary>
     public Dictionary<string, string> Atelier { get; set; } = [];
     /// <summary>The one-time notice about the Atelier (Alt+click a part of the island) was shown.</summary>

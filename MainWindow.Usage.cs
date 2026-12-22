@@ -65,6 +65,89 @@ public partial class MainWindow
         Usage.AddTrack(now);
     }
 
+    /// <summary>The day in a widget: how long at the computer; wider, the programs it went to; larger, the hours too.</summary>
+    private Action UsageWidget(Grid body)
+    {
+        var size = _buildSize;
+        var accent = Acc(0x5A, 0xB0, 0xFF);
+        var total = W("", size == WidgetSize.Small ? 25 : 28, FontWeights.Light, null, big: true);
+        total.Margin = new Thickness(-1, 6, 0, 2);
+        var usual = W("", 11.5, FontWeights.SemiBold, Dim);
+        usual.TextWrapping = TextWrapping.Wrap;
+        var head = new StackPanel { Children = { Caption("\uE9D2", L.T("Итоги дня"), accent), total, usual } };
+        var rows = new StackPanel();
+        var hours = new List<Border>();
+        const double tall = 46;
+        if (size == WidgetSize.Small) body.Children.Add(head);
+        else if (size == WidgetSize.Medium)
+        {
+            head.Width = 124;
+            rows.VerticalAlignment = VerticalAlignment.Center;
+            rows.Margin = new Thickness(12, 0, 0, 0);
+            DockPanel.SetDock(head, Dock.Left);
+            body.Children.Add(new DockPanel { Children = { head, rows } });
+        }
+        else
+        {
+            var chart = new UniformGridRow(24) { Height = tall, Margin = new Thickness(0, 12, 0, 12) };
+            for (int h = 0; h < 24; h++)
+            {
+                var bar = new Border { VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(2), Margin = new Thickness(1.2, 0, 1.2, 0), Height = 3 };
+                hours.Add(bar);
+                chart.Children.Add(bar);
+            }
+            body.Children.Add(new StackPanel { Children = { head, chart, rows } });
+        }
+        int most = size switch { WidgetSize.Small => 0, WidgetSize.Medium => 3, _ => _buildShape == WidgetSize.Grand ? 8 : 4 };
+        string last = "-";
+        return () =>
+        {
+            var today = DateTime.Today;
+            var day = Usage.Of(today);
+            total.Text = day.Total() < 60 ? L.T("0 мин") : DayUsage.Spell(day.Total());
+            usual.Text = UsualDay(today);
+            for (int h = 0; h < hours.Count; h++)
+            {
+                hours[h].Height = day.Hours[h] > 0 ? Math.Max(4, tall * day.Hours[h] / 3600) : 3;
+                if (day.Hours[h] > 0) hours[h].Background = accent; else hours[h].SetResourceReference(Border.BackgroundProperty, "WTrack");
+            }
+            if (most == 0) return;
+            var (top, _) = Usage.Ranking(today, most);
+            var key = string.Join("|", top.Select(t => t.Name + t.Seconds / 60));
+            if (key == last) return;
+            last = key;
+            rows.Children.Clear();
+            if (top.Count == 0)
+            {
+                var empty = W(_settings.TrackUsage ? L.T("Пока пусто: программы появятся здесь через пару минут.") : L.T("Подсчёт времени выключен."), 12, null, Dim);
+                empty.TextWrapping = TextWrapping.Wrap;
+                rows.Children.Add(empty);
+            }
+            foreach (var (_, name, seconds) in top)
+            {
+                var time = W(DayUsage.Spell(seconds), 11.5, null, Dim);
+                time.Margin = new Thickness(8, 0, 0, 0);
+                DockPanel.SetDock(time, Dock.Right);
+                double share = Math.Clamp((double)seconds / Math.Max(1, top[0].Seconds), 0.02, 1);
+                var track = new Grid { Height = 3, Margin = new Thickness(0, 3, 0, 0) };
+                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
+                var back = new Border { CornerRadius = new CornerRadius(1.5) };
+                back.SetResourceReference(Border.BackgroundProperty, "WTrack");
+                Grid.SetColumnSpan(back, 2);
+                track.Children.Add(back);
+                track.Children.Add(new Border { CornerRadius = new CornerRadius(1.5), Background = accent });
+                rows.Children.Add(new StackPanel { Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 8, 0, 0), Children = { new DockPanel { Children = { time, W(name, 12.5) } }, track } });
+            }
+        };
+    }
+
+    /// <summary>Columns of equal width in one row.</summary>
+    private sealed class UniformGridRow : System.Windows.Controls.Primitives.UniformGrid
+    {
+        public UniformGridRow(int columns) { Rows = 1; Columns = columns; }
+    }
+
     private void CountShot() { if (CountsUsage) Usage.AddShot(DateTime.Now); }
     private void CountTimer() { if (CountsUsage) Usage.AddTimer(DateTime.Now); }
 

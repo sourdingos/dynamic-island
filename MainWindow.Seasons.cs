@@ -20,6 +20,7 @@ public partial class MainWindow
         Season.Visibility = kind.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // liquid glass: the tiles become clear glass with a bright upper rim, so the colours show through them
         Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor);
+        SyncHomeColors();
         ApplyLiquidBrushes();
         if (IsLoaded) RefreshLookControls();
         if (_seasonTimer.Interval == TimeSpan.Zero)

@@ -90,7 +90,7 @@ public partial class MainWindow
         if (_testReachAt is { } fake) cursor = fake;   // tests: a cursor of their own, the real one left alone
 #endif
         double bump = 0, vx = 0, vy = 0, mx = 0, my = 0;
-        if (_settings.Reactive && !Lite && !_gameFront && (_edge is Edge.Free or Edge.Top) && _mode == Mode.Compact && !_dragging && !_hidden && !_editMode && Island.IsVisible)
+        if (_settings.Reactive && !_settings.Ghost && !Lite && !_gameFront && (_edge is Edge.Free or Edge.Top) && _mode == Mode.Compact && !_dragging && !_hidden && !_editMode && Island.IsVisible)
         {
             Point tl;
             try { tl = Island.PointToScreen(new Point(0, 0)); }

@@ -39,7 +39,7 @@ public partial class MainWindow
     /// <summary>The shapes a widget was designed in (the others are made from these).</summary>
     private static string NativeSizes(string id) => id switch
     {
-        "music" or "weather" or "photos" or "notes" or "system" or "breathe" => "SML",
+        "music" or "weather" or "photos" or "notes" or "system" or "breathe" or "usage" => "SML",
         "clock" => "SL", "calendar" or "sun" => "SM", "month" or "worldclock" => "ML",
         "todo" or "reminders" or "clipboard" or "launcher" or "top" => "ML",
         "calc" => "L", "folder" => "SMTLWG",

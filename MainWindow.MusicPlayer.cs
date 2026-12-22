@@ -39,7 +39,7 @@ public partial class MainWindow
         _musicSource = MusicPlayers.ById(_settings.MusicSource);
         foreach (var p in MusicPlayers.All)
         {
-            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MusicSource", Tag = p.Id, Content = p.ToString(), Padding = new Thickness(9, 6, 9, 6) };   // narrower: nine of them in one row
+            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MusicSource", Tag = p.Id, Content = p.ToString() };
             chip.Click += (_, _) => PickMusicSource(p.Id);
             MusicChips.Children.Add(chip);
         }

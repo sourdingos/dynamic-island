@@ -78,17 +78,11 @@ public partial class MainWindow
             sr.BeginAnimation(RotateTransform.AngleProperty, turn);
         }
         bool smooth = !Motion.Reduced && _settings.ClockSweep;
-        if (smooth) Sweep();
-        face.Loaded += (_, _) =>
+        if (smooth) WhileSeen(face, seen =>
         {
-            if (Window.GetWindow(face) is not Views.DesktopWidgetWindow host) return;
-            host.PausedChanged += paused =>
-            {
-                if (!smooth) return;
-                if (paused) { double a = sr.Angle; sr.BeginAnimation(RotateTransform.AngleProperty, null); sr.Angle = a; }
-                else Sweep();
-            };
-        };
+            if (seen) { Sweep(); return; }
+            double a = sr.Angle; sr.BeginAnimation(RotateTransform.AngleProperty, null); sr.Angle = a;
+        });
         update = () =>
         {
             var now = DateTime.Now;
@@ -97,7 +91,7 @@ public partial class MainWindow
             double real = (now.Second + now.Millisecond / 1000.0) * 6;
             if (!smooth) { sr.BeginAnimation(RotateTransform.AngleProperty, null); sr.Angle = now.Second * 6; }
             // after sleep or a clock change the sweep is set right again
-            else if (Math.Abs(((sr.Angle - real) % 360 + 540) % 360 - 180) > 3) Sweep();
+            else if (Math.Abs(((sr.Angle - real) % 360 + 540) % 360 - 180) > 3 && face.IsVisible) Sweep();
         };
         update();
         return face;

@@ -25,10 +25,6 @@ public static class MusicPlayers
         new("yandex", "Яндекс Музыка", "https://music.yandex.ru/", "https://music.yandex.ru/search?text={0}", "https://music.yandex.ru/collection"),
         new("ytmusic", "YouTube Music", "https://music.youtube.com/", "https://music.youtube.com/search?q={0}", "https://music.youtube.com/library/playlists"),
         new("youtube", "YouTube", "https://www.youtube.com/", "https://www.youtube.com/results?search_query={0}", "https://www.youtube.com/feed/playlists"),
-        new("spotify", "Spotify", "https://open.spotify.com/", "https://open.spotify.com/search/{0}", "https://open.spotify.com/collection/playlists"),
-        new("soundcloud", "SoundCloud", "https://soundcloud.com/", "https://soundcloud.com/search?q={0}", "https://soundcloud.com/you/sets"),
-        new("deezer", "Deezer", "https://www.deezer.com/", "https://www.deezer.com/search/{0}", "https://www.deezer.com/profile/me/playlists"),
-        new("apple", "Apple Music", "https://music.apple.com/", "https://music.apple.com/search?term={0}", "https://music.apple.com/library/all-playlists"),
         new("radio", "Радио"),
         new("files", "Свои файлы"),
     ];
@@ -36,8 +32,7 @@ public static class MusicPlayers
     /// <summary>Pop-ups that stay in Atoll: the services and their sign-in pages.</summary>
     public static readonly string[] Hosts =
     [
-        "youtube.com", "spotify.com", "soundcloud.com", "deezer.com", "music.apple.com",
-        "accounts.google.com", "appleid.apple.com", "idmsa.apple.com", "www.facebook.com",
+        "youtube.com", "accounts.google.com",
         // not all of yandex.ru: a page about the subscription or the help opens in the user's own browser
         "music.yandex.ru", "music.yandex.com", "passport.yandex.ru", "passport.yandex.com", "id.yandex.ru", "social.yandex.ru",
     ];

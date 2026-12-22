@@ -41,13 +41,15 @@ public partial class MainWindow
 
         var box = new TextBox
         {
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.White, CaretBrush = Brushes.White,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             SelectionBrush = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xD6, 0x0A)),
             FontSize = size == WidgetSize.Small ? 15 : 14, FontWeight = size == WidgetSize.Small ? FontWeights.SemiBold : FontWeights.Normal,
             TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, AcceptsTab = false, Padding = new Thickness(0), Margin = new Thickness(-2, 0, 0, 0),
             VerticalScrollBarVisibility = size == WidgetSize.Small ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
             Cursor = Cursors.IBeam,
         };
+        box.SetResourceReference(ForegroundProperty, "WFg");
+        box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "WFg");
         System.Windows.Automation.AutomationProperties.SetName(box, L.T("Текст заметки"));
         var hint = W(L.T("Нажмите и пишите — сохранится само"), size == WidgetSize.Small ? 13 : 13.5, null, Dim);
         hint.TextWrapping = TextWrapping.Wrap; hint.IsHitTestVisible = false; hint.VerticalAlignment = VerticalAlignment.Top;
@@ -107,6 +109,8 @@ public partial class MainWindow
             h.Deactivated += (_, _) => StopEditing();
             h.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && editing) { e.Handled = true; StopEditing(); } };
         };
+        // on the island's Home the keyboard comes by itself; what was typed is kept as soon as the cursor leaves the text
+        box.LostKeyboardFocus += (_, _) => { if (save.IsEnabled) Commit(); };
 
         void NewNote()
         {
@@ -115,6 +119,7 @@ public partial class MainWindow
             filling = true; box.Text = ""; filling = false;
             hint.Visibility = Visibility.Visible;
             if (Host() is { } h && !_widgetsEditing) { editing = true; h.Raised = true; Dispatcher.BeginInvoke(() => { box.Focus(); Keyboard.Focus(box); }, DispatcherPriority.Input); }
+            else if (Host() == null) { Activate(); Dispatcher.BeginInvoke(() => { box.Focus(); Keyboard.Focus(box); }, DispatcherPriority.Input); }
         }
 
         void Pick(Note n)
@@ -128,7 +133,7 @@ public partial class MainWindow
         newNote = NewNote;
         void Refresh(bool force = false)
         {
-            if (editing && !force) return;   // never under the user's fingers
+            if ((editing || box.IsKeyboardFocusWithin || save.IsEnabled) && !force) return;   // never under the user's fingers
             if (current != null && !NotesStore.Notes.Contains(current)) current = StickyNote.Current(NotesStore.Notes, null);   // deleted in the Notes tab
             current ??= StickyNote.Current(NotesStore.Notes, _settings.StickyNote);
             var text = current?.Text ?? "";

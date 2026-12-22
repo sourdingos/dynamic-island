@@ -435,7 +435,9 @@ public partial class MainWindow
             SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, погода, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
             widgets));
 
-        // Behaviour: how soon it opens under the cursor
+        // Behaviour: what the cursor, a click and the key do; how soon it opens under the cursor
+        BuildOpeningChoices();
+        OpenHotkeyHost.Children.Add(OpenKeyRow());
         HoverDelayHost.Children.Add(SettingsSlider(L.T("Задержка раскрытия при наведении"), 0, 800, 50, () => _settings.HoverDelay, v => _settings.HoverDelay = v, v => L.F("{0} мс", v)));
 
         // Notifications: the sound
@@ -457,7 +459,7 @@ public partial class MainWindow
                 SettingsHint(L.T("Колёсико и двойной клик — по свёрнутому острову. С двойным кликом одиночный раскрывает остров на долю секунды позже."))));
 
         // Actions: the layout fix, after the keys
-        if (TileOf(OpenHotkeyBox) is { Parent: Panel actionsHost } keysTile)
+        if (TileOf(OpenHotkeyHost) is { Parent: Panel actionsHost } keysTile)
             actionsHost.Children.Insert(actionsHost.Children.IndexOf(keysTile) + 1, LayoutFixTile());
 
         // Notifications: the morning card and the evening alarm, after the sound

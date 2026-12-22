@@ -36,14 +36,14 @@ public partial class MainWindow
     {
         AppsRow.Children.Clear();
         _appDots.Clear();
-        _settings.DockApps.RemoveAll(p => !AppIndex.IsStoreApp(p) && !File.Exists(p) && !Directory.Exists(p));
+        _settings.DockApps.RemoveAll(p => !AppIndex.IsStoreApp(p) && !SiteLinks.IsSite(p) && !File.Exists(p) && !Directory.Exists(p));
         foreach (var path in _settings.DockApps) AppsRow.Children.Add(MakeAppItem(path));
         AppsRow.Children.Add(MakePlusButton());
         if (_settings.DockApps.Count == 0)
         {
             var hint = new TextBlock
             {
-                Text = L.T("Добавьте приложения кнопкой «+» — они будут открываться в один клик"),
+                Text = L.T("Добавьте сюда приложения и сайты кнопкой «+»"),
                 Style = (Style)FindResource("Muted"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 8),
             };
             AppsRow.Children.Add(hint);
@@ -135,10 +135,18 @@ public partial class MainWindow
     private void ShowAppResults(string q)
     {
         AppSearchResults.Children.Clear();
+        // an address typed instead of a name: the site itself is offered first
+        var site = SiteLinks.AddressFrom(q);
+        if (site != null)
+        {
+            var b = new Button { Style = (Style)FindResource("AccentPill"), Content = L.F("Сайт: {0}", SiteLinks.NameOf(site)), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 6, 6) };
+            b.Click += async (_, _) => { AddApps([site]); await ToggleAppSearch(false); };
+            AppSearchResults.Children.Add(b);
+        }
         var found = _apps.Search(q, 12)
             .Where(a => !_settings.DockApps.Contains(a.Path, StringComparer.OrdinalIgnoreCase))
             .Take(8).ToList();
-        if (q.Trim().Length > 0 && found.Count == 0)
+        if (q.Trim().Length > 0 && found.Count == 0 && site == null)
         {
             AppSearchResults.Children.Add(new TextBlock { Text = L.T("Ничего не найдено"), Style = (Style)FindResource("Muted"), Margin = new Thickness(4, 2, 0, 0) });
             RefitIsland();
@@ -196,10 +204,11 @@ public partial class MainWindow
 
     private FrameworkElement MakeAppItem(string path)
     {
-        var name = AppIndex.IsStoreApp(path)
+        bool site = SiteLinks.IsSite(path);
+        var name = site ? SiteLinks.NameOf(path) : AppIndex.IsStoreApp(path)
             ? _apps.NameOf(path) ?? "App"
             : Path.GetFileNameWithoutExtension(path.TrimEnd('\\'));
-        var img = new Image { Width = AppIcon, Height = AppIcon, Source = ShellIcons.Get(path, 96) ?? SmallAppIcon(path) };
+        FrameworkElement img = site ? SiteTile(path) : new Image { Width = AppIcon, Height = AppIcon, Source = ShellIcons.Get(path, 96) ?? SmallAppIcon(path) };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
 
         var scale = new ScaleTransform(1, 1);
@@ -229,12 +238,13 @@ public partial class MainWindow
             e.Handled = true;
             Spring(0.86, 0);
             Dispatcher.InvokeAsync(async () => { await Task.Delay(120); Spring(1.22, -3); });
-            AppIndex.Launch(path);
+            Launch();
         };
+        void Launch() { if (site) SafeShell.OpenUrl(path); else AppIndex.Launch(path); }
 
         var menu = new ContextMenu();
         var open = new MenuItem { Header = L.T("Открыть") };
-        open.Click += (_, _) => AppIndex.Launch(path);
+        open.Click += (_, _) => Launch();
         var folder = new MenuItem { Header = L.T("Показать в папке") };
         folder.Click += (_, _) => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
         var remove = new MenuItem { Header = L.T("Убрать из приложений") };
@@ -245,13 +255,26 @@ public partial class MainWindow
             BuildApps();
         };
         menu.Items.Add(open);
-        if (!AppIndex.IsStoreApp(path)) menu.Items.Add(folder);
+        if (!AppIndex.IsStoreApp(path) && !site) menu.Items.Add(folder);
         menu.Items.Add(new Separator());
         menu.Items.Add(remove);
         cell.ContextMenu = menu;
 
         _appDots[path] = (dot, TargetExe(path));
         return cell;
+    }
+
+    /// <summary>A site among the programs: its letter on its colour (its own icon would have to be downloaded).</summary>
+    private static FrameworkElement SiteTile(string url)
+    {
+        var (letter, top, bottom) = SiteLinks.Badge(url);
+        var fill = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom), 90);
+        fill.Freeze();
+        return new Border
+        {
+            Width = AppIcon - 2, Height = AppIcon - 2, Margin = new Thickness(1), CornerRadius = new CornerRadius(10), Background = fill,
+            Child = new TextBlock { Text = letter, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) },
+        };
     }
 
     private static ImageSource? SmallAppIcon(string path)

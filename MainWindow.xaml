@@ -64,6 +64,7 @@
             <MenuItem Header="Справа" Tag="right" Click="PlacementItem_Click"/>
             <MenuItem Header="На панели задач" Tag="taskbar" Click="PlacementItem_Click"/>
           </MenuItem>
+          <MenuItem Header="Настроить главную…" Click="HomeEdit_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Изменить размер…" Click="EditSize_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE740;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Ателье…" Click="Atelier_Click" ToolTip="Alt+клик по части острова"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE771;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Выровнять по центру" Click="ResetPosition_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE8E3;"/></MenuItem.Icon></MenuItem>
@@ -318,6 +319,8 @@
             </Button>
             <TextBlock x:Name="ExpandedTime" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <RadioButton x:Name="TabSettings" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Настройки" Tag="&#xE713;" Checked="Tab_Checked"/>
+            <Button x:Name="HomeEditButton" Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE70F;"
+                    ToolTip="Настроить главную" Click="HomeEdit_Click"/>
             <Button x:Name="PinButton" Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE718;"
                     ToolTip="Закрепить открытым" Click="PinButton_Click"/>
             <Button Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE70E;"
@@ -328,14 +331,15 @@
 
             <!-- ======== HOME ======== -->
             <StackPanel x:Name="HomePage" Width="572">
-              <WrapPanel x:Name="ActionsGrid"/>
-              <Grid x:Name="HomeStrips" Margin="4,6,4,0">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*"/>
-                  <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <Border x:Name="HomeMusic" Style="{StaticResource Tile}" Padding="10" Cursor="Hand"
+              <!-- Home is being changed: what can be added, the sizes of the chosen tile (MainWindow.HomeEdit.cs) -->
+              <Border x:Name="HomeEditBar" Style="{StaticResource Tile}" Margin="4,0,4,8" Visibility="Collapsed"/>
+              <Grid x:Name="HomeView">
+              <v:ClipScroll x:Name="HomeScroll">
+              <Grid>
+              <!-- its tiles on a grid of eight columns: the blocks below and the user's widgets, in the user's order -->
+              <v:HomeGrid x:Name="HomeTiles" Margin="4,0">
+                <WrapPanel x:Name="ActionsGrid" Margin="-4,0,-4,4"/>
+                <Border x:Name="HomeMusic" Style="{StaticResource Tile}" Padding="10,9" Cursor="Hand"
                         MouseLeftButtonUp="HomeMusic_Click">
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -359,8 +363,7 @@
                   </Grid>
                 </Border>
 
-                <Border x:Name="HomeWeather" Grid.Column="1" Style="{StaticResource Tile}" Width="176" Margin="8,0,0,0"
-                        Padding="12,10" Cursor="Hand" MouseLeftButtonUp="HomeWeather_Click">
+                <Border x:Name="HomeWeather" Style="{StaticResource Tile}" Padding="12,10" Cursor="Hand" MouseLeftButtonUp="HomeWeather_Click">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto"/>
@@ -374,15 +377,14 @@
                     </StackPanel>
                   </Grid>
                 </Border>
-              </Grid>
               <!-- Claude Code's plan (its task list), live from its hooks -->
-              <Border x:Name="ClaudePlanTile" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="14,10,14,8" Visibility="Collapsed">
+              <Border x:Name="ClaudePlanTile" Style="{StaticResource Tile}" Padding="14,10,14,8" Visibility="Collapsed">
                 <v:TaskListView x:Name="ClaudePlanList"/>
               </Border>
               <!-- the notifications the island has shown (messages, Claude, timers, downloads): a stack, swipe one away -->
-              <v:NotificationStack x:Name="HomeMissed" Margin="4,12,4,0"/>
+              <v:NotificationStack x:Name="HomeMissed" Margin="0,4,0,0"/>
               <!-- apps you dropped here: click to open -->
-              <Border x:Name="HomeApps" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="10,8,10,6" MinHeight="64">
+              <Border x:Name="HomeApps" Style="{StaticResource Tile}" Padding="10,8,10,6" MinHeight="64">
                 <StackPanel>
                   <WrapPanel x:Name="AppsRow" VerticalAlignment="Center"/>
                   <!-- "+": find an installed app by name -->
@@ -390,7 +392,7 @@
                     <Grid>
                       <TextBox x:Name="AppSearchBox" Style="{StaticResource SoftBox}" Height="34"
                                TextChanged="AppSearch_TextChanged" PreviewKeyDown="AppSearch_KeyDown"/>
-                      <TextBlock x:Name="AppSearchPlaceholder" Text="Название приложения…" Style="{StaticResource Muted}" FontSize="12.5"
+                      <TextBlock x:Name="AppSearchPlaceholder" Text="Название приложения или адрес сайта…" Style="{StaticResource Muted}" FontSize="12.5"
                                  Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Grid>
                     <WrapPanel x:Name="AppSearchResults" Margin="0,8,0,0"/>
@@ -402,6 +404,17 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
+              </v:HomeGrid>
+              <Canvas x:Name="HomeFrames" Margin="4,0" Visibility="Collapsed"/>
+              </Grid>
+              </v:ClipScroll>
+              <!-- on a canvas: it must not have a say in the page's height -->
+              <Canvas Width="3" HorizontalAlignment="Right" IsHitTestVisible="False">
+                <Border x:Name="HomeThumb" Width="3" CornerRadius="1.5" Background="{DynamicResource TrackBg}" Visibility="Collapsed"/>
+              </Canvas>
+              </Grid>
+              <!-- a widget opened from Home, in its place -->
+              <Grid x:Name="HomeBig" Visibility="Collapsed"/>
             </StackPanel>
 
             <!-- ======== MUSIC ======== -->
@@ -1263,8 +1276,11 @@
                       <CheckBox x:Name="HomeWeatherChip" Style="{StaticResource ChipToggle}" Content="Погода" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
                     </WrapPanel>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,10"
                                Text="Порядок плиток меняется прямо на острове: зажмите Ctrl и перетащите плитку — на «Главной» и во вкладке «Система»."/>
+                    <Button Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Padding="14,7" Content="Настроить главную прямо на острове" Click="HomeEdit_Click"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Там же добавляются виджеты: заметки, список дел, календарь, таймер, буфер обмена, система и другие. Открыть настройку можно и карандашом в шапке главной, и долгим нажатием на плитку."/>
                   </StackPanel>
                 </Border>
                 <StackPanel x:Name="IslandHost"/>
@@ -1273,11 +1289,15 @@
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="РАСКРЫТИЕ" Margin="0,0,0,10"/>
-                    <CheckBox x:Name="HoverSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Раскрывать при наведении"/>
+                    <StackPanel x:Name="OpeningHost"/>
                     <StackPanel x:Name="HoverDelayHost"/>
+                    <StackPanel x:Name="GhostHost"/>
+                    <StackPanel x:Name="OpenKeyHost"/>
+                    <StackPanel x:Name="YieldBlock">
                     <CheckBox x:Name="YieldSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Уступать курсору"/>
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
                                Text="Курсор пролетает по острову (в игре, по пути к вкладкам) — остров становится прозрачным и пропускает клики к окну под ним. Задержите на нём курсор или упритесь в верхний край — и он вернётся. В играх на весь экран не мешает совсем."/>
+                    </StackPanel>
                     <CheckBox x:Name="SmartSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Умный остров"/>
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
                                Text="Открывается на том, что важно сейчас (таймер, звонок, скопированное, музыка) или на вкладке, которую вы обычно открываете в это время. Пока вы печатаете, не раскрывается от курсора, а сообщения ждут паузы. При низком заряде ноутбука включает облегчённую графику. Привычки хранятся только на этом ПК."/>
@@ -1422,14 +1442,7 @@
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="КЛАВИШИ" Margin="0,0,0,10"/>
-                    <DockPanel Margin="0,0,0,10">
-                      <ComboBox x:Name="OpenHotkeyBox" DockPanel.Dock="Right" Style="{StaticResource SoftCombo}" Width="200"
-                                SelectionChanged="OpenHotkey_Changed"/>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Открывать остров клавишами" FontSize="13"/>
-                        <TextBlock x:Name="OpenHotkeyStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                      </StackPanel>
-                    </DockPanel>
+                    <StackPanel x:Name="OpenHotkeyHost"/>
                     <DockPanel Margin="0,0,0,10">
                       <ComboBox x:Name="CommandHotkeyBox" DockPanel.Dock="Right" Style="{StaticResource SoftCombo}" Width="200"
                                 SelectionChanged="CommandHotkey_Changed"/>

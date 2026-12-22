@@ -27,8 +27,8 @@ public class MusicPlayersTests
 
     [Fact]
     public void TheQueryIsEscaped() =>
-        Assert.Equal("https://open.spotify.com/search/AC%2FDC%20%D0%9A%D0%B8%D0%BD%D0%BE",
-            MusicPlayers.AddressFor(MusicPlayers.All.Single(p => p.Id == "spotify"), " AC/DC Кино "));
+        Assert.Equal("https://music.youtube.com/search?q=AC%2FDC%20%D0%9A%D0%B8%D0%BD%D0%BE",
+            MusicPlayers.AddressFor(MusicPlayers.All.Single(p => p.Id == "ytmusic"), " AC/DC Кино "));
 
     [Fact]
     public void StationsWithoutHttpsAndSomaFmAreLeftOut()

@@ -87,6 +87,26 @@ public partial class MainWindow
         foreach (var w in _widgets.Values) w.Front = on || w.EditMode || w.Raised;
     }
 
+    /// <summary>
+    /// Runs an animation of a widget only while it is seen: on the desktop until its window is paused, on the island's Home
+    /// (and in the gallery) while the page is shown. An endless one would keep the folded island drawing for nothing.
+    /// </summary>
+    private static void WhileSeen(FrameworkElement e, Action<bool> run)
+    {
+        bool on = false, wired = false;
+        void Set(bool want) { if (want == on) return; on = want; run(want); }
+        e.IsVisibleChanged += (_, _) => { if (Window.GetWindow(e) is not DesktopWidgetWindow) Set(e.IsVisible); };
+        e.Loaded += (_, _) =>
+        {
+            if (Window.GetWindow(e) is DesktopWidgetWindow host)
+            {
+                if (!wired) { wired = true; host.PausedChanged += paused => Set(!paused); }
+                Set(!host.Paused);
+            }
+            else Set(e.IsVisible);
+        };
+    }
+
     /// <summary>A widget's window is paused (covered, or all are): true when its animations should hold still.</summary>
     private static bool PausedHost(DependencyObject e) => Window.GetWindow(e) is DesktopWidgetWindow w && w.Paused;
 }

@@ -72,6 +72,7 @@ public partial class MainWindow
         new("actions", L.T("Быстрые действия"), L.T("Скриншот, запись, текст с экрана, пипетка"), WidgetSize.Small, GTools, ""),
 
         new("system", L.T("Система"), L.T("Процессор, видеокарта и память кольцами"), WidgetSize.Medium, GPc, ""),
+        new("usage", L.T("Итоги дня"), L.T("Сколько вы за компьютером и в каких программах"), WidgetSize.Medium, GPc, "\uE9D2"),
         new("top", L.T("Процессы"), L.T("Кто занимает больше всего памяти"), WidgetSize.Medium, GPc, ""),
         new("cpu", L.T("Процессор"), L.T("Загрузка процессора"), WidgetSize.Small, GPc, ""),
         new("gpu", L.T("Видеокарта"), L.T("Загрузка видеокарты"), WidgetSize.Small, GPc, ""),
@@ -920,6 +921,7 @@ public partial class MainWindow
 
     private void TickWidgets()
     {
+        if (_homeWidgets.Count > 0) TickHome();   // a widget's own button asks for this: the same one may stand on Home
         if (_widgets.Count == 0 && _galleryUpdaters.Count == 0) return;
         if (Morphing) return;   // the next second's tick catches up
         _widgetTicks++;
@@ -952,7 +954,7 @@ public partial class MainWindow
 
     private void SampleNet()
     {
-        if (!_widgets.ContainsKey("net") && !_widgets.ContainsKey("system") && !_openWidgets.ContainsKey("system") && _galleryUpdaters.Count == 0 && !PillWants("net")) return;
+        if (!_widgets.ContainsKey("net") && !_widgets.ContainsKey("system") && !_openWidgets.ContainsKey("system") && _galleryUpdaters.Count == 0 && !HomeWants("net", "system") && !PillWants("net")) return;
         long down = 0, up = 0;
         try
         {
@@ -1038,6 +1040,7 @@ public partial class MainWindow
             var cp = new FrameworkElementFactory(typeof(ContentPresenter));
             cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
             cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+            cp.SetBinding(MarginProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });   // (own) it was set but not used: the words touched the edges
             bd.AppendChild(cp);
             _pillTemplate = new ControlTemplate(typeof(Button)) { VisualTree = bd };
         }
@@ -1119,6 +1122,7 @@ public partial class MainWindow
         "month" => MonthWidget(body),
         "top" => TopWidget(body, _buildSize == WidgetSize.Large ? 8 : 4),
         "breathe" => BreatheWidget(body, wash),
+        "usage" => UsageWidget(body),
         _ => LevelWidget(id, body, wash),
     };
 
@@ -1263,7 +1267,7 @@ public partial class MainWindow
 
     private Action RemindersWidget(Grid body)
     {
-        bool big = _buildBig;
+        bool big = _buildBig, tall = _buildShape == WidgetSize.Tall;
         var accent = Acc(0x0A, 0x84, 0xFF);
         var head = new DockPanel();
         var count = W("", 28, FontWeights.Light, accent, big: true); DockPanel.SetDock(count, Dock.Right); count.Margin = new Thickness(0, -8, 0, 0);
@@ -1275,8 +1279,8 @@ public partial class MainWindow
         return () =>
         {
             var now = DateTime.Now;
-            var all = _calendar.Upcoming(big ? 7 : 2).Where(e => e.AllDay || e.Start > now.AddMinutes(-5)).ToList();
-            var items = all.Take(big ? 7 : 3).ToList();
+            var all = _calendar.Upcoming(big || tall ? 7 : 2).Where(e => e.AllDay || e.Start > now.AddMinutes(-5)).ToList();
+            var items = all.Take(big || tall ? 7 : 3).ToList();
             var key = now.Date.Ticks + "|" + all.Count + "|" + string.Join("|", items.Select(e => e.Title + e.Start.Ticks));
             if (key == last) return;
             last = key;
@@ -1297,7 +1301,7 @@ public partial class MainWindow
 
     private Action ClipboardWidget(Grid body)
     {
-        bool big = _buildSize == WidgetSize.Large;
+        bool big = _buildSize == WidgetSize.Large || _buildShape == WidgetSize.Tall;
         var accent = Solid(0x64, 0xD2, 0xFF);
         var head = Caption("", L.T("Буфер обмена"), accent);
         var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };

@@ -23,7 +23,8 @@ public partial class MainWindow
     {
         if (_hidden || _mode != Mode.Compact || !IsLoaded) return;
         Island.BeginAnimation(OpacityProperty, null);
-        if (Services.Motion.Reduced || Lite) { Island.Opacity = 0; Fade(Island, 1, 160, 0); return; }
+        // (a frame is drawn all the same: put away it was moved off the screen, and without one it stayed up there, unseen)
+        if (Services.Motion.Reduced || Lite) { Island.Opacity = 0; Fade(Island, 1, 160, 0); StartRendering(); return; }
         if (Attached || _inBar)
         {
             // flush with an edge (or in the taskbar): it comes back out of that edge, the way it went into it
