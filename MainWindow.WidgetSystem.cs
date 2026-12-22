@@ -25,6 +25,9 @@ public partial class MainWindow
     private void RecordSystem(SystemStats.Snapshot s, double? gpuTemp)
     {
         if (_statsDemo != null) return;
+        // (own) Home and the desktop may both ask: one point every two seconds all the same
+        if (Environment.TickCount64 - _recordedAt < 1500) return;
+        _recordedAt = Environment.TickCount64;
         _sysHistory.Cpu.Add(s.Cpu); _sysHistory.Gpu.Add(s.Gpu); _sysHistory.Ram.Add(s.Ram);
         _sysHistory.NetDown.Add(_netDown); _sysHistory.NetUp.Add(_netUp);
         _gpuTemp = gpuTemp;
@@ -34,7 +37,7 @@ public partial class MainWindow
         if (WantsTop && Environment.TickCount64 - _cpuTopAt > 3500 && (_cpuTopAt = Environment.TickCount64) > 0) _ = Task.Run(() => _cpuTop.Sample(5)).ContinueWith(t => { if (!t.IsFaulted) _cpuTopNow = t.Result; });
     }
 
-    private long _cpuTopAt;
+    private long _cpuTopAt, _recordedAt;
     /// <summary>(own) The large one is on the desktop, or on Home: there it waited for the programs for ever.</summary>
     private bool WantsTop => _widgets.ContainsKey("system") && _buildSizeOf("system") == WidgetSize.Large || _homeWidgets.TryGetValue("system", out var h) && h.Shape == WidgetSize.Large || _homeOpen?.Id == "system";
 

@@ -942,7 +942,7 @@ public partial class MainWindow
         LyricsControl();
         // a live-wallpaper program started or quit: the picture behind the widgets is (no longer) the wallpaper
         if (_widgetTicks % 15 == 0 && _wallpaper.Override == null && WallpaperService.DetectLiveWallpaper() != _wallpaper.LiveWallpaper) _wallpaper.Rebuild();
-        bool wantStats = _galleryUpdaters.Count > 0 || _openWidgets.ContainsKey("system") || _widgets.Any(p => p.Key is "cpu" or "gpu" or "ram" or "system" && !p.Value.Paused);
+        bool wantStats = _galleryUpdaters.Count > 0 || _openWidgets.ContainsKey("system") || _widgets.Any(p => (p.Key is "cpu" or "gpu" or "ram" or "system" || p.Key == "net" && _buildSizeOf("net") != WidgetSize.Small) && !p.Value.Paused);
         if (wantStats && !_statsBusy && _widgetTicks % 2 == 0)
         {
             _statsBusy = true;

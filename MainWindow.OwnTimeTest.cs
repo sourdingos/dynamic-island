@@ -88,6 +88,11 @@ public partial class MainWindow
         _ringCard!.TestPress(1);
         check("ten minutes more: a new one, the sound stops", _settings.Reminders.Count == before + 1 && Math.Abs((_settings.Reminders[^1].When - DateTime.Now).TotalMinutes - 10) < 0.2 && _ring == null);
         await Task.Delay(700);
+        _settings.Reminders[^1].When = DateTime.Now.AddSeconds(-1);
+        CheckReminders(DateTime.Now);
+        _ringCard!.TestPress(0);
+        check("done: one that doesn't repeat is over", _settings.Reminders.Count == before && _settings.Reminders.All(r => !r.Notified));
+        await Task.Delay(700);
 
         // ---- the timer
         _pinnedOpen = true;
@@ -122,7 +127,23 @@ public partial class MainWindow
         _ringCard!.TestPress(1);
         await Task.Delay(400);
         check("a minute more runs", _timer.Running && _timer.Duration == TimeSpan.FromMinutes(1) && _ring == null);
+        _pinnedOpen = true;
+        TabHome.IsChecked = true;
+        Expand();
+        _settings.HomeWidgets.Clear();
+        _settings.HomeWidgets["timer"] = "S"; _settings.HomeWidgets["todo"] = "M"; BuildHome();
+        await Task.Delay(1200);
+        Snap(folder, "timer-home-runs");
+        _settings.HomeWidgets["timer"] = "M"; BuildHome();
+        PauseOrGoOn();
+        await Task.Delay(900);
+        Snap(folder, "timer-home-paused");
+        check("paused from the widget", _timer.Active && !_timer.Running);
         ClearTimer();
+        _settings.HomeWidgets.Clear(); BuildHome();
+        _pinnedOpen = false;
+        SetMode(Mode.Compact);
+        await Task.Delay(700);
 
         // ---- each sound by itself
         heard.Clear();
@@ -135,8 +156,9 @@ public partial class MainWindow
         TabSettings.IsChecked = true;
         Expand();
         ShowSettingsPageOf(SignalsHost);
-        SettingsScroll.ScrollToVerticalOffset(SignalsHost.TranslatePoint(new Point(), SettingsScroll).Y - 4);
-        await Task.Delay(1200);
+        await Task.Delay(700);
+        SettingsScroll.ScrollToVerticalOffset(SettingsScroll.VerticalOffset + SignalsHost.TranslatePoint(new Point(), SettingsScroll).Y + 150);
+        await Task.Delay(700);
         Snap(folder, "settings-sounds");
         Signals.TestLog = null;
     }

@@ -187,7 +187,7 @@ public partial class MainWindow
         // what the desktop's own widgets don't measure already
         if (HomeWants("net", "system") && !_widgets.ContainsKey("net") && !_widgets.ContainsKey("system")) SampleNet();
         FeedPcWidgets();
-        if (HomeWants("cpu", "gpu", "ram", "net", "system") && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
+        if ((HomeWants("cpu", "gpu", "ram", "system") || _homeWidgets.TryGetValue("net", out var net) && net.Shape != WidgetSize.Small) && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
         {
             _statsBusy = true;
             _ = Task.Run(() => _stats.Sample()).ContinueWith(t => Dispatcher.BeginInvoke(() =>

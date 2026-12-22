@@ -23,6 +23,7 @@ public partial class MainWindow
         // whatever the settings file holds, it starts from how the program comes
         _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
         BuildHome();
+        if (only is not ("" or "homes") && Environment.GetCommandLineArgs().Contains("--light")) ToggleTheme();
         _pinnedOpen = true;
         int bad = 0;
         void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }

@@ -193,6 +193,8 @@ public partial class MainWindow
     {
         CalendarScroll.Limit = PageRoom();
         var now = DateTime.Now;
+        // an empty form offers the next hour from now, not from when the program started
+        if (_remindWhen is { ByHand: false } form && _remindEditing == null && _remindTitle.Text.Length == 0 && form.Pick.When != WhenPicker.NextHour(now)) { form.Pick.When = WhenPicker.NextHour(now); form.Show(); }
         // a week of the calendar, and every reminder however far
         var events = _calendar.Upcoming(7).Where(e => !e.IsReminder).Select(e => (e.Start, e.AllDay, e.Title, e.Link, Mine: (Reminder?)null))
             .Concat(_settings.Reminders.Where(r => !r.Notified && r.When > now.AddMinutes(-1)).Select(r => (Start: r.When, AllDay: false, r.Title, Link: (string?)null, Mine: (Reminder?)r)))
@@ -263,7 +265,7 @@ public partial class MainWindow
         }
         var due = _settings.Reminders.Where(r => !r.Notified && r.When <= now).OrderBy(r => r.When).ToList();
         if (due.Count == 0) return;
-        var rung = due.Select(r => (r.Title, r.When, r.Note)).ToList();
+        var rung = due.Select(r => (r.Title, r.When, r.Note, Once: r.Repeat.Length == 0 ? r : null)).ToList();
         foreach (var r in due)
         {
             if (Repeats.Next(r.First ?? r.When, r.Repeat, now) is { } next) { r.First ??= r.When; r.When = next; }
@@ -284,18 +286,25 @@ public partial class MainWindow
             else ShowToast("\uEA8F", L.F("Пропущено напоминаний: {0}", late.Count), string.Join(" · ", late.Select(r => r.Title)), () => OpenTab(TabCalendar), warm, ms: 10000, keep: true);
         }
         if (onTime.Count == 0) return;
-        void Again(TimeSpan later)
+        // answered: one that doesn't repeat is over, it needn't stand in the widgets for another quarter of an hour
+        void Over()
         {
-            foreach (var (title, _, note) in onTime) _settings.Reminders.Add(new Reminder { Title = title, When = DateTime.Now + later, Note = note });
+            foreach (var r in onTime) if (r.Once != null) _settings.Reminders.Remove(r.Once);
             _settings.Save();
             if (_mode == Mode.Expanded && TabCalendar.IsChecked == true) RenderCalendar();
+            TickWidgets();
+        }
+        void Again(TimeSpan later)
+        {
+            foreach (var r in onTime) _settings.Reminders.Add(new Reminder { Title = r.Title, When = DateTime.Now + later, Note = r.Note });
+            Over();
             ShowToast("\uEA8F", L.F("Напомню ещё раз в {0:HH:mm}", DateTime.Now + later), string.Join(" · ", onTime.Select(r => r.Title)), null, warm);
         }
         var one = onTime[0];
         RingWithCard("reminder", "\uEA8F", warm, onTime.Count == 1 ? one.Title : L.F("Напоминаний: {0}", onTime.Count),
             onTime.Count == 1 ? L.F("Напоминание · {0:HH:mm}", one.When) : string.Join(" · ", onTime.Select(r => r.Title)),
             () => { if (onTime.Count == 1) OpenReminder(one.Note); else OpenTab(TabCalendar); },
-            (L.T("Готово"), () => { }), (L.T("Через 10 мин"), () => Again(TimeSpan.FromMinutes(10))), (L.T("Через час"), () => Again(TimeSpan.FromHours(1))));
+            (L.T("Готово"), Over), (L.T("Через 10 мин"), () => Again(TimeSpan.FromMinutes(10))), (L.T("Через час"), () => Again(TimeSpan.FromHours(1))));
     }
 
     /// <summary>A click on the notice of a reminder: its note, opened in full, or the calendar.</summary>
