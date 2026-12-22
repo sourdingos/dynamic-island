@@ -18,7 +18,7 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    private sealed record HomeWidget(Border Tile, FrameworkElement View, Action Update, WidgetSize Shape);
+    private sealed record HomeWidget(Border Tile, FrameworkElement View, Border Wash, Action Update, WidgetSize Shape);
 
     private readonly Dictionary<string, HomeWidget> _homeWidgets = [];
     private readonly DispatcherTimer _homeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -129,7 +129,7 @@ public partial class MainWindow
         var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = cut, Uid = TileKey(id), Background = Brushes.Transparent };
         tile.SetResourceReference(Border.BackgroundProperty, "TileBg");
         HomeGrid.SetCells(tile, cols, rows);
-        PaintHomeWidget(id, tile, view);
+        PaintHomeWidget(id, tile, view, wash);
         if (HomeKinds.First(x => x.Id == id).Opens.Length > 0) tile.Cursor = Cursors.Hand;
         // a click on the tile itself: what a button, a row or a text field takes never gets here
         bool pressed = false;
@@ -142,11 +142,14 @@ public partial class MainWindow
             e.Handled = true;
             OpenHomeWidget(id);
         };
-        return new(tile, view, update, shape);
+        return new(tile, view, wash, update, shape);
     }
 
-    private void PaintHomeWidget(string id, Border tile, FrameworkElement view)
+    private void PaintHomeWidget(string id, Border tile, FrameworkElement view, Border wash)
     {
+        // a colour of its own (a sky, a cover's) thins out with the plate, and dims with it; on a light island it stays, its text is white
+        var plates = Tiles;
+        wash.Opacity = _settings.DarkTheme ? plates.Left * (1 + 0.5 * Math.Min(0, plates.Light) / 100) : 1;
         if (!WhiteOnly.Contains(id)) return;
         foreach (var key in new[] { "WFg", "WDim", "WFill", "WTrack" }) view.Resources.Remove(key);
         if (_settings.DarkTheme) { tile.SetResourceReference(Border.BackgroundProperty, "TileBg"); return; }
@@ -170,7 +173,7 @@ public partial class MainWindow
         foreach (var (id, w) in _homeWidgets)
         {
             if (w.Tile.Child is FrameworkElement cut) RoundHomeWidget(cut);
-            PaintHomeWidget(id, w.Tile, w.View);
+            PaintHomeWidget(id, w.Tile, w.View, w.Wash);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -357,6 +358,27 @@ public partial class MainWindow
         return slider;
     }
 
+    private static string TileLightLabel => L.T("Яркость плашек");
+    private static string TileClearLabel => L.T("Прозрачность плашек");
+    private static string TileLightText(double v) => v == 0 ? L.T("обычная") : v > 0 ? L.F("ярче на {0}%", v) : L.F("темнее на {0}%", -v);
+    private static string TileClearText(double v) => v == 0 ? L.T("обычная") : v >= 100 ? L.T("плашек нет") : v <= -100 ? L.T("сплошные") : v > 0 ? L.F("прозрачнее на {0}%", v) : L.F("плотнее на {0}%", -v);
+
+    /// <summary>A slider over one of the plates' two looks, its middle the theme's own.</summary>
+    private UIElement PlateSlider(string label, string key, Func<double, string> show)
+    {
+        double Now() => Math.Clamp(LookNum(key, 0), -100, 100);
+        var slider = new Views.Scrubber { Label = label, Format = show, Minimum = -100, Maximum = 100, Step = 5, Origin = 0, Value = Now(), Margin = new Thickness(0, 0, 0, 8) };
+        slider.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue == Now()) return;
+            SetLook(key, e.NewValue == 0 ? "" : e.NewValue.ToString("0", CultureInfo.InvariantCulture));
+            ApplyAtelier();
+            _settings.SaveSoon();
+        };
+        slider.IsVisibleChanged += (_, _) => { if (slider.IsVisible) slider.Value = Now(); };   // the Atelier or an outfit may have changed it
+        return slider;
+    }
+
     private CheckBox SettingsSwitch(string text, Func<bool> get, Action<bool> set)
     {
         var c = new CheckBox { Style = (Style)FindResource("Switch"), Content = text, IsChecked = get() };
@@ -379,6 +401,9 @@ public partial class MainWindow
         var fonts = new (string, string)[] { ("", L.T("Системный")), ("Bahnschrift", "Bahnschrift"), ("Georgia", "Georgia"), ("Cascadia Code", "Cascadia"), ("Comic Sans MS", "Comic Sans") };
         LookHost.Children.Add(SettingsTile(L.T("ФОРМА И ВИД"),
             SettingsSlider(L.T("Скругление углов"), 0, 100, 5, () => _settings.Roundness, v => _settings.Roundness = v, v => v + "%"),
+            PlateSlider(TileLightLabel, "tiles.light", TileLightText),
+            PlateSlider(TileClearLabel, "tiles.clear", TileClearText),
+            SettingsHint(L.T("Плашки — это подложки блоков внутри острова: на «Главной», в настройках, во всех вкладках. Двойной клик по ползунку возвращает обычный вид.")),
             SettingsSlider(L.T("Прозрачность в покое"), 30, 100, 5, () => _settings.IdleOpacity, v => _settings.IdleOpacity = v, v => v >= 100 ? L.T("нет") : v + "%"),
             SettingsSwitch(L.T("Ночью тише: остров приглушён, звуки негромкие (23:00–7:00)"), () => _settings.NightDim, v => { _settings.NightDim = v; _idleDim = null; }),
             SettingsSwitch(L.T("Тень под островом"), () => _settings.ShowShadow, v => _settings.ShowShadow = v),

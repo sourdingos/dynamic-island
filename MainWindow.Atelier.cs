@@ -417,6 +417,7 @@ public partial class MainWindow
         if (!Equals(res["WideTileRadius"], wide)) res["WideTileRadius"] = wide;
         var border = new Thickness(Math.Clamp(LookNum("tiles.border", 1), 0, 3));
         if (!Equals(res["TileBorder"], border)) res["TileBorder"] = border;
+        if (Tiles != _tilesPainted) ApplyTheme();
     }
 
     /// <summary>A few faint grooves and the hole in the middle: the cover becomes a little record.</summary>
@@ -804,6 +805,8 @@ public partial class MainWindow
         AtelierSlider(L.T("Скругление"), 0, 36, 1, LookNum("tiles.radius", 22), v => v.ToString("0", CultureInfo.CurrentCulture), "tiles.radius", v => SetLookNum("tiles.radius", v, 22)),
         AtelierSlider(L.T("Рамка"), 0, 3, 0.5, LookNum("tiles.border", 1), v => v < 0.01 ? L.T("нет") : v.ToString("0.#", CultureInfo.CurrentCulture), "tiles.border",
             v => SetLookNum("tiles.border", v, 1)),
+        AtelierSlider(TileLightLabel, -100, 100, 5, LookNum("tiles.light", 0), TileLightText, "tiles.light", v => SetLookNum("tiles.light", v, 0), origin: 0),
+        AtelierSlider(TileClearLabel, -100, 100, 5, LookNum("tiles.clear", 0), TileClearText, "tiles.clear", v => SetLookNum("tiles.clear", v, 0), origin: 0),
         AtelierHint(L.T("Плитки на «Главной» можно переставлять: зажмите Ctrl и тяните плитку.")));
 
     // ================================================================ the panel's controls
@@ -824,9 +827,9 @@ public partial class MainWindow
         Children = { new TextBlock { Style = (Style)FindResource("Caption"), Text = label, Margin = new Thickness(0, 0, 0, 6) }, content },
     };
 
-    private Views.Scrubber AtelierSlider(string label, double min, double max, double step, double value, Func<double, string> show, string key, Action<double> set)
+    private Views.Scrubber AtelierSlider(string label, double min, double max, double step, double value, Func<double, string> show, string key, Action<double> set, double? origin = null)
     {
-        var s = new Views.Scrubber { Label = label, Format = show, Minimum = min, Maximum = max, Step = step, Value = Math.Clamp(value, min, max), Margin = new Thickness(0, 0, 0, 10) };
+        var s = new Views.Scrubber { Label = label, Format = show, Minimum = min, Maximum = max, Step = step, Origin = origin, Value = Math.Clamp(value, min, max), Margin = new Thickness(0, 0, 0, 10) };
         s.ValueChanged += (_, e) => { Remember(key); set(e.NewValue); };
         return s;
     }

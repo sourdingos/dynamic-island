@@ -119,17 +119,19 @@ public partial class MainWindow
         if (!GlassScene) return;
         bool dark = _settings.DarkTheme;
         static SolidColorBrush Pane(double a, byte v = 255) { var b = new SolidColorBrush(Color.FromArgb((byte)(a * 255), v, v, v)); b.Freeze(); return b; }
-        r["TileBg"] = dark ? Glass(0x18, 0x0C) : Glass(0x66, 0x40);
-        r["TileBgHover"] = dark ? Glass(0x28, 0x16) : Glass(0x96, 0x70);
+        var tiles = Tiles;
+        Theme.Plates(tiles, LiquidTintColor(Theme.Parse(_settings.IslandColor) ?? Colors.Black), dark, dark ? ((byte)0x18, (byte)0x0C) : ((byte)0x66, (byte)0x40), dark ? ((byte)0x28, (byte)0x16) : ((byte)0x96, (byte)0x70));
         var ring = new LinearGradientBrush { StartPoint = new System.Windows.Point(0.5, 0), EndPoint = new System.Windows.Point(0.5, 1) };
         byte edge = (byte)(dark ? 0x2E : 0x59), top = (byte)(dark ? 0x4D : 0x8C);
-        ring.GradientStops.Add(new GradientStop(Color.FromArgb(top, 255, 255, 255), 0));
-        ring.GradientStops.Add(new GradientStop(Color.FromArgb(edge, 255, 255, 255), 0.3));
+        ring.GradientStops.Add(new GradientStop(tiles.Rim(Color.FromArgb(top, 255, 255, 255)), 0));
+        ring.GradientStops.Add(new GradientStop(tiles.Rim(Color.FromArgb(edge, 255, 255, 255)), 0.3));
         // light glass over a white page: white on white has no edge, the lower one is a breath of shade
-        ring.GradientStops.Add(new GradientStop(dark ? Color.FromArgb(edge, 255, 255, 255) : Color.FromArgb(0x24, 0, 0, 0), 1));
+        ring.GradientStops.Add(new GradientStop(tiles.Rim(dark ? Color.FromArgb(edge, 255, 255, 255) : Color.FromArgb(0x24, 0, 0, 0)), 1));
         ring.Freeze();
         r["TileStroke"] = ring;
-        r["ChipBg"] = Pane(dark ? 0.09 : 0.45);
+        var chip = new SolidColorBrush(tiles.Chip(Color.FromArgb((byte)((dark ? 0.09 : 0.45) * 255), 255, 255, 255), dark));
+        chip.Freeze();
+        r["ChipBg"] = chip;
         r["TrackBg"] = dark ? Pane(0.22) : Pane(0.14, 0);
         r["CardBg"] = dark ? Pane(0.26, 20) : Pane(0.40);
         r["Fg2"] = Pane(1, (byte)(dark ? 0xEE : 0x36));

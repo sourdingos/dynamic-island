@@ -4733,10 +4733,15 @@ public partial class MainWindow : Window
 
     private void ApplyTheme()
     {
-        Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor);
+        _tilesPainted = Tiles;
+        Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor, _tilesPainted);
         SyncHomeColors();
         ApplyLiquidBrushes();
     }
+
+    /// <summary>The plates by the two sliders (Settings → Appearance, the Atelier → Tiles): part of the Atelier's looks, so they go into outfits and can be undone.</summary>
+    private TileLook Tiles => new((int)LookNum("tiles.light", 0), (int)LookNum("tiles.clear", 0));
+    private TileLook _tilesPainted;
 
     private void ToggleTheme()
     {

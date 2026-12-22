@@ -35,6 +35,9 @@ public sealed class Scrubber : RangeBase
     /// <summary>Values snap to this (0 = no snapping).</summary>
     public double Step { get; set; }
 
+    /// <summary>The usual value, for one that goes both ways from it: the fill starts there, and a double click comes back to it.</summary>
+    public double? Origin { get; set { field = value; InvalidateVisual(); } }
+
     /// <summary>The fill's colour behind the value (defaults to the text colour, faint).</summary>
     public Brush? FillBrush { get; set; }
 
@@ -77,6 +80,7 @@ public sealed class Scrubber : RangeBase
     {
         e.Handled = true;
         Focus();
+        if (Origin is { } usual && e.ClickCount == 2) { Value = usual; return; }
         _dragging = true;
         CaptureMouse();
         ValueFrom(e.GetPosition(this).X);
@@ -171,7 +175,8 @@ public sealed class Scrubber : RangeBase
         dc.DrawRectangle(TryFindResource("TrackBg") as Brush ?? new SolidColorBrush(Alpha(fg, .12)), null, bar);
 
         double x = w * Math.Clamp(_shown, 0, 1);
-        if (x > 0) dc.DrawRoundedRectangle(FillBrush ?? new SolidColorBrush(Alpha(fg, .14)), null, new Rect(0, 0, x, h), Radius, Radius);
+        double x0 = Origin is { } usual ? w * Fraction(usual) : 0;
+        if (x != x0) dc.DrawRoundedRectangle(FillBrush ?? new SolidColorBrush(Alpha(fg, .14)), null, new Rect(Math.Min(x0, x), 0, Math.Abs(x - x0), h), Origin == null ? Radius : 0, Origin == null ? Radius : 0);
 
         var tick = new SolidColorBrush(Alpha(fg, .25));
         for (int i = 1; i <= Ticks; i++)

@@ -19,9 +19,7 @@ public partial class MainWindow
         Season.Kind = kind;
         Season.Visibility = kind.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // liquid glass: the tiles become clear glass with a bright upper rim, so the colours show through them
-        Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor);
-        SyncHomeColors();
-        ApplyLiquidBrushes();
+        ApplyTheme();
         if (IsLoaded) RefreshLookControls();
         if (_seasonTimer.Interval == TimeSpan.Zero)
         {
@@ -54,12 +52,5 @@ public partial class MainWindow
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
         _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 66 : 33);
         Season.Step(dt);
-    }
-
-    private static LinearGradientBrush Glass(byte top, byte bottom)
-    {
-        var b = new LinearGradientBrush(Color.FromArgb(top, 0xFF, 0xFF, 0xFF), Color.FromArgb(bottom, 0xFF, 0xFF, 0xFF), 90);
-        b.Freeze();
-        return b;
     }
 }

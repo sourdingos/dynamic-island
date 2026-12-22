@@ -15,7 +15,7 @@ public static class Theme
         "#3A1F4D", "#4A1C2C", "#4A2E12", "#2E2E2E", "#0F3D3E",
     ];
 
-    public static void Apply(bool dark, string islandHex, double glass = 1, string accentHex = "")
+    public static void Apply(bool dark, string islandHex, double glass = 1, string accentHex = "", TileLook tiles = default)
     {
         var island = Parse(islandHex) ?? Colors.Black;
         byte a = (byte)Math.Round(Math.Clamp(glass, 0.4, 1) * 255);
@@ -27,14 +27,13 @@ public static class Theme
             r["IslandBg"] = Solid(Color.FromArgb(a, island.R, island.G, island.B));
             r["GlassRim"] = Gradient(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x06, 0xFF, 0xFF, 0xFF), 0.0, 0.7);
             r["GlassShine"] = Solid(Colors.Transparent);
-            r["TileBg"] = Gradient(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF));
-            r["TileBgHover"] = Gradient(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            r["TileStroke"] = Gradient(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF));
+            Plates(tiles, island, true, (0x1E, 0x0C), (0x30, 0x18));
+            r["TileStroke"] = Gradient(tiles.Rim(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF)), tiles.Rim(Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF)));
             r["Fg"] = Solid(Colors.White);
-            r["Fg2"] = Solid(Color.FromRgb(0xB4, 0xB4, 0xBA));
-            r["Fg3"] = Solid(Color.FromRgb(0x7C, 0x7C, 0x84));
+            r["Fg2"] = Solid(tiles.Quiet(Color.FromRgb(0xB4, 0xB4, 0xBA), true));
+            r["Fg3"] = Solid(tiles.Quiet(Color.FromRgb(0x7C, 0x7C, 0x84), true));
             r["TrackBg"] = Solid(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
-            r["ChipBg"] = Solid(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            r["ChipBg"] = Solid(tiles.Chip(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF), true));
             r["PlayBg"] = Solid(Colors.White);
             r["PlayFg"] = Solid(Colors.Black);
         }
@@ -44,17 +43,26 @@ public static class Theme
             r["IslandBg"] = Solid(Color.FromArgb(a, bg.R, bg.G, bg.B));
             r["GlassRim"] = Solid(Color.FromArgb(0x16, 0x00, 0x00, 0x00));
             r["GlassShine"] = Solid(Colors.Transparent);
-            r["TileBg"] = Gradient(Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xA8, 0xFF, 0xFF, 0xFF));
-            r["TileBgHover"] = Solid(Colors.White);
-            r["TileStroke"] = Gradient(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0x00, 0x00, 0x00));
+            Plates(tiles, bg, false, (0xE8, 0xA8), (0xFF, 0xFF));
+            r["TileStroke"] = Gradient(tiles.Rim(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)), tiles.Rim(Color.FromArgb(0x14, 0x00, 0x00, 0x00)));
             r["Fg"] = Solid(Color.FromRgb(0x1C, 0x1C, 0x1E));
-            r["Fg2"] = Solid(Color.FromRgb(0x5E, 0x5E, 0x64));
-            r["Fg3"] = Solid(Color.FromRgb(0x98, 0x98, 0x9E));
+            r["Fg2"] = Solid(tiles.Quiet(Color.FromRgb(0x5E, 0x5E, 0x64), false));
+            r["Fg3"] = Solid(tiles.Quiet(Color.FromRgb(0x98, 0x98, 0x9E), false));
             r["TrackBg"] = Solid(Color.FromArgb(0x1E, 0x00, 0x00, 0x00));
-            r["ChipBg"] = Solid(Color.FromArgb(0x12, 0x00, 0x00, 0x00));
+            r["ChipBg"] = Solid(tiles.Chip(Color.FromArgb(0x12, 0x00, 0x00, 0x00), false));
             r["PlayBg"] = Solid(Color.FromRgb(0x1C, 0x1C, 0x1E));
             r["PlayFg"] = Solid(Colors.White);
         }
+    }
+
+    /// <summary>The tiles' brushes: white of these strengths over the island, top and bottom, as the user wants the plates.</summary>
+    public static void Plates(TileLook tiles, Color island, bool dark, (byte Top, byte Bottom) rest, (byte Top, byte Bottom) hover)
+    {
+        var r = Application.Current.Resources;
+        r["TileBg"] = Gradient(tiles.Plate(island, dark, rest.Top / 255.0), tiles.Plate(island, dark, rest.Bottom / 255.0));
+        // under the cursor a plate shows even where it is thinned out to nothing: something has to answer the cursor
+        var felt = tiles with { Clear = Math.Min(tiles.Clear, 60) };
+        r["TileBgHover"] = Gradient(felt.Plate(island, dark, hover.Top / 255.0), felt.Plate(island, dark, hover.Bottom / 255.0));
     }
 
     public static Color? Parse(string hex)
