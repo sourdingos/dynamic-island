@@ -27,6 +27,8 @@ public sealed class ClipScroll : Decorator
     /// <summary>The view and where it is, as parts of the whole (for a thumb beside it).</summary>
     public (double At, double Part) Thumb => _content <= 0 ? (0, 1) : (Math.Clamp((double)GetValue(OffsetProperty), 0, Over) / _content, Math.Min(1, _view / _content));
     public event Action? Scrolled;
+    /// <summary>When one of them was last scrolled with the wheel: what comes under the cursor meanwhile isn't meant by it.</summary>
+    public static long LastScrolled { get; private set; }
 
     protected override Size MeasureOverride(Size avail)
     {
@@ -52,6 +54,7 @@ public sealed class ClipScroll : Decorator
         base.OnMouseWheel(e);
         if (e.Handled || Over <= 0.5) return;
         e.Handled = true;
+        LastScrolled = Environment.TickCount64;
         ScrollTo(_target - e.Delta * 0.7);
     }
 

@@ -1,5 +1,4 @@
 using System.IO;
-using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -918,6 +917,7 @@ public partial class MainWindow
     private DateTime _netAt;
     private double _netDown, _netUp;
     private long _netDownBytes, _netUpBytes;
+    private bool _netBusy;
 
     private void TickWidgets()
     {
@@ -955,17 +955,19 @@ public partial class MainWindow
     private void SampleNet()
     {
         if (!_widgets.ContainsKey("net") && !_widgets.ContainsKey("system") && !_openWidgets.ContainsKey("system") && _galleryUpdaters.Count == 0 && !HomeWants("net", "system") && !PillWants("net")) return;
-        long down = 0, up = 0;
-        try
+        // read aside (it held the island up for tens of milliseconds every second), shown from the next tick on
+        if (_netBusy || (DateTime.Now - _netAt).TotalSeconds < 0.7) return;
+        _netBusy = true;
+        _ = Task.Run(NetCounters.Read).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
-            foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
-            {
-                if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
-                var s = n.GetIPStatistics();
-                down += s.BytesReceived; up += s.BytesSent;
-            }
-        }
-        catch (Exception e) { if (_widgetFailures.Add("net")) Log.Write("widget net: " + e.Message); return; }
+            _netBusy = false;
+            if (t.IsFaulted) { if (_widgetFailures.Add("net")) Log.Write("widget net: " + t.Exception?.GetBaseException().Message); return; }
+            NetCounted(t.Result.Down, t.Result.Up);
+        }));
+    }
+
+    private void NetCounted(long down, long up)
+    {
         var now = DateTime.Now;
         double secs = (now - _netAt).TotalSeconds;
         if (_netAt != default && secs > 0.2)

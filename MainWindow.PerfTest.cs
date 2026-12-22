@@ -30,6 +30,8 @@ public partial class MainWindow
         public readonly List<(double Ms, string Name)> Long = [];
         public readonly List<double> Frames = [], Work = [];
         private double _busy;
+        /// <summary>How many times WPF drew: at rest it should hardly ever.</summary>
+        public int Renders;
 
         /// <summary>frames: count them too (a hook on every frame makes WPF draw all the time: not at rest).</summary>
         public PerfWatch(Dispatcher d, bool frames = true)
@@ -52,8 +54,9 @@ public partial class MainWindow
             if (_running.Count > 0) { _inner += took; return; }   // a piece of work inside another one is a part of it
             _busy += Ms(took);
             _frameBusy += took;
-            if (Ms(took) < 4) return;
             string name = NameOf?.GetValue(op) as string ?? "?";
+            if (name.Contains("RenderMessageHandler")) Renders++;
+            if (Ms(took) < 4) return;
             // a timer: whose
             if (ArgsOf?.GetValue(op) is DispatcherTimer t) name += " " + TickOf(t);
             else if (ArgsOf?.GetValue(op) is { } a) name += " (" + a.GetType().Name + ")";
@@ -82,7 +85,7 @@ public partial class MainWindow
             string top = string.Join("; ", Long.GroupBy(l => l.Name).Select(g => (Name: g.Key, Max: g.Max(x => x.Ms), Sum: g.Sum(x => x.Ms), N: g.Count())).OrderByDescending(g => g.Max).Take(5)
                 .Select(g => $"{g.Name} {g.Max:0} ms{(g.N > 1 ? $" (x{g.N}, {g.Sum:0} in all)" : "")}"));
             string frames = work.Count == 0 ? "" : $"longest frame's work {work[0]:0} ms, over 8 ms {work.Count(w => w > 8)} of {work.Count}, longest gap {gaps[0]:0} ms, ";
-            return $"UI busy {_busy / wall * 100:0.0}%, " + frames +
+            return $"UI busy {_busy / wall * 100:0.0}%, drawn {Renders / wall * 1000:0.0} times a second, " + frames +
                    $"JIT {(System.Runtime.JitInfo.GetCompilationTime(currentThread: true) - _jit0).TotalMilliseconds:0} ms, GC {(GC.GetTotalPauseDuration() - _gc0).TotalMilliseconds:0} ms (gen2 {GC.CollectionCount(2) - _gen2}), " +
                    $"CPU {cpu / wall * 100:0.0}% of a core{(top.Length > 0 ? "; held it: " + top : "")}";
         }
@@ -93,6 +96,29 @@ public partial class MainWindow
             _d.Hooks.OperationCompleted -= End;
             CompositionTarget.Rendering -= Frame;
         }
+    }
+
+    /// <summary>What makes WPF draw now: the hooks on every frame and the animations that run.</summary>
+    private string WhoDraws()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        try
+        {
+            var mc = typeof(Visual).Assembly.GetType("System.Windows.Media.MediaContext")!;
+            var me = mc.GetMethod("From", any)!.Invoke(null, [Dispatcher])!;
+            var hooks = new List<string>();
+            foreach (var f in mc.GetFields(any).Where(f => typeof(Delegate).IsAssignableFrom(f.FieldType)))
+                if ((f.IsStatic ? f.GetValue(null) : f.GetValue(me)) is Delegate d) hooks.AddRange(d.GetInvocationList().Select(h => $"{f.Name}: {h.Method.DeclaringType?.Name}.{h.Method.Name}"));
+            var time = mc.GetProperty("TimeManager", any)!.GetValue(me)!;
+            var root = time.GetType().GetProperty("TimeManagerClock", any)?.GetValue(time) ?? time.GetType().GetField("_timeManagerClock", any)!.GetValue(time)!;
+            var list = root.GetType().GetProperty("InternalRootChildren", any)?.GetValue(root) as System.Collections.IEnumerable;
+            var clocks = new List<string>();
+            foreach (var w in list ?? Array.Empty<object>())
+                if ((w as WeakReference)?.Target is System.Windows.Media.Animation.Clock c && c.CurrentState == System.Windows.Media.Animation.ClockState.Active)
+                    clocks.Add($"{c.Timeline.GetType().Name} {c.Timeline.Duration} repeat {c.Timeline.RepeatBehavior}" + (c.Timeline is System.Windows.Media.Animation.DoubleAnimation a ? $" {a.From} to {a.To}" : ""));
+            return $"hooks: {string.Join(", ", hooks)}; animations: {string.Join(", ", clocks.GroupBy(c => c).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key))}";
+        }
+        catch (Exception e) { return "who draws: " + e.GetType().Name + " " + e.Message; }
     }
 
     /// <summary>From the constructor on: the start is measured too.</summary>
@@ -110,12 +136,15 @@ public partial class MainWindow
             act?.Invoke();
             await Task.Delay(ms);
             Say(what, w);
+            if (act == null) Log.Write($"perf {variant}: drawing then: {WhoDraws()}; character {Character.Mood}, frames of the island {_islandFrames}, shimmer {(_auraBrush == null ? "none" : _auraPaused ? "stopped" : "on")}");
         }
 
         await Task.Delay(9000);
         if (_perfStart != null) { Log.Write($"perf {variant}: the process has run for {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds:0.0} s"); Say("the start", _perfStart); }
         Log.Write($"perf {variant}: graphics {(Lite ? "light" : "full")}, tier {RenderCapability.Tier >> 16}, glass {_settings.Glass}, New Year {_newYearOn}, widgets on Home {_homeWidgets.Count}, code compiled so far: {System.Runtime.JitInfo.GetCompiledMethodCount()} methods in {System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds:0} ms");
-        await Step("folded at rest", 15000);
+        await Step("folded at rest", 12000);
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        await Step("folded at rest, garbage collected", 12000);
 
         _pinnedOpen = true;
         TabHome.IsChecked = true;
@@ -140,8 +169,9 @@ public partial class MainWindow
         _pinnedOpen = false;
         SetMode(Mode.Compact);
         await Task.Delay(2500);
+        await Step("folded at rest after opening", 8000);
         await Step("a notice", 4000, () => ShowToast("", "Atoll", L.T("Готово"), ms: 1500));
-        await Step("folded at rest again", 10000);
+        await Step("folded at rest after a notice", 8000);
         Log.Write($"perf {variant}: {TopCosts(_costs, Stopwatch.GetTimestamp() - _costsFrom, 0).Replace(Environment.NewLine, " | ")}");
         using (var p = Process.GetCurrentProcess()) Log.Write($"perf {variant}: done, memory {p.WorkingSet64 / 1048576} MB, private {p.PrivateMemorySize64 / 1048576} MB, managed {GC.GetTotalMemory(false) / 1048576} MB");
         Application.Current.Shutdown();

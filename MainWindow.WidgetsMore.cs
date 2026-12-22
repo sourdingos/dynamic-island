@@ -340,7 +340,7 @@ public partial class MainWindow
         wave.RenderTransform = slide;
         var waveAnim = new DoubleAnimation(0, -Math.PI * 80, TimeSpan.FromSeconds(3.2)) { RepeatBehavior = RepeatBehavior.Forever };
         Timeline.SetDesiredFrameRate(waveAnim, 24);   // a slow wave doesn't need 60 frames a second
-        if (!Motion.Reduced) WhileSeen(wave, on => slide.BeginAnimation(TranslateTransform.XProperty, on ? waveAnim : null));
+        if (!Motion.Reduced) WhileSeen(wave, on => { if (on) Endless.Run(slide, TranslateTransform.XProperty, waveAnim); else Endless.Stop(slide, TranslateTransform.XProperty); });
         water.Children.Add(wave);
         wash.Child = water;
         wash.ClipToBounds = true;
@@ -832,6 +832,8 @@ public partial class MainWindow
                 bool has = i < top.Count;
                 name.Text = has ? top[i].Name : ""; size.Text = has ? Bytes(top[i].Bytes) : "";
                 double target = has && track.ActualWidth > 0 ? track.ActualWidth * top[i].Bytes / max : 0;
+                if (fill.Tag is double was && Math.Abs(was - target) < 1) continue;   // the same: nothing to draw again
+                fill.Tag = target;
                 fill.BeginAnimation(WidthProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(500)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
         };

@@ -324,10 +324,10 @@ public partial class MainWindow
         foreach (var bar in EqBars.Children.OfType<Rectangle>())
         {
             var scale = (ScaleTransform)bar.RenderTransform;
-            if (on && _eqFollowing) { scale.BeginAnimation(ScaleTransform.ScaleYProperty, null); continue; }   // the sound moves them
+            if (on && _eqFollowing) { Endless.Stop(scale, ScaleTransform.ScaleYProperty); continue; }   // the sound moves them
             if (on)
             {
-                scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                Endless.Run(scale, ScaleTransform.ScaleYProperty,
                     Slow(new DoubleAnimation(0.25, 1.0, TimeSpan.FromMilliseconds(_rng.Next(280, 560)))
                     {
                         AutoReverse = true,
@@ -337,7 +337,7 @@ public partial class MainWindow
             }
             else
             {
-                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                Endless.Stop(scale, ScaleTransform.ScaleYProperty);
                 scale.ScaleY = 0.4;
             }
         }

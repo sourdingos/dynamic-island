@@ -310,8 +310,8 @@ public sealed class WidgetCard
     public void Glow(bool on)
     {
         if (on && !Motion.Reduced)
-            _rim.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
-        else { _rim.BeginAnimation(UIElement.OpacityProperty, null); _rim.Opacity = 1; }
+            Endless.Run(_rim, UIElement.OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        else { Endless.Stop(_rim, UIElement.OpacityProperty); _rim.Opacity = 1; }
         _rim.BorderThickness = new Thickness(on ? 2 : 1);
     }
 }

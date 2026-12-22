@@ -179,7 +179,7 @@ public partial class MainWindow
     {
         if (!HomePage.IsVisible || Morphing && _homeTicks > 0) return;   // the next second's tick catches up
         _homeTicks++;
-        RefreshActions();
+        Measure("home: buttons", RefreshActions);
         if (_homeWidgets.Count == 0 && _homeOpen == null) return;
         // what the desktop's own widgets don't measure already
         if (HomeWants("net", "system") && !_widgets.ContainsKey("net") && !_widgets.ContainsKey("system")) SampleNet();
@@ -199,8 +199,10 @@ public partial class MainWindow
 
     private void UpdateHomeWidget(string id, Action update)
     {
+        long from = System.Diagnostics.Stopwatch.GetTimestamp();
         try { update(); }
         catch (Exception e) { if (_homeFailures.Add(id + e.GetType().Name)) Log.Write($"home widget {id}: {e}"); }
+        SpentElsewhere("home: " + id, System.Diagnostics.Stopwatch.GetTimestamp() - from);
     }
 
     // ---------------------------------------------------------------- a widget opened

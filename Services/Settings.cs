@@ -11,6 +11,10 @@ public sealed class WidgetTodo
 {
     public string Text { get; set; } = "";
     public bool Done { get; set; }
+    /// <summary>When it was written down (null: before dates were kept).</summary>
+    public DateTime? Created { get; set; }
+    /// <summary>When it was ticked.</summary>
+    public DateTime? DoneAt { get; set; }
 }
 
 /// <summary>An outfit: the island's whole look under a name, put on by hand or by a rule (a program in front, hours).</summary>
@@ -59,6 +63,9 @@ public sealed class Reminder
     public bool Notified { get; set; }
     /// <summary>The note it was set on (<see cref="Services.Note.Id"/>), or "" for a reminder of its own.</summary>
     public string Note { get; set; } = "";
+    /// <summary>How it comes again (<see cref="Repeats"/>), and the time it was first set for: the repeats are counted from it.</summary>
+    public string Repeat { get; set; } = "";
+    public DateTime? First { get; set; }
 }
 
 public sealed class CustomTheme

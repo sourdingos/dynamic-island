@@ -16,8 +16,6 @@ function Run($folder, $name, $more) {
   Get-Content $log | Where-Object { $_ -match "perf $name|FAIL|failed|Exception" }
 }
 $home1 = ',"HomeWidgets":{"notes":"M","todo":"M","calendar":"S","clock":"S","timer":"S","system":"M","weather":"S","usage":"M"}'
-Run 'jit' 'lite' ',"NewYearMode":"off"'
-Run 'ahead' 'lite' ',"NewYearMode":"off"'
-Run 'ahead' 'lite' ',"NewYearMode":"off"'
-Run 'jit' 'full' ($home1)
+Run 'ahead' 'lite' (',"NewYearMode":"off"' + $home1)
 Run 'ahead' 'full' ($home1)
+Run 'jit' 'full' ($home1)

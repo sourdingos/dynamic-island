@@ -17,7 +17,9 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer _controlTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<string, (Border Circle, TextBlock Sub, Color On)> _toggles = [];
-    private bool _controlBusy;
+    private bool _controlBusy, _controlAsking;
+    /// <summary>What each of the switches showed last: the widget shows it too.</summary>
+    private readonly Dictionary<string, (bool? On, string Sub)> _controlNow = [];
     /// <summary>Demo / recording: made-up states, and clicks never touch the real radios, VPN or power.</summary>
     private readonly Dictionary<string, bool> _demoToggles = new() { ["wifi"] = true, ["bt"] = true, ["air"] = false, ["vpn"] = false, ["clean"] = false, ["out"] = false };
 
@@ -151,19 +153,26 @@ public partial class MainWindow
             BatteryLine.Visibility = Visibility.Collapsed;
             return;
         }
-        var wifi = await ControlCenter.IsOnAsync(RadioKind.WiFi);
-        var net = ControlCenter.NetworkName();
-        Paint("wifi", wifi, wifi == null ? L.T("нет адаптера") : wifi == true ? net ?? L.T("не подключено") : L.T("выкл."));
-        var bt = await ControlCenter.IsOnAsync(RadioKind.Bluetooth);
-        Paint("bt", bt, bt == null ? L.T("нет адаптера") : bt == true ? L.T("вкл.") : L.T("выкл."));
-        var air = await ControlCenter.AirplaneAsync();
-        Paint("air", air, air == true ? L.T("вкл.") : L.T("выкл."));
-        var vpn = await Task.Run(ControlCenter.ConnectedVpn);
-        string vpnIdle = ControlCenter.VpnProfiles().Count > 0 ? L.T("выкл.")
-                       : await Task.Run(ControlCenter.VpnApp) is { } app ? app.Name : L.T("настроить");
-        Paint("vpn", vpn != null, vpn ?? vpnIdle);
-        Paint("clean", _settings.CleanDesktop, _settings.CleanDesktop ? L.T("вкл.") : L.T("выкл."));
-        PaintOutput(await Task.Run(AudioOutputs.List));
+        if (_controlAsking) return;   // Windows may take its time to answer: one question at a time
+        _controlAsking = true;
+        try
+        {
+            // all of it aside: the network's name alone held the tab up for tens of milliseconds as it opened
+            var now = await Task.Run(async () => (
+                Wifi: await ControlCenter.IsOnAsync(RadioKind.WiFi), Net: ControlCenter.NetworkName(),
+                Bt: await ControlCenter.IsOnAsync(RadioKind.Bluetooth), Air: await ControlCenter.AirplaneAsync()));
+            _controlNow["wifi"] = (now.Wifi, now.Wifi == null ? L.T("нет адаптера") : now.Wifi == true ? now.Net ?? L.T("не подключено") : L.T("выкл."));
+            _controlNow["bt"] = (now.Bt, now.Bt == null ? L.T("нет адаптера") : now.Bt == true ? L.T("вкл.") : L.T("выкл."));
+            _controlNow["air"] = (now.Air, now.Air == true ? L.T("вкл.") : L.T("выкл."));
+            _controlNow["clean"] = (_settings.CleanDesktop, _settings.CleanDesktop ? L.T("вкл.") : L.T("выкл."));
+            foreach (var id in new[] { "wifi", "bt", "air", "clean" }) Paint(id, _controlNow[id].On, _controlNow[id].Sub);
+            var vpn = await Task.Run(() => ControlCenter.ConnectedVpn() is { } on ? (On: true, Name: on)
+                : (On: false, Name: ControlCenter.VpnProfiles().Count > 0 ? L.T("выкл.") : ControlCenter.VpnApp()?.Name ?? L.T("настроить")));
+            _controlNow["vpn"] = (vpn.On, vpn.Name);
+            Paint("vpn", vpn.On, vpn.Name);
+            PaintOutput(await Task.Run(AudioOutputs.List));
+        }
+        finally { _controlAsking = false; }
 
         var battery = ControlCenter.Battery();
         BatteryLine.Visibility = battery == null ? Visibility.Collapsed : Visibility.Visible;

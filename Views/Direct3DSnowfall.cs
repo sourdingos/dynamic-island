@@ -138,6 +138,23 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         _thread = new Thread(Run) { IsBackground = true, Name = "Atoll snowfall" };
     }
 
+    private static Task<(byte[] Vs, byte[] Ps)>? _prepared;
+
+    /// <summary>
+    /// The slow part of the first snowfall, done aside: the graphics driver loaded and the shaders compiled (it held the
+    /// island up for a tenth of a second or more just after the start). False: not yet.
+    /// </summary>
+    public static bool Ready()
+    {
+        _prepared ??= Task.Run(() =>
+        {
+            var code = (Native.CompileShader(Hlsl, "vs", "vs_4_0"), Native.CompileShader(Hlsl, "ps", "ps_4_0"));
+            if (Native.D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out var device, out _, out var context) >= 0) { Release(ref context); Release(ref device); }
+            return code;
+        });
+        return _prepared.IsCompleted;
+    }
+
     /// <summary>The snowfall drawn with Direct3D, or null where it can't be had (then WPF draws it).</summary>
     public static Direct3DSnowfall? TryCreate(Rect monitor, double pixelsPerDip)
     {
@@ -231,8 +248,9 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         _waitable = ((delegate* unmanaged<nint, nint>)Slot(_swapChain, 33))(_swapChain);
         _width = _wantW = w; _height = _wantH = h;
 
-        _vs = Shader(12, Native.CompileShader(Hlsl, "vs", "vs_4_0"));
-        _ps = Shader(15, Native.CompileShader(Hlsl, "ps", "ps_4_0"));
+        var code = _prepared is { IsCompletedSuccessfully: true } done ? done.Result : (Native.CompileShader(Hlsl, "vs", "vs_4_0"), Native.CompileShader(Hlsl, "ps", "ps_4_0"));
+        _vs = Shader(12, code.Item1);
+        _ps = Shader(15, code.Item2);
         _buffer = ConstantBuffer(BufferBytes);
         // D3D11_BLEND_DESC: premultiplied alpha over what is there (one, one minus the source's alpha)
         var blend = stackalloc byte[264];

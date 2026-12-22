@@ -25,7 +25,7 @@ public partial class MainWindow
     private int _unread;
     private int _slowCount;
     private bool _focusByPomodoro;
-    private bool _downloadsBusy, _callProbeBusy, _progressBusy;
+    private bool _downloadsBusy, _callProbeBusy, _progressBusy, _privacyBusy;
     private int _callMisses;
     private readonly AudioService _audioProbe = new();   // used on background threads only
     private bool _statsBusy;
@@ -267,6 +267,7 @@ public partial class MainWindow
     {
         NewYearMinute();
         if (_slowCount % 15 == 7) WatchMemory();
+        SettleMemory();
         CheckAlarms();
         WatchDay();
         WatchSleepTimer();
@@ -296,8 +297,13 @@ public partial class MainWindow
         if (_slowCount % 4 == 1) Measure("volume device", WatchVolumeDevice);
         WatchMonitor();
         if (_slowCount % 2 == 1) WatchMessengerTitles();
-        if (_slowCount % 2 == 0 || _demoMedia != null)
-            _privacy = _demoMedia != null ? new([], []) : PrivacyMonitor.Read(); // demo shows nothing real
+        if (_demoMedia != null) _privacy = new([], []);   // demo shows nothing real
+        else if (_slowCount % 2 == 0 && !_privacyBusy)
+        {
+            // a look through the registry, one key for every program that ever used them: aside
+            _privacyBusy = true;
+            _ = Task.Run(PrivacyMonitor.Read).ContinueWith(t => { _privacyBusy = false; if (!t.IsFaulted) _privacy = t.Result; }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
 
         // forgotten paused media disappears after a while
         if (_lastMedia != null && PausedTooLong) UpdateMediaUi();

@@ -75,13 +75,13 @@ public partial class MainWindow
             double from = (now.Second + now.Millisecond / 1000.0) * 6;
             var turn = new DoubleAnimation(from, from + 360, TimeSpan.FromSeconds(60)) { RepeatBehavior = RepeatBehavior.Forever };
             Timeline.SetDesiredFrameRate(turn, 12);   // 6° a second: 12 frames (0.5° each) look as smooth as 30 and cost far less
-            sr.BeginAnimation(RotateTransform.AngleProperty, turn);
+            Endless.Run(sr, RotateTransform.AngleProperty, turn);
         }
         bool smooth = !Motion.Reduced && _settings.ClockSweep;
         if (smooth) WhileSeen(face, seen =>
         {
             if (seen) { Sweep(); return; }
-            double a = sr.Angle; sr.BeginAnimation(RotateTransform.AngleProperty, null); sr.Angle = a;
+            double a = sr.Angle; Endless.Stop(sr, RotateTransform.AngleProperty); sr.Angle = a;
         });
         update = () =>
         {
@@ -89,7 +89,7 @@ public partial class MainWindow
             hr.Angle = (now.Hour % 12 + now.Minute / 60.0) * 30;
             mr.Angle = (now.Minute + now.Second / 60.0) * 6;
             double real = (now.Second + now.Millisecond / 1000.0) * 6;
-            if (!smooth) { sr.BeginAnimation(RotateTransform.AngleProperty, null); sr.Angle = now.Second * 6; }
+            if (!smooth) sr.Angle = now.Second * 6;
             // after sleep or a clock change the sweep is set right again
             else if (Math.Abs(((sr.Angle - real) % 360 + 540) % 360 - 180) > 3 && face.IsVisible) Sweep();
         };

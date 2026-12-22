@@ -593,6 +593,7 @@ public partial class MainWindow
         if (_settings.Character is "claude" or "clawd" && _settings.ClaudeGlow) aura = ("claude", "Claude", ["#D97757", "#F0A27A", "#C2552F"]);
         if (aura.Colors == null || aura.Colors.Length == 0)
         {
+            StopAura();
             _auraBrush = null;
             UpdateAuraVisibility();
             return;
@@ -605,9 +606,10 @@ public partial class MainWindow
             brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(cols[i]), (double)i / (cols.Length - 1)));
         var shift = new TranslateTransform();
         brush.RelativeTransform = shift;
-        shift.BeginAnimation(TranslateTransform.XProperty, Slow(new DoubleAnimation(0, 0.5, TimeSpan.FromSeconds(4)) { RepeatBehavior = RepeatBehavior.Forever }));
+        StopAura();   // the band there was slides on otherwise
+        Endless.Run(shift, TranslateTransform.XProperty, Slow(new DoubleAnimation(0, 0.5, TimeSpan.FromSeconds(4)) { RepeatBehavior = RepeatBehavior.Forever }));
         _auraBrush = brush;
-        _auraPaused = false;
+        _auraPaused = _auraThinking = false;
 
         // light rises from the bottom edge and dies out before the middle
         var mask = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
@@ -626,7 +628,7 @@ public partial class MainWindow
         AuraLine.Stroke = brush;
         AuraLine.OpacityMask = lineMask;
         // slow breathing
-        AuraFill.BeginAnimation(OpacityProperty, Slow(new DoubleAnimation(0.45, 0.9, TimeSpan.FromSeconds(3))
+        Endless.Run(AuraFill, OpacityProperty, Slow(new DoubleAnimation(0.45, 0.9, TimeSpan.FromSeconds(3))
         {
             AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
         }));
@@ -638,9 +640,9 @@ public partial class MainWindow
     /// <summary>While Claude Code waits for you, its orange light breathes faster.</summary>
     private void UpdateAuraMood(bool thinking)
     {
-        if (_settings.Character is not ("claude" or "clawd") || !_settings.ClaudeGlow || thinking == _auraThinking) return;
+        if (_settings.Character is not ("claude" or "clawd") || !_settings.ClaudeGlow || thinking == _auraThinking || _auraPaused) return;
         _auraThinking = thinking;
-        AuraFill.BeginAnimation(OpacityProperty, Slow(new DoubleAnimation(thinking ? 0.5 : 0.45, thinking ? 1 : 0.9, TimeSpan.FromSeconds(thinking ? 0.8 : 3))
+        Endless.Run(AuraFill, OpacityProperty, Slow(new DoubleAnimation(thinking ? 0.5 : 0.45, thinking ? 1 : 0.9, TimeSpan.FromSeconds(thinking ? 0.8 : 3))
         {
             AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
         }));
@@ -658,6 +660,12 @@ public partial class MainWindow
 
     private bool _auraPaused;
 
+    private void StopAura()
+    {
+        Endless.Stop(AuraFill, OpacityProperty);
+        if (_auraBrush?.RelativeTransform is TranslateTransform band) Endless.Stop(band, TranslateTransform.XProperty);
+    }
+
     private void UpdateAuraVisibility()
     {
         // never over a game or a full-screen video: the glow would cost frames there
@@ -667,8 +675,7 @@ public partial class MainWindow
         {
             // a hidden glow still ticks its animations (and WPF keeps drawing): stop them
             _auraPaused = true;
-            AuraFill.BeginAnimation(OpacityProperty, null);
-            (_auraBrush.RelativeTransform as TranslateTransform)?.BeginAnimation(TranslateTransform.XProperty, null);
+            StopAura();
         }
         var v = show ? Visibility.Visible : Visibility.Collapsed;
         if (AuraLine.Visibility == v) return;

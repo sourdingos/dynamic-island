@@ -306,18 +306,32 @@ public partial class MainWindow
         catch { return null; }
     }
 
+    private bool _appsBusy;
+
+    /// <summary>Which of them run: asked aside, a few hundred processes take their time.</summary>
     private void UpdateRunningApps()
     {
-        if (_appDots.Count == 0) return;
-        HashSet<string> running;
-        Process[] all = [];
-        try
+        if (_appDots.Count == 0 || _appsBusy) return;
+        _appsBusy = true;
+        _ = Task.Run(() =>
         {
-            all = Process.GetProcesses();
-            running = all.Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
-        catch { return; }   // Windows couldn't list the processes this time: the dots stay as they are
-        finally { foreach (var p in all) p.Dispose(); }
+            Process[] all = [];
+            try
+            {
+                all = Process.GetProcesses();
+                return all.Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            catch { return null; }   // Windows couldn't list the processes this time: the dots stay as they are
+            finally { foreach (var p in all) p.Dispose(); }
+        }).ContinueWith(t => Dispatcher.BeginInvoke(() =>
+        {
+            _appsBusy = false;
+            if (!t.IsFaulted && t.Result is { } running) ShowRunningApps(running);
+        }));
+    }
+
+    private void ShowRunningApps(HashSet<string> running)
+    {
         foreach (var (dot, exe) in _appDots.Values)
         {
             double to = exe != null && running.Contains(exe) ? 0.8 : 0;

@@ -118,9 +118,9 @@ public sealed class TaskListView : StackPanel
         if (on == (r.Streak.Visibility == Visibility.Visible)) return;
         r.Streak.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         var move = (TranslateTransform)((LinearGradientBrush)r.Streak.Fill).RelativeTransform;
-        if (!on) { move.BeginAnimation(TranslateTransform.XProperty, null); return; }
+        if (!on) { Endless.Stop(move, TranslateTransform.XProperty); return; }
         ((LinearGradientBrush)r.Streak.Fill).GradientStops[1].Color = (r.Label.Foreground as SolidColorBrush)?.Color ?? Colors.White;
-        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.4)) { EasingFunction = StreakEase, RepeatBehavior = RepeatBehavior.Forever });
+        Endless.Run(move, TranslateTransform.XProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.4)) { EasingFunction = StreakEase, RepeatBehavior = RepeatBehavior.Forever });
     }
 
     private void Apply()

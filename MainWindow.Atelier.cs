@@ -448,12 +448,12 @@ public partial class MainWindow
             double from = _coverTurn.Angle % 360;
             var turn = new DoubleAnimation(from, from + 360, TimeSpan.FromSeconds(Look("cover.shape") == "record" ? 1.8 : 8)) { RepeatBehavior = RepeatBehavior.Forever };
             Timeline.SetDesiredFrameRate(turn, 30);   // the layered island is read back each frame: a turn needs no more
-            _coverTurn.BeginAnimation(RotateTransform.AngleProperty, turn);
+            Endless.Run(_coverTurn, RotateTransform.AngleProperty, turn);
         }
         else if (_coverTurn != null)
         {
             double at = _coverTurn.Angle;
-            _coverTurn.BeginAnimation(RotateTransform.AngleProperty, null);
+            Endless.Stop(_coverTurn, RotateTransform.AngleProperty);
             _coverTurn.Angle = on ? at : 0;   // paused: where it stopped; switched off: upright again
         }
     }

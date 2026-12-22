@@ -150,13 +150,13 @@ public sealed class MusicRecordView : Grid
         double now = _spin.Angle % 360;
         if (!want)
         {
-            _spin.BeginAnimation(RotateTransform.AngleProperty, null);
+            Endless.Stop(_spin, RotateTransform.AngleProperty);
             _spin.Angle = now;
             return;
         }
         var turn = new DoubleAnimation(now, now + 360, TimeSpan.FromSeconds(15)) { RepeatBehavior = RepeatBehavior.Forever };
         Timeline.SetDesiredFrameRate(turn, 30);
-        _spin.BeginAnimation(RotateTransform.AngleProperty, turn);
+        Endless.Run(_spin, RotateTransform.AngleProperty, turn);
     }
 
     /// <summary>The thin ring: a faint full circle, and the part of the song played so far from 12 o'clock.</summary>
@@ -294,7 +294,7 @@ public sealed class MusicBarsView : StackPanel
         {
             if (!want)
             {
-                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);   // rests at once, like the original
+                Endless.Stop(scale, ScaleTransform.ScaleYProperty);   // rests at once, like the original
                 scale.ScaleY = min;
                 continue;
             }
@@ -305,7 +305,7 @@ public sealed class MusicBarsView : StackPanel
                 EasingFunction = new CubicBezierEase(0.645, 0.045, 0.355, 1),
             };
             Timeline.SetDesiredFrameRate(pulse, 30);
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+            Endless.Run(scale, ScaleTransform.ScaleYProperty, pulse);
         }
     }
 }

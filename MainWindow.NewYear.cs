@@ -163,6 +163,7 @@ public partial class MainWindow
     /// <summary>The snowfall over the island's screen (moves along when the island goes to another one).</summary>
     private void ShowSnowfall()
     {
+        if (_snowfall == null && !Views.Direct3DSnowfall.Ready()) return;   // the next look
         var box = IslandOnScreen();
         if (box.IsEmpty) return;
         double k = Dpi;

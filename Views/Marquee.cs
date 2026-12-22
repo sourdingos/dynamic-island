@@ -53,7 +53,7 @@ public sealed class Marquee : Decorator
     {
         if (Child == null) return;
         Child.RenderTransform = _shift;
-        _shift.BeginAnimation(TranslateTransform.XProperty, null);
+        Endless.Stop(_shift, TranslateTransform.XProperty);
         _shift.X = 0;
         if (_overflow < 1 || !IsVisible || Motion.Reduced) { OpacityMask = null; return; }
         // the last letter comes clear of the faded strip before it rests
@@ -67,7 +67,7 @@ public sealed class Marquee : Decorator
         t += Math.Clamp(run / 120, 0.4, 1.2);
         drift.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t)), new SineEase { EasingMode = EasingMode.EaseInOut }));
         Timeline.SetDesiredFrameRate(drift, 30);   // the layered island is read back each frame: a slow drift needs no more
-        _shift.BeginAnimation(TranslateTransform.XProperty, drift);
+        Endless.Run(_shift, TranslateTransform.XProperty, drift);
 
         // the right edge fades out: there is more of the line
         double w = Math.Max(ActualWidth, Tail + 1);

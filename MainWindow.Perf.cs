@@ -126,6 +126,20 @@ public partial class MainWindow
         Log.Write("perf: " + TopCosts(_costsDone, _costsDoneTicks, _cpuDone).Replace(Environment.NewLine, " | "));
     }
 
+    private int _settleIn = 12;
+
+    /// <summary>
+    /// Once, some seconds after the start, while nothing moves and the cursor is elsewhere: what the start left behind is
+    /// cleared away and the rest put with the long-lived. Otherwise the garbage collector goes through all of it in the
+    /// middle of the first times the island opens (a tenth of a second at worst, here it is a moment nobody sees).
+    /// </summary>
+    private void SettleMemory()
+    {
+        if (_settleIn == 0 || --_settleIn > 0) return;
+        if (_mode != Mode.Compact || _rendering || Island.IsMouseOver || NearIsland(new Point(CursorDip().X * Dpi, CursorDip().Y * Dpi))) { _settleIn = 3; return; }
+        _ = Task.Run(() => { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true); GC.WaitForPendingFinalizers(); });
+    }
+
     private long _memBase, _memBaseAt;
 
     /// <summary>

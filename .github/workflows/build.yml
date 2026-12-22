@@ -23,7 +23,8 @@ jobs:
         run: dotnet test tests/DynamicIsland.Tests -c Release
 
       - name: Publish (self-contained, win-x64)
-        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
+        # compiled ahead: it starts sooner, and what opens for the first time doesn't wait for the compiler
+        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o publish/DynamicIsland
 
       - name: Signing certificate
         if: env.SIGNING == 'true'
