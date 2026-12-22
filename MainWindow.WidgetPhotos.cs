@@ -138,6 +138,7 @@ public partial class MainWindow
         root.Drop += (_, e) =>
         {
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+            e.Handled = true;   // on the island's Home: not also a new program in its row
             var p = paths[0];
             if (Directory.Exists(p)) { _settings.PhotoMode = _settings.PhotoMode == "thisday" ? "thisday" : "folder"; _settings.PhotoFolder = p; }
             else if (PhotoLibrary.IsPicture(p)) { _settings.PhotoMode = "single"; _settings.PhotoFile = p; }

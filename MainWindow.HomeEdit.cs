@@ -257,13 +257,16 @@ public partial class MainWindow
         BuildHome();
         KeepHomeOrder();
         RenderHomeBar();
-        if (chosen.Length > 0) Dispatcher.BeginInvoke(() =>
-        {
-            if (HomeTiles.Children.OfType<UIElement>().FirstOrDefault(t => TileReorder.KeyOf(t) == chosen) is not { } tile) return;
-            var slot = HomeTiles.SlotOf(tile);
-            HomeScroll.Show(slot.Top, slot.Bottom);
-        }, DispatcherPriority.Loaded);
+        ShowHomeChoice();
     }
+
+    /// <summary>The bar grew or the tiles moved: the chosen one is brought back into view.</summary>
+    private void ShowHomeChoice() => Dispatcher.BeginInvoke(() =>
+    {
+        if (_homeChosen.Length == 0 || HomeTiles.Children.OfType<UIElement>().FirstOrDefault(t => TileReorder.KeyOf(t) == _homeChosen) is not { } tile) return;
+        var slot = HomeTiles.SlotOf(tile);
+        HomeScroll.Show(slot.Top, slot.Bottom);
+    }, DispatcherPriority.Loaded);
 
     // ---------------------------------------------------------------- the frames
 
@@ -333,6 +336,7 @@ public partial class MainWindow
             _homeChosen = _homeChosen == key ? "" : key;
             RenderHomeBar();
             PlaceHomeFrames();
+            ShowHomeChoice();
         };
         frame.LostMouseCapture += (_, _) => LetGoOfTile();
         return frame;

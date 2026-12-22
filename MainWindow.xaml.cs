@@ -4770,6 +4770,10 @@ public partial class MainWindow : Window
         };
         _tray.ContextMenuStrip.Items.Add(L.T("Открыть остров"), null, (_, _) => { if (_mode != Mode.Expanded) ToggleOpenFromKeyboard(); });
         _tray.ContextMenuStrip.Items.Add(L.T("Показать / спрятать  (Ctrl+Alt+I)"), null, (_, _) => ToggleHidden());
+        var throughItem = new Forms.ToolStripMenuItem(L.T("Прозрачный под курсором")) { CheckOnClick = false };
+        throughItem.Click += (_, _) => { _settings.Ghost = !_settings.Ghost; _settings.Save(); };
+        _tray.ContextMenuStrip.Opening += (_, _) => throughItem.Checked = _settings.Ghost;
+        _tray.ContextMenuStrip.Items.Add(throughItem);
         _tray.ContextMenuStrip.Items.Add(L.T("Скриншот области  (Ctrl+Alt+S)"), null, (_, _) => _ = RunAction("region"));
         _tray.ContextMenuStrip.Items.Add(L.T("Выровнять по центру"), null, (_, _) => AlignIsland());
         _tray.ContextMenuStrip.Items.Add(L.T("Сменить тему  (Ctrl+Alt+T)"), null, (_, _) => ToggleTheme());
