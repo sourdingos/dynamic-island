@@ -13,6 +13,12 @@ public partial class MainWindow
 {
     private async Task RunOwnTestAsync(string folder, string only)
     {
+        try { await OwnTestAsync(folder, only); }
+        catch (Exception e) { Log.Write("own: stopped: FAIL: " + e); Application.Current.Shutdown(); }   // otherwise it would wait for ever, without a word
+    }
+
+    private async Task OwnTestAsync(string folder, string only)
+    {
         BeginDemo();
         Loc.Init("ru");
         Directory.CreateDirectory(folder);

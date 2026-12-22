@@ -39,6 +39,7 @@ function Show($path, $name, $width) {
   $p = New-Object System.Drawing.Imaging.EncoderParameters 1
   $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
   $ms = New-Object System.IO.MemoryStream; $small.Save($ms, $codec, $p)
+  $img.Dispose()   # otherwise the file stays taken, and the next run can't write its picture there
   $b = [Convert]::ToBase64String($ms.ToArray())
   "PIC-BEGIN $name $($b.Length)"
   for ($i = 0; $i -lt $b.Length; $i += 3000) { "PIC " + $b.Substring($i, [Math]::Min(3000, $b.Length - $i)) }
@@ -128,5 +129,5 @@ Selftest 'ghost' 120 @()
 Selftest 'own' 330 @("$pwd\own")
 foreach ($n in 'reminder-picked', 'reminder-list', 'timer', 'settings-sounds', 'todo-home', 'todo-history', 'home-add-pc', 'home-split-done', 'opening-keys', 'ghost-on') { Show "$pwd\own\$n.png" $n 760 }
 foreach ($n in 'timer-rings', 'reminder-rings') { Show "$pwd\own\$n.png" $n 1024 }
-Selftest 'own' 330 @("$pwd\own", 'homes')
-foreach ($n in 'sheet-S2', 'sheet-M3', 'sheet-M4', 'sheet-L3') { Show "$pwd\own\$n.png" $n 760 }
+Selftest 'own' 330 @("$pwd\homes", 'homes')
+foreach ($n in 'sheet-S2', 'sheet-M3', 'sheet-M4', 'sheet-L3') { Show "$pwd\homes\$n.png" $n 760 }
