@@ -323,10 +323,11 @@ public partial class MainWindow
                     list.Children.Add(h);
                 }
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var dot = new Ellipse { Width = 16, Height = 16, Stroke = accent, StrokeThickness = 1.6, Margin = new Thickness(0, 0, 10, 0) };
+                var words = W(e.Title, 14);
+                var dot = ReminderDot(e, accent, 18, words);
                 var when = W(e.AllDay ? L.T("весь день") : e.Start.ToString("HH:mm"), 12, null, Dim);
                 DockPanel.SetDock(dot, Dock.Left); DockPanel.SetDock(when, Dock.Right); when.Margin = new Thickness(8, 0, 0, 0);
-                row.Children.Add(dot); row.Children.Add(when); row.Children.Add(W(e.Title, 14));
+                row.Children.Add(dot); row.Children.Add(when); row.Children.Add(words);
                 list.Children.Add(row);
             }
         };

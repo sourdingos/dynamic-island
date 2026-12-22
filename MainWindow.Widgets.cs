@@ -1292,11 +1292,12 @@ public partial class MainWindow
             if (items.Count == 0) list.Children.Add(W(L.T("Ничего не запланировано"), 13, null, Dim));
             foreach (var e in items)
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
-                var dot = new Ellipse { Width = 14, Height = 14, Stroke = accent, StrokeThickness = 1.6, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+                var words = W(e.Title, 13);
+                var dot = ReminderDot(e, accent, 16, words);
                 var when = W(e.AllDay ? L.T("весь день") : e.Start.Date == now.Date ? e.Start.ToString("HH:mm") : e.Start.ToString("ddd HH:mm", Loc.Culture), 11.5, null, Dim);
                 DockPanel.SetDock(dot, Dock.Left); DockPanel.SetDock(when, Dock.Right); when.Margin = new Thickness(8, 0, 0, 0);
-                row.Children.Add(dot); row.Children.Add(when); row.Children.Add(W(e.Title, 13));
+                row.Children.Add(dot); row.Children.Add(when); row.Children.Add(words);
                 list.Children.Add(row);
             }
         };

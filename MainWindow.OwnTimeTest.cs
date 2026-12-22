@@ -94,6 +94,48 @@ public partial class MainWindow
         check("done: one that doesn't repeat is over", _settings.Reminders.Count == before && _settings.Reminders.All(r => !r.Notified));
         await Task.Delay(700);
 
+        // two of one minute and a timer: a card each, one under another, under the island also when it opens
+        static Rect Pill(SideToast c) { var p = (FrameworkElement)c.Content; return new Rect(p.PointToScreen(new Point()), p.PointToScreen(new Point(p.ActualWidth, p.ActualHeight))); }
+        bool Apart() => _cards.Zip(_cards.Skip(1)).All(p => Pill(p.Second).Top > Pill(p.First).Bottom) && Pill(_cards[0]).Top > AlarmCardPlace().Bottom;
+        heard.Clear();
+        Reminder milk = new() { Title = "Купить молоко", When = DateTime.Now.AddSeconds(-1) }, call = new() { Title = "Позвонить Ане", When = DateTime.Now.AddSeconds(-1) };
+        _settings.Reminders.AddRange([milk, call]);
+        CheckReminders(DateTime.Now);
+        TimerRang(L.T("Таймер закончился"), "5 мин прошло");
+        await Task.Delay(1200);
+        Desk(folder, "cards");
+        check($"three to answer: {_cards.Count} cards apart from each other; heard {string.Join(", ", heard)}", _cards.Count == 3 && Apart() && heard is [var h1, var h2] && h1.StartsWith("bell") && h2.StartsWith("chime"));
+        _pinnedOpen = true;
+        TabHome.IsChecked = true;
+        _settings.HomeWidgets.Clear(); _settings.HomeWidgets["reminders"] = "M"; BuildHome();
+        Expand();
+        await Task.Delay(1500);
+        Desk(folder, "cards-open");
+        check($"the island opens: they stand under it ({AlarmCardPlace().Bottom:0}, the first from {Pill(_cards[0]).Top:0})", _cards.Count == 3 && Apart());
+        var boxes = FindAll<Border>(HomeTiles).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Купить молоко").ToList();
+        check("a box to tick on the widget", boxes.Count == 1);
+        boxes[0].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+        await Task.Delay(300);
+        Snap(folder, "reminder-ticked");
+        await Task.Delay(1500);
+        check($"ticked: it is over, its card has gone, the rest moved up ({_cards.Count})", !_settings.Reminders.Contains(milk) && _settings.Reminders.Contains(call) && _cards.Count == 2 && Apart() && _ring != null);
+        Desk(folder, "cards-two");
+        Answered(call); _ringCard!.TestPress(0);
+        await Task.Delay(700);
+        check("all answered: no cards, no sound", _cards.Count == 0 && _asked.Count == 0 && _ring == null);
+        _settings.Reminders.Remove(call);
+        // missed while the PC slept
+        heard.Clear();
+        _settings.Reminders.Add(new Reminder { Title = "Полить цветы", When = DateTime.Now.AddHours(-3) });
+        CheckReminders(DateTime.Now);
+        await Task.Delay(500);
+        check($"a missed one: a card too, one sound ({_ringCard!.TestState.Title}; {string.Join(", ", heard)})", _cards.Count == 1 && _ringCard.TestState.Title == "Полить цветы" && heard is [var m1] && m1.EndsWith(" 0"));
+        _ringCard.TestPress(0);
+        _settings.HomeWidgets.Clear(); BuildHome();
+        _pinnedOpen = false;
+        SetMode(Mode.Compact);
+        await Task.Delay(900);
+
         // ---- the timer
         _pinnedOpen = true;
         TabTimer.IsChecked = true;

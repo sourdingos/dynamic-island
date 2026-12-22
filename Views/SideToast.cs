@@ -75,7 +75,8 @@ public sealed class SideToast : Window
 
         _timer.Tick += (_, _) => { _timer.Stop(); if (!IsMouseOver) Hide(animate: true); };
         MouseEnter += (_, _) => { if (!_sticky) _timer.Stop(); };
-        MouseLeave += (_, _) => { if (_shown && !_sticky) { _timer.Interval = TimeSpan.FromMilliseconds(1500); _timer.Start(); } };
+        // a sticky one whose time ran out under the pointer goes too, once the pointer has left it
+        MouseLeave += (_, _) => { if (_shown && (!_sticky || !_timer.IsEnabled)) { _timer.Interval = TimeSpan.FromMilliseconds(1500); _timer.Start(); } };
         MouseLeftButtonUp += (_, _) =>
         {
             var a = _action;
@@ -128,22 +129,14 @@ public sealed class SideToast : Window
         _text.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         _action = onClick;
 
-        if (!IsVisible) { Left = -10000; Top = -10000; base.Show(); }
+        if (!IsVisible) { BeginAnimation(TopProperty, null); Left = -10000; Top = -10000; base.Show(); }
         UpdateLayout();
-        var dpi = VisualTreeHelper.GetDpi(this);
-        var screen = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)island.X, (int)island.Y, (int)Math.Max(1, island.Width), (int)Math.Max(1, island.Height))).WorkingArea;
-        double w = ActualWidth * dpi.DpiScaleX, gap = 2 * dpi.DpiScaleX;
-        if (under)
-        {
-            double h = ActualHeight * dpi.DpiScaleY, y = island.Bottom + gap;
-            bool above = y + h > screen.Bottom;
-            if (above) y = island.Top - gap - h;
-            _pill.RenderTransformOrigin = new Point(0.5, above ? 1 : 0);
-            Left = Math.Clamp(island.Left + island.Width / 2 - w / 2, screen.Left, Math.Max(screen.Left, screen.Right - w)) / dpi.DpiScaleX;
-            Top = Math.Max(screen.Top, y) / dpi.DpiScaleY;
-        }
+        if (under) Follow(island);
         else
         {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var screen = ScreenOf(island);
+            double w = ActualWidth * dpi.DpiScaleX, gap = 2 * dpi.DpiScaleX;
             bool right = island.Right + gap + w <= screen.Right;
             double x = right ? island.Right + gap : island.Left - gap - w;
             _pill.RenderTransformOrigin = new Point(right ? 0 : 1, 0.5);
@@ -161,6 +154,38 @@ public sealed class SideToast : Window
         _timer.Stop();
         _timer.Interval = TimeSpan.FromMilliseconds(ms);
         _timer.Start();
+    }
+
+    private static System.Drawing.Rectangle ScreenOf(Rect at) =>
+        System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)at.X, (int)at.Y, (int)Math.Max(1, at.Width), (int)Math.Max(1, at.Height))).WorkingArea;
+
+    /// <summary>
+    /// Under <paramref name="at"/> (screen pixels): the island, or the card above this one. Above it where there is no room
+    /// below, or where the others are (<paramref name="above"/>). Returns where its own pill is now, and on which side.
+    /// </summary>
+    /// <param name="slide">It glides there (a card above it has gone); otherwise at once, with the island.</param>
+    public (Rect Pill, bool Above) Follow(Rect at, bool? above = null, bool slide = false)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var screen = ScreenOf(at);
+        double w = ActualWidth * dpi.DpiScaleX, h = ActualHeight * dpi.DpiScaleY, gap = 2 * dpi.DpiScaleX;
+        double y = at.Bottom + gap;
+        bool up = above ?? y + h > screen.Bottom;
+        if (up) y = at.Top - gap - h;
+        double x = Math.Clamp(at.Left + at.Width / 2 - w / 2, screen.Left, Math.Max(screen.Left, screen.Right - w));
+        y = Math.Max(screen.Top, y);
+        _pill.RenderTransformOrigin = new Point(0.5, up ? 1 : 0);
+        double left = x / dpi.DpiScaleX, top = y / dpi.DpiScaleY, was = Top;
+        if (Math.Abs(Left - left) > 0.4) Left = left;
+        if (Math.Abs(was - top) > 0.4)
+        {
+            BeginAnimation(TopProperty, null);
+            Top = top;
+            if (slide && !Motion.Reduced && was > -5000)
+                BeginAnimation(TopProperty, new DoubleAnimation(was, top, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+        }
+        double mx = _pill.Margin.Left * dpi.DpiScaleX, my = _pill.Margin.Top * dpi.DpiScaleY;
+        return (new Rect(x + mx, y + my, Math.Max(1, w - 2 * mx), Math.Max(1, h - 2 * my)), up);
     }
 
     private void Answer(Action go)

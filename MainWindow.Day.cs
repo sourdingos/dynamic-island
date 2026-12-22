@@ -47,6 +47,7 @@ public partial class MainWindow
     {
         _dayCard ??= new Views.SideToast { HideFromCapture = HideFromCapture };
         _dayCard.Show(AlarmCardPlace(), glyph, new SolidColorBrush(badge), title, text, onClick, ms, buttons, under: true, sticky: sticky);
+        Stand(_dayCard);
     }
 
     private void ShowMorningCard(DateTime now)

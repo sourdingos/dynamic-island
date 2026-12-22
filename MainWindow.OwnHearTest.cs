@@ -88,9 +88,10 @@ public partial class MainWindow
         using var music = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"$p = New-Object Media.SoundPlayer '{wav}'; $p.PlayLooping(); Start-Sleep 60\"") { CreateNoWindow = true, UseShellExecute = false })!;
         try
         {
+            // (Windows gives it its volume back slowly after the ringing before)
             double playing = 0;
-            for (int i = 0; i < 20 && playing < 0.05; i++) playing = await Hear(700, 440);
-            check($"music plays in another program ({playing:0.000})", playing > 0.05);
+            for (int i = 0; i < 20 && playing < 0.2; i++) playing = await Hear(700, 440);
+            check($"music plays in another program ({playing:0.000})", playing > 0.2);
             var soft = Signals.Play("drop", 0.02, 4);
             await Task.Delay(1500);
             double beside = await Hear(900, 440);
@@ -105,6 +106,12 @@ public partial class MainWindow
             await Task.Delay(4000);
             double back = await Hear(900, 440);
             check($"and gives it back ({back:0.000})", back > playing * 0.9);
+            _settings.SoundOver = false;
+            Ring("timer");
+            await Task.Delay(2500);
+            double let = await Hear(900, 440);
+            StopRing();
+            check($"switched off: a ringing timer leaves the music alone ({let:0.000})", let > playing * 0.8);
         }
         finally { try { music.Kill(); } catch (InvalidOperationException) { } }
         ears.StopRecording();

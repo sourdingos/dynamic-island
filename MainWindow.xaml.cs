@@ -3917,6 +3917,7 @@ public partial class MainWindow : Window
             _ => new Rect(0, 0, w, h),
         }, r, r);
         if (!_rendering) UpdateShape(false);
+        PlaceCards();
     }
 
     // ================================================================ modes

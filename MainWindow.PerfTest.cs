@@ -27,6 +27,37 @@ public partial class MainWindow
         private readonly TimeSpan _cpu0 = Process.GetCurrentProcess().TotalProcessorTime, _gc0 = GC.GetTotalPauseDuration();
         private readonly TimeSpan _jit0 = System.Runtime.JitInfo.GetCompilationTime(currentThread: true);
         private readonly int _gen2 = GC.CollectionCount(2);
+        private readonly Dictionary<int, double> _threads0 = Threads();
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr OpenThread(int access, bool inherit, int id);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern int GetThreadDescription(IntPtr thread, out IntPtr name);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+
+        /// <summary>Each thread's time so far, ms.</summary>
+        private static Dictionary<int, double> Threads()
+        {
+            var all = new Dictionary<int, double>();
+            using var me = Process.GetCurrentProcess();
+            foreach (ProcessThread t in me.Threads) try { all[t.Id] = t.TotalProcessorTime.TotalMilliseconds; } catch (Exception) { /* it has just ended */ }
+            return all;
+        }
+
+        /// <summary>The threads that worked most since the start, by name.</summary>
+        private string Busiest(double wall)
+        {
+            static string Name(int id)
+            {
+                var h = OpenThread(0x0800, false, id);   // THREAD_QUERY_LIMITED_INFORMATION
+                if (h == IntPtr.Zero) return "#" + id;
+                try { return GetThreadDescription(h, out var p) >= 0 && System.Runtime.InteropServices.Marshal.PtrToStringUni(p) is { Length: > 0 } n ? n : "#" + id; }
+                catch (EntryPointNotFoundException) { return "#" + id; }
+                finally { CloseHandle(h); }
+            }
+            return string.Join(", ", Threads().Select(t => (t.Key, Ms: t.Value - _threads0.GetValueOrDefault(t.Key))).OrderByDescending(t => t.Ms).Take(4).Where(t => t.Ms > wall * 0.004)
+                .Select(t => $"{(t.Key == GetCurrentThreadId() ? "UI" : Name(t.Key))} {t.Ms / wall * 100:0.0}%"));
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern int GetCurrentThreadId();
         public readonly List<(double Ms, string Name)> Long = [];
         public readonly List<double> Frames = [], Work = [];
         private double _busy;
@@ -87,7 +118,7 @@ public partial class MainWindow
             string frames = work.Count == 0 ? "" : $"longest frame's work {work[0]:0} ms, over 8 ms {work.Count(w => w > 8)} of {work.Count}, longest gap {gaps[0]:0} ms, ";
             return $"UI busy {_busy / wall * 100:0.0}%, drawn {Renders / wall * 1000:0.0} times a second, " + frames +
                    $"JIT {(System.Runtime.JitInfo.GetCompilationTime(currentThread: true) - _jit0).TotalMilliseconds:0} ms, GC {(GC.GetTotalPauseDuration() - _gc0).TotalMilliseconds:0} ms (gen2 {GC.CollectionCount(2) - _gen2}), " +
-                   $"CPU {cpu / wall * 100:0.0}% of a core{(top.Length > 0 ? "; held it: " + top : "")}";
+                   $"CPU {cpu / wall * 100:0.0}% of a core ({Busiest(wall)}){(top.Length > 0 ? "; held it: " + top : "")}";
         }
 
         public void Dispose()

@@ -418,6 +418,7 @@ public partial class MainWindow
                 ShowToast("\ue823", L.F("Отложено до {0:HH:mm}", ringing[0].Snoozed!.Value), label, null, orange);
             }), (L.T("Выключить"), Seen)],
             under: true, sticky: true);
+        Stand(_alarmCard);
         Character.Cheer();
     }
 

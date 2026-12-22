@@ -8,7 +8,7 @@ namespace DynamicIsland.Services;
 public sealed partial class CalendarService
 {
     /// <summary>An event or a reminder (local time). End: when it is over (none known: 15 minutes after it starts).</summary>
-    public sealed record Event(string Title, DateTime Start, bool AllDay, bool IsReminder, string? Link = null, DateTime? End = null);
+    public sealed record Event(string Title, DateTime Start, bool AllDay, bool IsReminder, string? Link = null, DateTime? End = null, Reminder? Mine = null);
 
     [GeneratedRegex(@"https://[^\s\\""<>,;]+")]
     private static partial Regex Url();
@@ -88,7 +88,7 @@ public sealed partial class CalendarService
         var now = DateTime.Now;
         var reminders = Settings.Current.Reminders
             .Where(r => r.When > now.AddMinutes(-30))
-            .Select(r => new Event(r.Title, r.When, false, true));
+            .Select(r => new Event(r.Title, r.When, false, true, Mine: r));
         return _ics.Concat(reminders)
             // a meeting stays while it goes on (until its end), not 15 minutes after it began
             .Where(e => e.AllDay ? (e.End is { } ae ? ae > now : e.Start.Date >= now.Date)

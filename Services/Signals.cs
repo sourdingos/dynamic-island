@@ -7,8 +7,8 @@ namespace DynamicIsland.Services;
 /// <summary>
 /// Own: the island's sounds. Made here from tones (no files, nothing of anybody's), or a file of the user's own. They play
 /// in a sound session of their own, "Atoll" beside the island's music in Windows' mixer: turning the radio down doesn't
-/// take the timer with it. A ringing one can lower everything else for its time, the way a call does: Windows does that
-/// itself and gives the music its volume back, whatever happens to the island.
+/// take the timer with it. A ringing one can lower everything else for its time: Windows does that itself and gives the
+/// music its volume back, whatever happens to the island.
 /// </summary>
 public static class Signals
 {
@@ -111,18 +111,11 @@ public static class Signals
     private static void OnDevice(Source source, Ringing ring, bool over)
     {
         using var devices = new MMDeviceEnumerator();
-        var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-        if (over)
-        {
-            // asked for as the device for calls, if it is the same one: what plays there then lowers the rest
-            var calls = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Communications);
-            if (calls.ID == device.ID) (device, calls) = (calls, device);
-            calls.Dispose();
-        }
-        using (device)
+        using (var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia))
         using (var client = device.CreateAudioClient())
         {
-            if (client.SupportsAudioClient2) client.SetClientProperties(over ? AudioStreamCategory.Communications : AudioStreamCategory.Alerts);
+            // Windows turns everything else down while an "alert" sounds; a "sound effect" is mixed with what plays
+            if (client.SupportsAudioClient2) client.SetClientProperties(over ? AudioStreamCategory.Alerts : AudioStreamCategory.SoundEffects);
             client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality | AudioClientStreamFlags.NoPersist,
                 2_000_000, 0, source.WaveFormat, Session);
             int size = client.BufferSize;

@@ -276,6 +276,7 @@ public partial class MainWindow
         SettleMemory();
         WarmPages();
         CheckAlarms();
+        PlaceCards();   // the island was put away, came back, moved to another screen
         WatchDay();
         WatchSleepTimer();
         VizControl();   // the sound followed for the folded island's bars too, with no widget on the desktop

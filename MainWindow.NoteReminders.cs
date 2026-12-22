@@ -41,7 +41,7 @@ public partial class MainWindow
 
     private void RemindOfNote(Note n, DateTime when, string repeat = "")
     {
-        _settings.Reminders.RemoveAll(r => r.Note == n.Id);
+        foreach (var r in _settings.Reminders.Where(r => r.Note == n.Id).ToList()) { Answered(r); _settings.Reminders.Remove(r); }
         // the time is in the notice anyway: "позвонить маме завтра в 9" rings as "позвонить маме"
         var words = _noteOffer?.Note == n ? CalendarService.WithoutWhen(NoteTitle(n.Text)) : "";
         _settings.Reminders.Add(new Reminder { Title = words.Length > 0 ? words : NoteTitle(n.Text), When = when, Note = n.Id, Repeat = repeat });
@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         if (_noteAsking == n) _noteAsking = null;
         if (_noteOffer?.Note == n) _noteOffer = null;
-        if (_settings.Reminders.RemoveAll(r => r.Note == n.Id) > 0) _settings.Save();
+        foreach (var r in _settings.Reminders.Where(r => r.Note == n.Id).ToList()) { Answered(r); _settings.Reminders.Remove(r); _settings.Save(); }
     }
 
     private Button NoteBell(Note n)

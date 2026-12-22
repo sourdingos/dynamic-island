@@ -118,8 +118,8 @@ public partial class MainWindow
         await Task.Delay(1200);
         Check("it rings under the island: " + _ringCard?.TestState.Title, _ringCard?.TestState is { Shown: true, Title: "Позвонить в сервис" });
         TabHome.IsChecked = true;
-        _ringKept!.Open!();
-        _ringCard!.Hide(animate: false);
+        OpenReminder(fresh.Id);
+        Answered(ReminderOf(fresh) ?? _settings.Reminders.First(r => r.Note == fresh.Id));
         await Task.Delay(700);
         Check("a click opens the note", TabNotes.IsChecked == true && _openNotes.Contains(fresh) && ReminderOf(fresh) == null);
         ForgetNoteReminder(notes[2]);

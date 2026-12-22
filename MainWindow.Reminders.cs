@@ -163,10 +163,69 @@ public partial class MainWindow
 
     private void DeleteReminder(Reminder r)
     {
+        Answered(r);
         _settings.Reminders.Remove(r);
-        _settings.Save();
         if (_remindEditing == r) EditReminder(null);
-        RenderCalendar();
+        RemindersChanged();
+    }
+
+    /// <summary>What shows the reminders shows them as they are now.</summary>
+    private void RemindersChanged()
+    {
+        _settings.Save();
+        if (_mode == Mode.Expanded && TabCalendar.IsChecked == true) RenderCalendar();
+        if (_mode == Mode.Expanded && TabNotes.IsChecked == true) RenderNotes();
+        TickWidgets();
+    }
+
+    /// <summary>
+    /// Ticked on a widget: done, whether it has rung or not. One that repeats goes on to its next time. The notice takes a
+    /// wrong tick back.
+    /// </summary>
+    private void DoneReminder(Reminder r)
+    {
+        var (when, first, rung) = (r.When, r.First, r.Notified);
+        Answered(r);
+        var next = Repeats.Next(r.First ?? r.When, r.Repeat, r.When);
+        if (next is { } at) { r.First ??= r.When; r.When = at; }
+        else _settings.Reminders.Remove(r);
+        RemindersChanged();
+        ShowToast("\uE73E", r.Title, next != null ? L.F("Дальше: {0} · нажмите, чтобы вернуть", WhenWords(r.When)) : L.T("Сделано · нажмите, чтобы вернуть"), () =>
+        {
+            (r.When, r.First, r.Notified) = (when, first, rung);
+            if (!_settings.Reminders.Contains(r)) _settings.Reminders.Add(r);
+            RemindersChanged();
+        }, (Brush)FindResource("AccentBlue"), ms: 4000);
+    }
+
+    /// <summary>
+    /// The round box before a reminder on a widget: ticked, it is done; a click on its words opens it for changes. An event
+    /// of a calendar has only a dot: it isn't ours to tick.
+    /// </summary>
+    private FrameworkElement ReminderDot(CalendarService.Event e, Brush accent, double size, TextBlock words)
+    {
+        if (e.Mine is not { } r)
+            return new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = accent, Margin = new Thickness((size - 7) / 2, 0, (size - 7) / 2 + 9, 0), VerticalAlignment = VerticalAlignment.Center };
+        bool done = false;
+        words.Cursor = Cursors.Hand;
+        words.MouseLeftButtonUp += (_, a) =>
+        {
+            if (_widgetsEditing || done) return;
+            a.Handled = true;
+            OpenTab(TabCalendar);
+            EditReminder(r);
+        };
+        var box = TickBox(r.Title, accent, size, () => done, async () =>
+        {
+            if (done) return;
+            done = true;
+            Strike(words, true);
+            await Task.Delay(600);   // the tick is seen
+            if (_settings.Reminders.Contains(r)) DoneReminder(r);
+        });
+        box.ToolTip = L.T("Сделано");
+        box.Margin = new Thickness(0, 0, 9, 0);
+        return box;
     }
 
     /// <summary>From the widget's "+", the menu: the tab with the empty form, ready to type.</summary>
@@ -265,7 +324,7 @@ public partial class MainWindow
         }
         var due = _settings.Reminders.Where(r => !r.Notified && r.When <= now).OrderBy(r => r.When).ToList();
         if (due.Count == 0) return;
-        var rung = due.Select(r => (r.Title, r.When, r.Note, Once: r.Repeat.Length == 0 ? r : null)).ToList();
+        var rung = due.Select(r => new Rung(r, r.Title, r.When, r.Note, r.Repeat.Length == 0)).ToList();
         foreach (var r in due)
         {
             if (Repeats.Next(r.First ?? r.When, r.Repeat, now) is { } next) { r.First ??= r.When; r.When = next; }
@@ -275,35 +334,40 @@ public partial class MainWindow
         if (_mode == Mode.Expanded && TabNotes.IsChecked == true) RenderNotes();   // the bell of a note that has rung goes out
         if (_mode == Mode.Expanded && TabCalendar.IsChecked == true) RenderCalendar();
 
+        // each has a card of its own to answer, a missed one too; many at once share one. Only what is on time rings on
+        bool missed = rung.All(r => r.Late(now));
+        if (rung.Count > 3) AskAboutReminders(rung, now, sounds: !missed);
+        else foreach (var r in rung) AskAboutReminders([r], now, sounds: !missed && r == rung[^1]);
+        if (missed) Chime("reminder");
+    }
+
+    /// <summary>A reminder that has rung: what it said and when it was for (one that repeats has gone on to its next time).</summary>
+    private sealed record Rung(Reminder Of, string Title, DateTime When, string Note, bool Once)
+    {
+        /// <summary>Its time passed while the PC slept or Atoll was closed.</summary>
+        public bool Late(DateTime now) => now - When > TimeSpan.FromMinutes(2);
+        public string Says(DateTime now) => !Late(now) ? L.F("Напоминание · {0:HH:mm}", When) : L.F("Пропущено · {0}", When.Date == now.Date ? When.ToString("HH:mm") : When.ToString("d MMM, HH:mm", Loc.Culture));
+    }
+
+    private void AskAboutReminders(List<Rung> rung, DateTime now, bool sounds)
+    {
         var warm = (Brush)FindResource("Warm");
-        var late = rung.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
-        var onTime = rung.Except(late).ToList();
-        if (late.Count > 0)
-        {
-            if (onTime.Count == 0) Chime("reminder");
-            string when = late[0].When.ToString(late[0].When.Date == now.Date ? "HH:mm" : L.T("dd.MM в HH:mm"));
-            if (late.Count == 1) ShowToast("\uEA8F", L.F("Пропущено напоминание · {0}", when), late[0].Title, () => OpenReminder(late[0].Note), warm, ms: 10000, keep: true);
-            else ShowToast("\uEA8F", L.F("Пропущено напоминаний: {0}", late.Count), string.Join(" · ", late.Select(r => r.Title)), () => OpenTab(TabCalendar), warm, ms: 10000, keep: true);
-        }
-        if (onTime.Count == 0) return;
         // answered: one that doesn't repeat is over, it needn't stand in the widgets for another quarter of an hour
         void Over()
         {
-            foreach (var r in onTime) if (r.Once != null) _settings.Reminders.Remove(r.Once);
-            _settings.Save();
-            if (_mode == Mode.Expanded && TabCalendar.IsChecked == true) RenderCalendar();
-            TickWidgets();
+            foreach (var r in rung) if (r.Once) _settings.Reminders.Remove(r.Of);
+            RemindersChanged();
         }
         void Again(TimeSpan later)
         {
-            foreach (var r in onTime) _settings.Reminders.Add(new Reminder { Title = r.Title, When = DateTime.Now + later, Note = r.Note });
+            foreach (var r in rung) _settings.Reminders.Add(new Reminder { Title = r.Title, When = DateTime.Now + later, Note = r.Note });
             Over();
-            ShowToast("\uEA8F", L.F("Напомню ещё раз в {0:HH:mm}", DateTime.Now + later), string.Join(" · ", onTime.Select(r => r.Title)), null, warm);
+            ShowToast("\uEA8F", L.F("Напомню ещё раз в {0:HH:mm}", DateTime.Now + later), string.Join(" · ", rung.Select(r => r.Title)), null, warm);
         }
-        var one = onTime[0];
-        RingWithCard("reminder", "\uEA8F", warm, onTime.Count == 1 ? one.Title : L.F("Напоминаний: {0}", onTime.Count),
-            onTime.Count == 1 ? L.F("Напоминание · {0:HH:mm}", one.When) : string.Join(" · ", onTime.Select(r => r.Title)),
-            () => { if (onTime.Count == 1) OpenReminder(one.Note); else OpenTab(TabCalendar); },
+        var one = rung[0];
+        RingWithCard("reminder", rung.Count == 1 ? one.Of : rung, "\uEA8F", warm, rung.Count == 1 ? one.Title : L.F("Напоминаний: {0}", rung.Count),
+            rung.Count == 1 ? one.Says(now) : string.Join(" · ", rung.Select(r => r.Title)),
+            () => { if (rung.Count == 1) OpenReminder(one.Note); else OpenTab(TabCalendar); }, sounds,
             (L.T("Готово"), Over), (L.T("Через 10 мин"), () => Again(TimeSpan.FromMinutes(10))), (L.T("Через час"), () => Again(TimeSpan.FromHours(1))));
     }
 

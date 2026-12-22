@@ -89,7 +89,17 @@ public partial class MainWindow
     private Action TodoWidget(Grid body, bool compact) => compact ? TodoCard(body) : TodoOpened(body);
 
     /// <summary>The round tick box of one thing.</summary>
-    private Border TodoDot(WidgetTodo item, Brush accent, double size, Action<bool> changed)
+    private Border TodoDot(WidgetTodo item, Brush accent, double size, Action<bool> changed) => TickBox(item.Text, accent, size, () => item.Done, () =>
+    {
+        if (Settings.ReadOnly && !_settings.WidgetTodos.Contains(item)) item.Done = !item.Done;   // the made-up list has no history
+        else TodoStore.Tick(item, !item.Done, DateTime.Now);
+        changed(item.Done);
+        // the list sorts itself again once the little jump is over
+        Dispatcher.BeginInvoke(() => TodosChanged(), DispatcherPriority.Background);
+    });
+
+    /// <summary>A round box to tick; press: what a click does, ticked: what it shows then.</summary>
+    private Border TickBox(string name, Brush accent, double size, Func<bool> ticked, Action press)
     {
         var tick = Glyph("\uE73E", size / 2, Brushes.White);
         tick.HorizontalAlignment = HorizontalAlignment.Center;
@@ -98,26 +108,22 @@ public partial class MainWindow
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), BorderThickness = new Thickness(1.6), BorderBrush = accent, Child = tick, Cursor = Cursors.Hand,
             Margin = new Thickness(0, 0, size / 2, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5),
         };
-        System.Windows.Automation.AutomationProperties.SetName(dot, item.Text);
-        void Show() { dot.Background = item.Done ? accent : Brushes.Transparent; tick.Visibility = item.Done ? Visibility.Visible : Visibility.Collapsed; }
+        System.Windows.Automation.AutomationProperties.SetName(dot, name);
+        void Show() { dot.Background = ticked() ? accent : Brushes.Transparent; tick.Visibility = ticked() ? Visibility.Visible : Visibility.Collapsed; }
         Show();
         dot.MouseLeftButtonDown += (_, e) => { if (!_widgetsEditing) e.Handled = true; };
         dot.MouseLeftButtonUp += (_, e) =>
         {
             if (_widgetsEditing) return;
             e.Handled = true;
-            if (Settings.ReadOnly && !_settings.WidgetTodos.Contains(item)) item.Done = !item.Done;   // the made-up list has no history
-            else TodoStore.Tick(item, !item.Done, DateTime.Now);
+            press();
             Show();
-            changed(item.Done);
             if (!Motion.Reduced)
             {
                 var s = new ScaleTransform(1, 1); dot.RenderTransform = s;
                 var a = new DoubleAnimation(1.35, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } };
                 s.BeginAnimation(ScaleTransform.ScaleXProperty, a); s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }
-            // the list sorts itself again once the little jump is over
-            Dispatcher.BeginInvoke(() => TodosChanged(), DispatcherPriority.Background);
         };
         return dot;
     }

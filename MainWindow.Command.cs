@@ -268,6 +268,7 @@ public partial class MainWindow
     private void StartQuickTimer(TimeSpan span)
     {
         if (!MayReplaceTimer(TimerKind.Timer)) return;
+        Answered(AboutTimer);   // the card of the last one: a new one runs
         PomodoroFocusOff();
         _timer.SetKind(TimerKind.Timer);
         _timer.SetDuration(span);

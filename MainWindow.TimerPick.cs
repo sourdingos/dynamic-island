@@ -71,7 +71,8 @@ public partial class MainWindow
         }
         var same = _timer.Duration;
         _timer.SetDuration(TimerPicked);
-        RingWithCard("timer", "\uE916", accent, title, text, () => OpenTab(TabTimer),
+        // it may wait for a while: when it was, too
+        RingWithCard("timer", AboutTimer, "\uE916", accent, title, text + " · " + DateTime.Now.ToString("HH:mm"), () => OpenTab(TabTimer), sounds: true,
             (L.T("Стоп"), () => { }), (L.T("+1 мин"), () => StartQuickTimer(TimeSpan.FromMinutes(1))), (L.T("Ещё раз"), () => StartQuickTimer(same)));
     }
 

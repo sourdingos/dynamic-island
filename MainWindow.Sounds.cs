@@ -8,16 +8,16 @@ namespace DynamicIsland;
 
 /// <summary>
 /// Own: what sounds and how. Each kind of event has a sound of its own, its length, or none (Settings → Notifications).
-/// A finished timer and a reminder ring until they are answered: a card with buttons under the island, for as long as chosen.
+/// A finished timer and a reminder ring for the time chosen or until they are answered (their cards: MainWindow.Cards.cs).
 /// </summary>
 public partial class MainWindow
 {
     /// <summary>What can sound: its name, what is said of it, its sound and how long it rings (seconds; 0: once) unless chosen otherwise.</summary>
     private static readonly (string Kind, string Name, string About, string Sound, int Seconds)[] SoundKinds =
     [
-        ("timer", L.T("Таймер"), L.T("Звенит, пока не выключите"), "chime", 30),
+        ("timer", L.T("Таймер"), L.T("Звенит выбранное время или пока не выключите"), "chime", 30),
         ("pomodoro", L.T("Помодоро"), L.T("Пора отдохнуть или за работу"), "marimba", 0),
-        ("reminder", L.T("Напоминания"), L.T("Звенит, пока не ответите"), "bell", 10),
+        ("reminder", L.T("Напоминания"), L.T("Звенит выбранное время или пока не ответите"), "bell", 10),
         ("event", L.T("События календаря"), L.T("Когда событие начинается"), "bell", 0),
         ("message", L.T("Сообщения из программ"), L.T("Telegram, Discord и другие уже звучат сами"), "", 0),
         ("important", L.T("Важные сообщения"), L.T("Те, где есть ваши важные слова"), "crystal", 0),
@@ -52,35 +52,6 @@ public partial class MainWindow
     {
         _ring?.Stop();
         _ring = null;
-    }
-
-    // ---------------------------------------------------------------- a card to answer
-
-    private Views.SideToast? _ringCard;
-    private Views.NotificationStack.Item? _ringKept;
-
-    /// <summary>
-    /// Something that is to be answered: it rings, and a card with its buttons stands under the island (or at the top of the
-    /// screen while the island is put away). Nobody there: it goes quiet by itself and stays among Home's notices.
-    /// </summary>
-    private void RingWithCard(string kind, string glyph, Brush badge, string title, string? text, Action? open, params (string Label, Action Do)[] buttons)
-    {
-        if (_ringCard == null)
-        {
-            _ringCard = new Views.SideToast { HideFromCapture = HideFromCapture };
-            _ringCard.Gone += StopRing;   // answered (a button, a click) or its time is over: quiet
-        }
-        _ringKept = new(glyph, badge, title, text, DateTime.Now, open);
-        var kept = _ringKept;
-        HomeMissed.Add(kept);
-        void Seen() => HomeMissed.Forget(kept);
-        Ring(kind);
-        int ms = Math.Max(12, SecondsOf(kind)) * 1000 + 4000;
-        _ringCard.Show(AlarmCardPlace(), glyph, badge, title, text, () => { Seen(); open?.Invoke(); }, ms,
-            buttons.Select(b => (b.Label, (Action)(() => { Seen(); b.Do(); }))).ToList(), under: true, sticky: true);
-        Character.Cheer();
-        MenuBuddy.Cheer();
-        PulseGlow(badge is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x0A, 0x84, 0xFF));
     }
 
     // ---------------------------------------------------------------- Settings → Notifications → Sounds
