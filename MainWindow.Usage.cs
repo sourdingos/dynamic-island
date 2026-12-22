@@ -125,7 +125,7 @@ public partial class MainWindow
             }
             foreach (var (_, name, seconds) in top)
             {
-                var time = W(DayUsage.Spell(seconds), 11.5, null, Dim);
+                var time = W(seconds < 60 ? L.T("< 1 мин") : DayUsage.Spell(seconds), 11.5, null, Dim);
                 time.Margin = new Thickness(8, 0, 0, 0);
                 DockPanel.SetDock(time, Dock.Right);
                 double share = Math.Clamp((double)seconds / Math.Max(1, top[0].Seconds), 0.02, 1);

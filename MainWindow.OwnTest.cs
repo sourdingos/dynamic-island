@@ -20,6 +20,9 @@ public partial class MainWindow
         _settings.ExpandOnHover = false;
         _settings.NewYearMode = "off";
         _settings.Character = "eyes";
+        // whatever the settings file holds, it starts from how the program comes
+        _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
+        BuildHome();
         _pinnedOpen = true;
         int bad = 0;
         void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }

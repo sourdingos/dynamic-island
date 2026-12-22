@@ -8,11 +8,13 @@ public static class Hand {
   [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
   static int X, Y;
   public static void Move(int x, int y, int steps = 12) {
-    for (int i = 1; i <= steps; i++) { SetCursorPos(X + (x - X) * i / steps, Y + (y - Y) * i / steps); mouse_event(1, 0, 0, 0, IntPtr.Zero); Thread.Sleep(16); }
+    // (an extra event only while something is dragged: input under a still cursor counts as typing for the island)
+    for (int i = 1; i <= steps; i++) { SetCursorPos(X + (x - X) * i / steps, Y + (y - Y) * i / steps); if (Held) mouse_event(1, 0, 0, 0, IntPtr.Zero); Thread.Sleep(16); }
     X = x; Y = y;
   }
-  public static void Down() { mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); }
-  public static void Up() { mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); }
+  static bool Held;
+  public static void Down() { Held = true; mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); }
+  public static void Up() { Held = false; mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(40); }
   public static void Click() { Down(); Up(); }
   public static void Key(byte vk) { keybd_event(vk, 0, 0, IntPtr.Zero); Thread.Sleep(40); keybd_event(vk, 0, 2, IntPtr.Zero); }
 }
@@ -49,6 +51,10 @@ function Desktop($name) {
   $bmp.Save("$pwd\$name.png"); Show "$pwd\$name.png" $name 1024
 }
 function Stop($p) { if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }; Start-Sleep 4 }   # one at a time: the next one waits for its place
+function Cpu($p, $what) {   # how much of one core it takes, folded and left alone
+  $p.Refresh(); $was = $p.TotalProcessorTime.TotalSeconds; Start-Sleep 20; $p.Refresh()
+  "cpu, $($what): {0:0.0} % of a core, memory {1:0} MB" -f (($p.TotalProcessorTime.TotalSeconds - $was) / 20 * 100), ($p.WorkingSet64 / 1MB)
+}
 function Log($what) { Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match $what } }
 function Selftest($name, $seconds, $rest) {
   "=== --run $name"
@@ -68,14 +74,15 @@ Settings ''
 $p = Start-Process $exe -PassThru
 Start-Sleep 20
 "running: $(-not $p.HasExited)"
-[Hand]::Move($cx, 400); [Hand]::Move($cx, 24); Start-Sleep 2
+[Hand]::Move($cx, 400); [Hand]::Move($cx, 24, 60); Start-Sleep 2
 Desktop 'home'
-[Hand]::Move($cx, 740); Start-Sleep 2
+[Hand]::Move($cx, 740); Start-Sleep 4
+Cpu $p 'folded, Home as it comes'
 Stop $p
 Get-Content $log | Select-Object -Last 25
 
 "=== see-through, over another program's window; a file dragged onto it; Home with widgets"
-Settings ',"Ghost":true,"GhostOpen":"double","OpenHotkey":"F8","HomeWidgets":{"notes":"M","calendar":"S","clock":"S","todo":"M","usage":"M"}'
+Settings ',"Ghost":true,"GhostOpen":"double","OpenHotkey":"F8","HomeWidgets":{"notes":"M","calendar":"S","clock":"S","water":"S","weather":"S","music":"M","system":"M","usage":"M"}'
 Set-Content "$pwd\file.txt" 'hello'
 @'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -106,11 +113,14 @@ Desktop 'through-open'
 [Hand]::Move($cx, 740); Start-Sleep 3
 [Hand]::Key(0x77); Start-Sleep 2; Desktop 'key-open'
 [Hand]::Key(0x77); Start-Sleep 2; Desktop 'key-folded'
+[Hand]::Move($cx, 740); Start-Sleep 4
+Cpu $p 'folded, eight widgets on Home'
 "running: $(-not $p.HasExited)"
 Stop $p
 Get-Content $log | Select-Object -Last 25
 $window.Kill()
+Settings ''
 
 Selftest 'ghost' 120 @()
 Selftest 'own' 240 @("$pwd\own")
-foreach ($n in 'home-before', 'home-added', 'home-own', 'home-open', 'opening-through') { Show "$pwd\own\$n.png" $n 760 }
+foreach ($n in 'home-add', 'home-buttons', 'home-own', 'home-todo-usage', 'home-open', 'home-sites', 'opening-key') { Show "$pwd\own\$n.png" $n 760 }
