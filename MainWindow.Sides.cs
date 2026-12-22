@@ -29,6 +29,15 @@ public partial class MainWindow
         _sideMinis.Clear();
         _pillMinis.Clear();
         double size = Math.Clamp(_settings.SideSize, 24, 36);
+        // the heart that comes by itself: next to the capsule, before the user's own
+        _heart = MakeMini(new MiniPart { Id = LikePart }, size, alone: true);
+        if (_heart != null)
+        {
+            _heart.View.Visibility = Visibility.Collapsed;
+            _heart.View.Opacity = 0;
+            Sides.Children.Add(_heart.View);
+            _sideMinis.Add(_heart = Awake(_heart, _heart.Part));
+        }
         foreach (var (parts, left) in new[] { (_settings.Parts.Left, true), (_settings.Parts.Right, false) })
             foreach (var p in parts.Take(MostBeside))
                 if (MakeMini(p, size, alone: true) is { } m)
@@ -81,6 +90,7 @@ public partial class MainWindow
     /// <summary>Four times a second: states and the timer; what is measured, once a second.</summary>
     private void UpdateMinis(bool now = false)
     {
+        SyncHeart();
         SyncSides();
         bool second = now || _tickCount % 4 == 0;
         if (_sidesShown) Refresh(_sideMinis);
@@ -98,8 +108,10 @@ public partial class MainWindow
     {
         if (_miniEditor?.IsVisible == true && Any(_editorMinis)) return true;
         return !_hidden && !_fullscreenHidden && (_sidesShown && Any(_sideMinis) || _mode == Mode.Compact && Any(_pillMinis));
-        bool Any(List<Mini> all) => all.Exists(m => Array.IndexOf(ids, m.Kind.Id) >= 0);
+        bool Any(List<Mini> all) => all.Exists(m => m.View.Visibility == Visibility.Visible && Array.IndexOf(ids, m.Kind.Id) >= 0);
     }
+
+    private bool MiniShown(string id) => _sideMinis.Concat(_pillMinis).Any(m => m.Kind.Id == id && m.View.Visibility == Visibility.Visible);
 
     /// <summary>Every second: the switches' states are asked of Windows only while one of them is seen.</summary>
     private void FeedMinis()
@@ -109,7 +121,7 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- the circles beside it
 
-    private bool SidesWanted => _sideMinis.Count > 0 && _mode is Mode.Compact or Mode.Toast && !Vertical && !_inBar && !_hidden && !_fullscreenHidden && !_gameMode && !_editMode && !_atelier && IsLoaded;
+    private bool SidesWanted => _sideMinis.Exists(m => m.View.Visibility == Visibility.Visible) && _mode is Mode.Compact or Mode.Toast && !Vertical && !_inBar && !_hidden && !_fullscreenHidden && !_gameMode && !_editMode && !_atelier && IsLoaded;
 
     /// <summary>They come out of the folded capsule's ends once it has got to its size, one after another, and go at once as it opens.</summary>
     private void SyncSides()
@@ -126,23 +138,27 @@ public partial class MainWindow
         {
             var side = Sides.Children.Cast<MiniView>().Where(c => SidesPanel.GetLeft(c) == left).ToList();
             if (left) side.Reverse();   // from the capsule outwards
-            for (int i = 0; i < side.Count; i++) Come(side[i], left, TimeSpan.FromMilliseconds(want ? 35 * i : 0));
+            for (int i = 0; i < side.Count; i++)
+                if (want) ComeOut(side[i], left, TimeSpan.FromMilliseconds(35 * i));
+                else if (calm) { side[i].BeginAnimation(OpacityProperty, null); side[i].Opacity = 0; }
+                else side[i].BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(90)));
         }
         if (!want && !calm) _ = Gone();
 
-        void Come(MiniView c, bool left, TimeSpan wait)
-        {
-            if (calm) { c.BeginAnimation(OpacityProperty, null); c.Opacity = want ? 1 : 0; return; }
-            c.BeginAnimation(OpacityProperty, new DoubleAnimation(want ? 1 : 0, TimeSpan.FromMilliseconds(want ? 180 : 90)) { BeginTime = wait });
-            if (want)
-                c.Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(left ? 18 : -18, 0, TimeSpan.FromMilliseconds(340))
-                    { BeginTime = wait, EasingFunction = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut } });
-        }
         async Task Gone()
         {
             await Task.Delay(120);
             if (!_sidesShown) Sides.Visibility = Visibility.Hidden;
         }
+    }
+
+    /// <summary>One circle comes out of the capsule's end to its place.</summary>
+    private void ComeOut(MiniView c, bool left, TimeSpan wait)
+    {
+        if (Services.Motion.Reduced || Lite) { c.BeginAnimation(OpacityProperty, null); c.Opacity = 1; return; }
+        c.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { BeginTime = wait });
+        c.Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(left ? 18 : -18, 0, TimeSpan.FromMilliseconds(340))
+            { BeginTime = wait, EasingFunction = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut } });
     }
 
     /// <summary>Over the capsule as it is now, with the room there is beside it: to the window's edge, or the screen's.</summary>
@@ -214,6 +230,13 @@ public partial class MainWindow
         name.IsEnabled = false;
         menu.Items.Add(name);
         menu.Items.Add(new Separator());
+        if (!_settings.Parts.All.Contains(p))
+        {
+            // the heart that came by itself
+            menu.Items.Add(Item(L.T("Больше не показывать"), "\uE74D", () => { _settings.MusicHeart = "none"; _settings.Save(); }));
+            menu.Items.Add(Item(L.T("Капсула и кружочки…"), "\uE713", OpenMiniEditor));
+            return;
+        }
         if (kind.AllLooks.Length > 1)
         {
             var looks = Item(L.T("Вид"), "\uE771", null);

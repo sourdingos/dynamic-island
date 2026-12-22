@@ -97,6 +97,7 @@ public partial class MainWindow
         all.Add(new("sleep", MiniDoes, "\uE708", L.T("Сон"), violet, "icon* name", () => new("\uE708", L.T("Сон"))) { Press = () => { if (!Settings.ReadOnly) ControlCenter.Sleep(); } });
 
         // the player
+        all.Add(new(LikePart, MiniMusic, "\uEB51", L.T("Нравится"), pink, "icon*", () => _lastMedia is { } m && LikedNow(m) ? new("\uEB52", On: true) : new("\uEB51", Dim: _lastMedia == null)) { Press = () => _ = ToggleLikeAsync(), Tip = () => _lastMedia is { } m ? LikeKey(m) : "" });
         all.Add(new("play", MiniMusic, "\uE768", L.T("Пауза и дальше"), pink, "icon*", () => new(_lastMedia?.IsPlaying == true ? "\uE769" : "\uE768", Dim: _lastMedia == null)) { Press = () => _ = _media.TogglePlayPause(), Wheel = Louder });
         all.Add(new("next track", MiniMusic, "\uE893", L.T("Следующий трек"), pink, "icon*", () => new("\uE893", Dim: _lastMedia == null)) { Press = () => _ = _media.Next() });
         all.Add(new("previous track", MiniMusic, "\uE892", L.T("Предыдущий трек"), pink, "icon*", () => new("\uE892", Dim: _lastMedia == null)) { Press = () => _ = _media.Previous() });

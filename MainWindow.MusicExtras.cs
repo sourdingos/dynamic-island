@@ -65,7 +65,7 @@ public partial class MainWindow
         };
 
         LikeButton.Visibility = hasTrack ? Visibility.Visible : Visibility.Hidden;
-        bool liked = hasTrack && _settings.LikedTracks.Contains(LikeKey(m!));
+        bool liked = hasTrack && LikedNow(m!);
         LikeButton.Content = liked ? "" : "";
         LikeButton.Foreground = liked ? new SolidColorBrush(Color.FromRgb(0xFF, 0x5C, 0x8A)) : (Brush)FindResource("Fg");
         LikeButton.ToolTip = liked ? L.T("Убрать из избранного") : L.T("В избранное");
@@ -114,23 +114,23 @@ public partial class MainWindow
         else _ownRepeatKey = null;   // the user picked something else: repeat ends
     }
 
-    private void Like_Click(object sender, RoutedEventArgs e)
+    private void Like_Click(object sender, RoutedEventArgs e) => _ = ToggleLikeAsync();
+
+    /// <summary>Into the island's own favourites, or out of them.</summary>
+    private void KeepLiked(MediaSnapshot m, bool liked)
     {
-        var m = _lastMedia;
-        if (m == null) return;
         var key = LikeKey(m);
+        if (liked == _settings.LikedTracks.Contains(key)) return;
         if (_settings.LikedTracks.Remove(key))
         {
             _settings.LikedFrom.Remove(key);
             _settings.LikedLinks.Remove(key);
             _settings.LikedHere.Remove(key);
-            ShowToast("", L.T("Убрано из избранного"), key);
         }
         else
         {
             _settings.LikedTracks.Insert(0, key);
-            // where it plays, to open it there again (a browser: the page title names the site)
-            var source = MusicSources.Find(m.AppId) ?? MusicSources.Named(m.SourceApp) ?? (PlaybackClock.SourceLeadMs(m.AppId) > 0 ? MusicSources.Find("", MusicSources.BrowserTitleWith(m.Title)) : null);
+            var source = _songFrom;   // where it plays, to open it there again
             if (source != null) _settings.LikedFrom[key] = source.Name;
             // the track's own page, to play it at a click later: the island's player shows it; else it is looked up
             bool here = MediaService.IsOwnWeb(m.AppId);
@@ -143,11 +143,8 @@ public partial class MainWindow
                 _settings.LikedFrom.Remove(oldest); _settings.LikedLinks.Remove(oldest); _settings.LikedHere.Remove(oldest);
                 _settings.LikedTracks.RemoveAt(_settings.LikedTracks.Count - 1);
             }
-            ShowToast("", L.T("Добавлено в избранное"), key, null, new SolidColorBrush(Color.FromRgb(0xFF, 0x5C, 0x8A)));
-            Character.Emote(Views.Emotion.Love);
         }
         _settings.Save();
-        RefreshMusicExtras();
         if (LikedPanel.Visibility == Visibility.Visible) BuildLikedList();
     }
 

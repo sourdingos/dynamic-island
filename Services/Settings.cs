@@ -178,6 +178,8 @@ public sealed class Settings
     public int DownloadCardSeconds { get; set; } = 8;
     /// <summary>(own) Minutes the timer part starts with (its wheel changes them).</summary>
     public int PartTimer { get; set; } = 5;
+    /// <summary>(own) The heart to the right of the capsule while music plays: for "yandex" (Yandex Music), "any" music, or "none".</summary>
+    public string MusicHeart { get; set; } = "yandex";
     /// <summary>(own) How large the circles beside the capsule are (DIP; the capsule is 36).</summary>
     public int SideSize { get; set; } = 32;
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>

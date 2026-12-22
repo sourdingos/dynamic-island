@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- a made-up page with the buttons of Yandex Music's player: the names a screen reader reads and the marks the page has; none of the site's own code -->
+<html lang="ru"><head><meta charset="utf-8"><title>Кукушка — Кино. Яндекс Музыка</title>
+<style>
+ body{margin:0;font:14px Segoe UI,sans-serif;background:#111;color:#eee}
+ main{height:calc(100vh - 80px);overflow:auto} .row{padding:12px;border-bottom:1px solid #222;display:flex;gap:12px}
+ footer{height:80px;background:#1c1c1c;display:flex;align-items:center;gap:14px;padding:0 20px}
+ button[aria-pressed=true]{background:#fc0}
+</style></head><body>
+<main id="list"></main>
+<section data-test-id="PLAYERBAR_DESKTOP" aria-label="Плеер"><footer>
+ <button data-test-id="PREVIOUS_TRACK_BUTTON" aria-label="Предыдущая песня">|&lt;</button>
+ <button data-test-id="PAUSE_BUTTON" aria-label="Пауза">||</button>
+ <button data-test-id="NEXT_TRACK_BUTTON" aria-label="Следующая песня">&gt;|</button>
+ <div><span data-test-id="TRACK_TITLE">Кукушка</span> <span data-test-id="SEPARATED_ARTIST_TITLE">Кино</span></div>
+ <button data-test-id="DISLIKE_BUTTON" aria-label="Не нравится" aria-pressed="false">x</button>
+ <button data-test-id="LIKE_BUTTON" aria-label="Нравится" aria-pressed="false">&#9825;</button>
+</footer></section>
+<script>
+ // two hundred songs, each with a button of the same name, some of them liked
+ document.getElementById('list').innerHTML = Array.from({length: 200}, (_, i) =>
+  `<div class="row"><span>${i + 1}</span><a href="#t${i}">Песня ${i + 1}</a><button data-test-id="LIKE_BUTTON" aria-label="Нравится" aria-pressed="${i % 3 == 0}">&#9825;</button></div>`).join('');
+ for (const b of document.querySelectorAll('button[aria-pressed]')) b.addEventListener('click', () => {
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  setTimeout(() => {   // the site asks its server first
+   b.setAttribute('aria-pressed', on);
+   document.title = (b.closest('section') ? (on ? '[liked] ' : '[not liked] ') : '[a wrong one] ') + 'Кукушка — Кино. Яндекс Музыка';
+  }, 150);
+ });
+</script></body></html>

@@ -38,6 +38,8 @@ public partial class MainWindow
         if (only is "" or "time") await OwnTimeAsync(folder, Check);
         if (only is "" or "keys") await OwnKeysAsync(folder, Check);
         if (only is "" or "todo") await OwnTodoAsync(folder, Check);
+        if (only is "" or "like") await OwnLikeAsync(folder, Check);
+        if (only == "likepage") await OwnLikePageAsync(folder, Check);   // needs browsers: a real Windows
         if (only is "" or "files") await OwnFilesAsync(folder, Check);
         if (only is "" or "sides") await OwnSidesAsync(folder, Check);
         if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
