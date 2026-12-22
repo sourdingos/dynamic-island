@@ -24,7 +24,7 @@ public partial class MainWindow
         "reminders" => RemindersBig(body),
         "system" => SystemBig(body),
         "top" => TopWidget(body, 10),
-        "timer" => TimerOpen(body),
+        "timer" => TimerLarge(body, caption: true),
         "stopwatch" => StopwatchWidget(body, big: true),
         "worldclock" => WorldClockBig(body),
         "photos" => PhotosWidget(body, wash, big: true),
@@ -298,7 +298,9 @@ public partial class MainWindow
     {
         var accent = Solid(0x0A, 0x84, 0xFF);
         var list = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var s = new StackPanel(); s.Children.Add(Caption("", L.T("Напоминания"), accent)); s.Children.Add(list);
+        var add = Pill(L.T("+  Новое напоминание"), NewReminder, null, double.NaN, 32);
+        add.HorizontalAlignment = HorizontalAlignment.Left; add.Padding = new Thickness(14, 0, 14, 0); add.Margin = new Thickness(0, 12, 0, 0);
+        var s = new StackPanel(); s.Children.Add(Caption("", L.T("Напоминания"), accent)); s.Children.Add(add); s.Children.Add(list);
         body.Children.Add(s);
         string last = "-";
         return () =>
@@ -358,37 +360,6 @@ public partial class MainWindow
             net.Text = "↓ " + Bytes(_netDown) + "/s  ↑ " + Bytes(_netUp) + "/s";
             var t = TimeSpan.FromMilliseconds(Environment.TickCount64);
             up.Text = t.TotalDays >= 1 ? L.F("{0} д {1} ч", (int)t.TotalDays, t.Hours) : L.F("{0} ч {1} мин", t.Hours, t.Minutes);
-        };
-    }
-
-    private Action TimerOpen(Grid body)
-    {
-        var accent = Color.FromRgb(0xFF, 0x9F, 0x0A);
-        var (ring, set) = RingGauge(150, 10, accent);
-        ring.HorizontalAlignment = HorizontalAlignment.Center;
-        var display = W("", 30, FontWeights.Light, null, big: true); display.HorizontalAlignment = HorizontalAlignment.Center; display.VerticalAlignment = VerticalAlignment.Center;
-        ring.Children.Add(display);
-        var presets = new UniformGrid { Columns = 4, Margin = new Thickness(0, 14, 0, 0) };
-        foreach (var m in new[] { 1, 3, 5, 10, 15, 25, 45, 60 })
-        {
-            var p = Pill(L.F("{0} мин", m), () => StartQuickTimer(TimeSpan.FromMinutes(m)), null, double.NaN, 32);
-            p.Margin = new Thickness(3);
-            presets.Children.Add(p);
-        }
-        var pauseIcon = Glyph("", 14);
-        var pause = WKey(pauseIcon, new SolidColorBrush(Color.FromArgb(0x50, accent.R, accent.G, accent.B)), null, () => { if (_timer.Running) _timer.Pause(); else if (_timer.Active) { _timer.Start(); PomodoroFocusOn(); } }, 46, 46, name: L.T("Пауза"));
-        var reset = WKey(Glyph("\uE72C", 14), null, null, () => { _timer.Reset(); PomodoroFocusOff(); }, 46, 46, name: L.T("Сбросить"));
-        reset.Margin = new Thickness(0, 0, 12, 0);
-        var buttons = Row(reset, pause); buttons.HorizontalAlignment = HorizontalAlignment.Center; buttons.Margin = new Thickness(0, 10, 0, 0);
-        var s = new StackPanel(); s.Children.Add(Caption("", L.T("Таймер"), new SolidColorBrush(accent))); s.Children.Add(ring); s.Children.Add(buttons); s.Children.Add(presets);
-        ring.Margin = new Thickness(0, 8, 0, 0);
-        body.Children.Add(s);
-        return () =>
-        {
-            display.Text = _timer.Active ? _timer.Display : "0:00";
-            set(_timer.Active ? Math.Max(0.02, _timer.Progress) : 0);
-            pauseIcon.Text = _timer.Running ? "" : "";
-            buttons.Visibility = _timer.Active ? Visibility.Visible : Visibility.Collapsed;
         };
     }
 

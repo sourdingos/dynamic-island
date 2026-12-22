@@ -185,6 +185,7 @@ public partial class MainWindow : Window
         Safely("atelier", InitAtelier);
         Safely("details", InitDetails);
         Safely("gestures", InitGestures);
+        Safely("tab key", InitTabKey);
         Safely("outputs", InitOutputs);
         Safely("sleep timer", InitSleepTimer);
         Safely("claude", InitClaude);
@@ -3402,14 +3403,15 @@ public partial class MainWindow : Window
             if (!Native.RegisterHotKey(_hwnd, id, mods, vk))
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
         RegisterCommandHotkey();
-        RegisterOpenHotkey();
+        foreach (var k in OwnKeys) RegisterKey(k);
         if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
             Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
     }
 
     private void UnregisterHotkeys()
     {
-        for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
+        for (int id = 1; id <= 9; id++) Native.UnregisterHotKey(_hwnd, id);
+        HoldTab(false);
     }
 
     // ---------------------------------------------------------------- the command bar's shortcut
@@ -3489,6 +3491,9 @@ public partial class MainWindow : Window
                 case 5 or 6: ToggleCommandBar(); break;
                 case 7: ToggleOpenFromKeyboard(); break;
                 case 8: ToggleDebugPanel(); break;
+                case 9: ToggleGhost(); break;
+                case TabKeyId: TurnPage(1); break;
+                case TabBackId: TurnPage(-1); break;
             }
             handled = true;
         }
@@ -3989,6 +3994,7 @@ public partial class MainWindow : Window
     {
         var old = _mode;
         _mode = mode;
+        if (mode != Mode.Expanded) HoldTab(false);   // Tab goes back to the other programs at once
         if (Garland.Kind.Length > 0 && mode != old) GarlandTick();   // the garland goes at once as the island opens (it stretched over it)
         if (mode == Mode.Expanded && old != Mode.Expanded) HomeMissed.Refresh(fold: true);
         if (Vertical && (mode == Mode.Compact) != (old == Mode.Compact)) UpdateGlassFill();   // on a side the folded pill shades across, the open island down
@@ -4050,6 +4056,7 @@ public partial class MainWindow : Window
             return;
         }
         if (_pinnedOpen || _userPinned || _dragging || _mode != Mode.Expanded) return;
+        if (_tabRest != null) return;                               // a page turned with Tab ends above the still cursor: until it moves
         if (IslandMenu.IsOpen || _menusOpen > 0) return;             // a menu of the island hangs past its edge: it stays open under it
         if (IsActive && IsKeyboardFocusWithin) return;              // typing (city, chat…)
         if (IsActive && TabChat.IsChecked == true) return;           // chatting
@@ -4566,7 +4573,7 @@ public partial class MainWindow : Window
 
     private void UpdateGaze()
     {
-        if (!IsLoaded || _hidden || _fullscreenHidden) return;
+        if (!IsLoaded || _hidden || _fullscreenHidden) { HoldTab(false); return; }
         WatchEdge();
         _gazeTicks++;
         Native.GetCursorPos(out var cursor);
@@ -4574,6 +4581,7 @@ public partial class MainWindow : Window
         CheckClickOutside(cursor);
         UpdateYield(cursor);
         UpdateGhost(cursor);
+        if (_mode == Mode.Expanded || _tabHeld) WatchTabKey(cursor);
         if (_mode == Mode.Compact && !_rendering && _gazeTicks % 3 != 0)
         {
             double dx = cursor.X - (Left + Width / 2) * Dpi, dy = cursor.Y - Top * Dpi;

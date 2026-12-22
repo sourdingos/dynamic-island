@@ -259,15 +259,4 @@ public partial class MainWindow
     private static bool QuietNight => Settings.Current.NightDim && NightAt(DateTime.Now.Hour);
 
     private static bool NightAt(int hour) => hour is >= 23 or < 7;
-
-    /// <summary>A chime at a part of its loudness (SoundPlayer has no volume of its own).</summary>
-    private static void PlayQuietly(string wav, float volume)
-    {
-        var reader = new NAudio.Wave.WaveFileReader(wav);
-        var quiet = new NAudio.Wave.SampleProviders.VolumeSampleProvider(NAudio.Wave.WaveExtensionMethods.ToSampleProvider(reader)) { Volume = volume };
-        var output = new NAudio.Wave.WaveOut();
-        output.PlaybackStopped += (_, _) => { output.Dispose(); reader.Dispose(); };
-        output.Init(new NAudio.Wave.SampleProviders.SampleToWaveProvider(quiet));
-        output.Play();
-    }
 }

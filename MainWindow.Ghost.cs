@@ -9,7 +9,7 @@ namespace DynamicIsland;
 /// Own: a see-through island, for those it is in the way of. Folded (or showing a notice) it lets every click and the
 /// wheel through to the window underneath and nearly disappears under the cursor; the click the user chose opens it
 /// (<see cref="OpeningClick"/>, heard by <see cref="GhostClicks"/>), or the key. Things dragged onto it still land on it.
-/// The key that opens the island is any the user presses (<see cref="Hotkeys"/>).
+/// The key that opens the island, and the one that makes it see-through and back, are in MainWindow.Keys.cs.
 /// </summary>
 public partial class MainWindow
 {
@@ -100,81 +100,6 @@ public partial class MainWindow
         _ghostOff = 0;
     }
 
-    // ---------------------------------------------------------------- the key that opens it
-
-    /// <summary>What was wrong with the chosen key, or how it works.</summary>
-    private string? _openKeyTrouble;
-
-    /// <summary>Turns the key on; false when another program already owns it.</summary>
-    private bool RegisterOpenHotkey()
-    {
-        if (_hwnd == IntPtr.Zero) return true;
-        Native.UnregisterHotKey(_hwnd, 7);
-        if (Hotkeys.Parse(_settings.OpenHotkey) is not { } key) return true;   // off
-        bool ok = Native.RegisterHotKey(_hwnd, 7, key.Mods | Native.MOD_NOREPEAT, key.Vk);
-        if (!ok) Log.Write($"{_settings.OpenHotkey} is taken by another program");
-        return ok;
-    }
-
-    /// <summary>The island's other shortcuts: what each one does, for a key that is already one of them.</summary>
-    private string? OwnHotkeyUse(string key) => key switch
-    {
-        "Ctrl+Alt+I" => L.T("показать или спрятать остров"),
-        "Ctrl+Alt+T" => L.T("сменить тему"),
-        "Ctrl+Alt+S" => L.T("снимок области"),
-        "Ctrl+Alt+R" => L.T("запись экрана"),
-        "Ctrl+Alt+Shift+D" => L.T("отчёт о работе острова"),
-        "Ctrl+Alt+Space" when _settings.CommandHotkey == "Alt+Space" => L.T("командная строка"),
-        _ => key.Length > 0 && key == _settings.CommandHotkey ? L.T("командная строка") : null,
-    };
-
-    /// <summary>A new key for opening the island. One that can't be had: the old one stays, and the settings say why.</summary>
-    private void PickOpenHotkey(string key)
-    {
-        string old = _settings.OpenHotkey;
-        if (OwnHotkeyUse(key) is { } use) { _openKeyTrouble = L.F("{0} уже занято самим островом: {1}. Осталось прежнее.", key, use); return; }
-        _settings.OpenHotkey = key;
-        if (!RegisterOpenHotkey())
-        {
-            _settings.OpenHotkey = old;
-            RegisterOpenHotkey();
-            _openKeyTrouble = L.F("{0} уже занято другой программой. Осталось прежнее.", key);
-            return;
-        }
-        _openKeyTrouble = null;
-        _settings.Save();
-    }
-
-    private string OpenKeyHint() => _openKeyTrouble
-        ?? (_settings.OpenHotkey.Length > 0 ? L.T("Ещё раз — свернуть. Esc или клик мимо — тоже.")
-            : GhostKind == OpeningClick.Kind.None && _settings.Ghost ? L.T("Без клавиши и клика остров открывается только из значка в трее.")
-            : L.T("Нажмите, затем нажмите сами клавиши: Ctrl+Alt+Z, F8, Pause — любые."));
-
-    /// <summary>"Open by key": the name, the keys to press, and what became of them. The same setting on two pages of Settings.</summary>
-    private UIElement OpenKeyRow()
-    {
-        var picker = new Views.KeyPicker { Shortcut = _settings.OpenHotkey };
-        var status = new TextBlock { Style = (Style)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), Text = OpenKeyHint() };
-        var name = new TextBlock { Text = L.T("Открывать остров клавишами"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-        void Now() { picker.Shortcut = _settings.OpenHotkey; status.Text = OpenKeyHint(); }
-        picker.Listening += on =>
-        {
-            if (on) { _openKeyTrouble = null; UnregisterHotkeys(); status.Text = L.T("Esc — оставить как было. Ничего не происходит — эти клавиши уже держит другая программа."); }
-            else { RegisterHotkeys(); Now(); }
-        };
-        picker.Refused += () => status.Text = L.T("Эта клавиша нужна для набора — добавьте к ней Ctrl, Alt или Win.");
-        picker.Picked += key => { PickOpenHotkey(key); Now(); };
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        DockPanel.SetDock(picker, Dock.Right);
-        picker.VerticalAlignment = VerticalAlignment.Center;
-        picker.Margin = new Thickness(10, 0, 0, 0);
-        row.Children.Add(picker);
-        row.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, status } });
-        row.IsVisibleChanged += (_, _) => { if (row.IsVisible) { _openKeyTrouble = null; Now(); } };
-        return row;
-    }
-
     // ---------------------------------------------------------------- Settings → Behaviour → Opening
 
     private string HoverChoice
@@ -204,9 +129,16 @@ public partial class MainWindow
                 _ => L.T("Остров открывают только клавиша и значок в трее."),
             };
         }
-        OpeningHost.Children.Add(SettingsChoice(L.T("Наведение"), "HoverChoice",
+        var hover = SettingsChoice(L.T("Наведение"), "HoverChoice",
             [("open", L.T("Открывает")), ("wait", L.T("Ничего")), ("through", L.T("Делает прозрачным"))],
-            () => HoverChoice, v => { HoverChoice = v; Refresh(); }));
+            () => HoverChoice, v => { HoverChoice = v; Refresh(); });
+        OpeningHost.Children.Add(hover);
+        GhostToggled += () =>
+        {
+            if (!OpeningHost.IsVisible) return;   // it looks again when it is shown
+            foreach (var chip in Within(hover).OfType<RadioButton>()) if ((string)chip.Tag == HoverChoice) chip.IsChecked = true;
+            Refresh();
+        };
         GhostHost.Children.Add(SettingsHint(L.T("Остров не мешает: под курсором он почти не виден, а клики и колёсико достаются окну под ним. Файлы на него по-прежнему можно перетащить. Жесты на свёрнутом острове в этом режиме не работают.")));
         GhostHost.Children.Add(SettingsChoice(L.T("Открывать"), "GhostOpen",
             [("double", L.T("Двойной клик")), ("right", L.T("Правый клик")), ("rightdouble", L.T("Двойной правый")), ("none", L.T("Только клавишей"))],
@@ -214,7 +146,8 @@ public partial class MainWindow
         GhostHost.Children.Add(note);
         GhostHost.Children.Add(SettingsSlider(L.T("Видимость под курсором"), 0, 60, 5, () => _settings.GhostOpacity, v => _settings.GhostOpacity = v, v => v == 0 ? L.T("не виден") : v + "%"));
         GhostHost.Children.Add(SettingsHint(L.T("Чтобы поймать этот клик, остров слушает мышь — только пока курсор над ним, и ничего не записывает.")));
-        OpenKeyHost.Children.Add(OpenKeyRow());
+        OpenKeyHost.Children.Add(KeyRow(OpenKey));
+        OpenKeyHost.Children.Add(KeyRow(GhostKey));
         OpeningHost.IsVisibleChanged += (_, _) => { if (OpeningHost.IsVisible) Refresh(); };
         Refresh();
     }

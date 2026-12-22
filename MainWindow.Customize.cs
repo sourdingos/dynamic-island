@@ -437,13 +437,14 @@ public partial class MainWindow
 
         // Behaviour: what the cursor, a click and the key do; how soon it opens under the cursor
         BuildOpeningChoices();
-        OpenHotkeyHost.Children.Add(OpenKeyRow());
+        OpenHotkeyHost.Children.Add(KeyRow(OpenKey));
+        OpenHotkeyHost.Children.Add(KeyRow(GhostKey));
+        OpenHotkeyHost.Children.Add(SettingsSwitch(L.T("Tab листает вкладки открытого острова, Shift+Tab — назад"), () => _settings.TabTurns, v => _settings.TabTurns = v));
+        OpenHotkeyHost.Children.Add(SettingsHint(L.T("Работает, пока курсор на открытом острове или в нём печатают. В поле ввода Tab ведёт к следующему полю, Ctrl+Tab листает и оттуда.")));
         HoverDelayHost.Children.Add(SettingsSlider(L.T("Задержка раскрытия при наведении"), 0, 800, 50, () => _settings.HoverDelay, v => _settings.HoverDelay = v, v => L.F("{0} мс", v)));
 
         // Notifications: the sound
-        SoundHost.Children.Add(SettingsTile(L.T("ЗВУК"),
-            SettingsSwitch(L.T("Звук таймера и напоминаний"), () => _settings.Sounds, v => _settings.Sounds = v),
-            SettingsHint(L.T("Будильник звенит всегда, даже когда звуки выключены."))));
+        SignalsHost.Children.Add(SoundsTile());
         SoundHost.Children.Add(SettingsTile(L.T("ВСПЫШКА"),
             SettingsSwitch(L.T("Край острова вспыхивает цветом приложения"), () => _settings.NotifyFlash, v => _settings.NotifyFlash = v),
             SettingsHint(L.T("Сообщение из Telegram подсветит край голубым, из Discord — фиолетовым."))));

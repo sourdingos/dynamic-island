@@ -110,15 +110,11 @@ public sealed class SideToast : Window
             b.SetResourceReference(Border.BackgroundProperty, "ChipBg");
             System.Windows.Automation.AutomationProperties.SetName(b, label);
             var go = act;
-            b.MouseLeftButtonUp += (_, e) =>
-            {
-                e.Handled = true;   // not the notice's own click as well
-                _action = null;
-                Hide(animate: true);
-                try { go(); } catch (Exception ex) { Log.Write("side notice: button: " + ex.GetType().Name + ": " + ex.Message); }
-            };
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; Answer(go); };   // not the notice's own click as well
             _buttons.Children.Add(b);
         }
+        TestPress = i => Answer(buttons![i].Do);
+        TestButtons = buttons?.Select(b => b.Label).ToArray() ?? [];
         _buttons.Visibility = _buttons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         _glyph.Text = glyph;
@@ -167,6 +163,13 @@ public sealed class SideToast : Window
         _timer.Start();
     }
 
+    private void Answer(Action go)
+    {
+        _action = null;
+        Hide(animate: true);
+        try { go(); } catch (Exception ex) { Log.Write("side notice: button: " + ex.GetType().Name + ": " + ex.Message); }
+    }
+
     public void Hide(bool animate)
     {
         if (!_shown) return;
@@ -180,4 +183,7 @@ public sealed class SideToast : Window
 
     /// <summary>Tests: shown, its place, what it says.</summary>
     internal (bool Shown, double Left, double Top, string Title) TestState => (_shown, Left, Top, _title.Text);
+    /// <summary>Tests: its buttons, one of them pressed.</summary>
+    internal string[] TestButtons { get; private set; } = [];
+    internal Action<int> TestPress { get; private set; } = _ => { };
 }

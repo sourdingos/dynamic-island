@@ -8,7 +8,7 @@ using DynamicIsland.Services;
 namespace DynamicIsland.Views;
 
 /// <summary>
-/// As high as what it holds, up to a limit; past it the wheel scrolls. Unlike a ScrollViewer it cuts its content off only
+/// As high as what it holds, up to a limit (or the room it is given); past it the wheel scrolls. Unlike a ScrollViewer it cuts its content off only
 /// when it really is too high: until then a tile may be drawn outside its place (a bubble, an icon jumping up).
 /// </summary>
 public sealed class ClipScroll : Decorator
@@ -34,7 +34,7 @@ public sealed class ClipScroll : Decorator
     {
         if (Child == null) return default;
         Child.Measure(new Size(avail.Width, double.PositiveInfinity));
-        return new Size(Child.DesiredSize.Width, Math.Min(Child.DesiredSize.Height, Limit));
+        return new Size(Child.DesiredSize.Width, Math.Min(Child.DesiredSize.Height, Math.Min(Limit, avail.Height)));
     }
 
     protected override Size ArrangeOverride(Size size)

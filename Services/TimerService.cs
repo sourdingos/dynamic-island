@@ -67,6 +67,14 @@ public sealed class TimerService
         else _remainingWhenPaused = left;
     }
 
+    /// <summary>More time for a countdown that runs or waits.</summary>
+    public void Add(TimeSpan more)
+    {
+        if (Kind != TimerKind.Timer || !Active) return;
+        if (Running) _endsAt += more; else _remainingWhenPaused += more;
+        _duration += more;
+    }
+
     public void Reset()
     {
         Running = false;

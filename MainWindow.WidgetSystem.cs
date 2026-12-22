@@ -31,8 +31,12 @@ public partial class MainWindow
         if (gpuTemp is { } c) _sysHistory.GpuTemp.Add(c);
         if (_overheat.Update(gpuTemp, DateTime.Now) && !Settings.ReadOnly)
             ShowToast("", L.T("Видеокарта перегрета"), L.F("{0:0}° уже полминуты — проверьте охлаждение", gpuTemp), null, Solid(0xFF, 0x45, 0x3A), ms: 8000, keep: true);
-        if (_buildSizeOf("system") == WidgetSize.Large && _widgetTicks % 4 == 0) _ = Task.Run(() => _cpuTop.Sample(5)).ContinueWith(t => { if (!t.IsFaulted) _cpuTopNow = t.Result; });
+        if (WantsTop && Environment.TickCount64 - _cpuTopAt > 3500 && (_cpuTopAt = Environment.TickCount64) > 0) _ = Task.Run(() => _cpuTop.Sample(5)).ContinueWith(t => { if (!t.IsFaulted) _cpuTopNow = t.Result; });
     }
+
+    private long _cpuTopAt;
+    /// <summary>(own) The large one is on the desktop, or on Home: there it waited for the programs for ever.</summary>
+    private bool WantsTop => _widgets.ContainsKey("system") && _buildSizeOf("system") == WidgetSize.Large || _homeWidgets.TryGetValue("system", out var h) && h.Shape == WidgetSize.Large || _homeOpen?.Id == "system";
 
     private WidgetSize _buildSizeOf(string id) => _settings.WidgetSizeOf.TryGetValue(id, out var s) && s.Length == 1 ? LayoutOf(FromLetter(s[0])) : WidgetSize.Medium;
 

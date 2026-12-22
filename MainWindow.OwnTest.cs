@@ -26,8 +26,11 @@ public partial class MainWindow
         _pinnedOpen = true;
         int bad = 0;
         void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }
-        if (!only.StartsWith("home")) await OwnOpeningAsync(folder, Check);
-        if (only != "opening") await OwnHomeAsync(folder, Check, sheets: only == "homes");
+        if (only is "" or "opening") await OwnOpeningAsync(folder, Check);
+        if (only is "" or "home" or "homes") await OwnHomeAsync(folder, Check, sheets: only == "homes");
+        if (only is "" or "time") await OwnTimeAsync(folder, Check);
+        if (only is "" or "keys") await OwnKeysAsync(folder, Check);
+        if (only is "" or "todo") await OwnTodoAsync(folder, Check);
         if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
 
         // ---- the day
@@ -97,7 +100,7 @@ public partial class MainWindow
         Snap(folder, "notes-when");
         _noteAsking = null;
 
-        // a reminder rings: the notice opens its note
+        // a reminder rings: a click on its card opens its note
         _pinnedOpen = false;
         SetMode(Mode.Compact);
         await Task.Delay(700);
@@ -105,10 +108,10 @@ public partial class MainWindow
         ReminderOf(fresh)!.When = DateTime.Now.AddSeconds(-1);
         CheckReminders(DateTime.Now);
         await Task.Delay(1200);
-        Check("it rings on the island", _mode == Mode.Toast && ToastText.Text == "Позвонить в сервис");
-        Snap(folder, "reminder");
+        Check("it rings under the island: " + _ringCard?.TestState.Title, _ringCard?.TestState is { Shown: true, Title: "Позвонить в сервис" });
         TabHome.IsChecked = true;
-        _toastAction?.Invoke();
+        _ringKept!.Open!();
+        _ringCard!.Hide(animate: false);
         await Task.Delay(700);
         Check("a click opens the note", TabNotes.IsChecked == true && _openNotes.Contains(fresh) && ReminderOf(fresh) == null);
         ForgetNoteReminder(notes[2]);
@@ -200,10 +203,10 @@ public partial class MainWindow
         Press(); picker.Press(0x53, Hotkeys.Ctrl | Hotkeys.Alt);
         await Task.Delay(300);
         Snap(folder, "opening-key-taken");
-        check("the island's own key is refused: " + _openKeyTrouble, _settings.OpenHotkey == "Ctrl+Shift+K" && (string)keys.Content == "Ctrl+Shift+K" && _openKeyTrouble != null);
+        check("the island's own key is refused: " + OpenKey.Trouble, _settings.OpenHotkey == "Ctrl+Shift+K" && (string)keys.Content == "Ctrl+Shift+K" && OpenKey.Trouble != null);
         ((Button)picker.Children[1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         check("switched off", _settings.OpenHotkey == "" && (string)keys.Content == L.T("Назначить клавишу"));
-        PickOpenHotkey("Ctrl+Alt+O");
+        PickKey(OpenKey, "Ctrl+Alt+O");
         chips.First(c => (string)c.Tag == "open").IsChecked = true;
         await Task.Delay(300);
         check("back to opening under the cursor", !_settings.Ghost && _settings.ExpandOnHover && HoverDelayHost.IsVisible);

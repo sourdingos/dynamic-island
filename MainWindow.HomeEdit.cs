@@ -107,6 +107,7 @@ public partial class MainWindow
         "HomeApps" => (L.T("Приложения и сайты"), true),
         "HomeMissed" => (L.T("Уведомления"), false),
         "ClaudePlanTile" => (L.T("План Claude Code"), false),
+        _ when IsButton(key) => (AllActions.FirstOrDefault(a => ButtonKey(a.Id) == key).Label ?? key, true),
         _ => (WidgetKinds.FirstOrDefault(k => TileKey(k.Id) == key)?.Name ?? key, true),
     };
 
@@ -161,6 +162,33 @@ public partial class MainWindow
                 }
                 line.Children.Add(sizes);
             }
+            else if (IsButton(_homeChosen) && _settings.HomeButtons.TryGetValue(_homeChosen[2..], out var look))
+            {
+                string action = _homeChosen[2..];
+                var looks = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+                foreach (var (kind, label) in new[] { ("icon", L.T("Значок")), ("wide", L.T("С названием")) })
+                {
+                    var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "HomeShape", Content = label, IsChecked = look == kind || kind == "icon" && look != "wide", Margin = new Thickness(0, 0, 4, 0) };
+                    string to = kind;
+                    chip.Click += (_, _) => { _settings.HomeButtons[action] = to; HomeChanged(ButtonKey(action)); };
+                    looks.Children.Add(chip);
+                }
+                if (_settings.HomeButtons.Count > 1) looks.Children.Add(Do("GhostPill", L.T("Собрать все кнопки в блок"), GatherActions));
+                line.Children.Add(looks);
+            }
+            else if (_homeChosen == "ActionsGrid")
+            {
+                var looks = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+                foreach (var (round, label) in new[] { (false, L.T("Есть крупные")), (true, L.T("Все круглые")) })
+                {
+                    var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "HomeShape", Content = label, IsChecked = _settings.ActionsRound == round, Margin = new Thickness(0, 0, 4, 0) };
+                    bool to = round;
+                    chip.Click += (_, _) => { _settings.ActionsRound = to; HomeChanged("ActionsGrid"); };
+                    looks.Children.Add(chip);
+                }
+                looks.Children.Add(Do("GhostPill", L.T("Разделить на отдельные кнопки"), SplitActions));
+                line.Children.Add(looks);
+            }
             else if (!own) line.Children.Add(Text(L.T("Появляется сам, когда есть что показать.")));
             else line.Children.Add(new FrameworkElement());
             rows.Children.Add(line);
@@ -183,8 +211,19 @@ public partial class MainWindow
 
         if (_homeAdding)
         {
-            var list = new WrapPanel { Margin = new Thickness(0, 12, 0, -6) };
-            foreach (var (key, glyph) in HomeOffers())
+            // one group at a time: all of them at once would leave no room for Home itself
+            var offers = HomeOffers().ToList();
+            var groups = HomeGroups.Where(g => offers.Any(o => o.Group == g)).ToList();
+            if (!groups.Contains(_homeGroup)) _homeGroup = groups.FirstOrDefault() ?? "";
+            var tabs = new WrapPanel { Margin = new Thickness(-4, 12, 0, 0) };
+            foreach (var g in groups)
+            {
+                var tab = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "HomeGroup", Content = g, IsChecked = g == _homeGroup, Margin = new Thickness(0, 0, 4, 0), Tag = g };
+                tab.Click += (_, _) => { _homeGroup = (string)tab.Tag; RenderHomeBar(); };
+                tabs.Children.Add(tab);
+            }
+            var list = new WrapPanel { Margin = new Thickness(0, 10, 0, -6) };
+            foreach (var (key, glyph, _) in offers.Where(o => o.Group == _homeGroup))
             {
                 var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
                 var chip = new Button
@@ -195,7 +234,8 @@ public partial class MainWindow
                 chip.Click += (_, _) => AddToHome(key);
                 list.Children.Add(chip);
             }
-            rows.Children.Add(list.Children.Count > 0 ? list : Text(L.T("Всё, что есть, уже на главной.")));
+            if (offers.Count == 0) rows.Children.Add(Text(L.T("Всё, что есть, уже на главной.")));
+            else { rows.Children.Add(tabs); rows.Children.Add(list); }
         }
         HomeEditBar.Child = rows;
     }
@@ -205,16 +245,23 @@ public partial class MainWindow
         'S' => L.T("Маленький"), 'M' => L.T("Средний"), 'T' => L.T("Высокий"), 'W' => L.T("Широкий"), 'G' => L.T("Огромный"), _ => L.T("Большой"),
     };
 
-    /// <summary>What isn't on Home yet: the blocks that are off, then the widgets.</summary>
-    private IEnumerable<(string Key, string Glyph)> HomeOffers()
+    private static readonly string GButtons = L.T("Кнопки");
+    private static string[] HomeGroups => [GMain, GDo, GPc, GTools, GButtons, GCalm];   // (not kept: the names of the groups are made after it)
+    /// <summary>The group of the list "+ Add" that is shown.</summary>
+    private string _homeGroup = GMain;
+
+    /// <summary>What isn't on Home yet: the blocks that are off, the widgets, and the quick actions as buttons of their own.</summary>
+    private IEnumerable<(string Key, string Glyph, string Group)> HomeOffers()
     {
-        if (!_settings.HomeActions) yield return ("ActionsGrid", "\uE945");
-        if (!_settings.HomeMusic) yield return ("HomeMusic", "\uE8D6");
-        if (!_settings.HomeWeather) yield return ("HomeWeather", "\uE706");
-        if (!_settings.HomeApps) yield return ("HomeApps", "\uE71D");
+        if (!_settings.HomeActions) yield return ("ActionsGrid", "\uE945", GMain);
+        if (!_settings.HomeMusic) yield return ("HomeMusic", "\uE8D6", GMain);
+        if (!_settings.HomeWeather) yield return ("HomeWeather", "\uE706", GMain);
+        if (!_settings.HomeApps) yield return ("HomeApps", "\uE71D", GMain);
         var offered = OfferedWidgets.ToDictionary(k => k.Id);
         foreach (var (id, _, _) in HomeKinds)
-            if (!_homeWidgets.ContainsKey(id) && offered.TryGetValue(id, out var kind)) yield return (TileKey(id), kind.Icon);
+            if (!_homeWidgets.ContainsKey(id) && offered.TryGetValue(id, out var kind)) yield return (TileKey(id), kind.Icon, kind.Group);
+        foreach (var (id, glyph, _) in AllActions)
+            if (!_settings.HomeButtons.ContainsKey(id)) yield return (ButtonKey(id), glyph, GButtons);
     }
 
     // ---------------------------------------------------------------- adding, taking away, another size
@@ -227,6 +274,7 @@ public partial class MainWindow
             case "HomeMusic": _settings.HomeMusic = true; break;
             case "HomeWeather": _settings.HomeWeather = true; break;
             case "HomeApps": _settings.HomeApps = true; break;
+            case var _ when IsButton(key): _settings.HomeButtons[key[2..]] = WideActions.Contains(key[2..]) ? "wide" : "icon"; break;
             default: _settings.HomeWidgets[key[2..]] = HomeKinds.First(k => TileKey(k.Id) == key).Shapes[..1]; break;
         }
         HomeChanged(key);
@@ -240,6 +288,7 @@ public partial class MainWindow
             case "HomeMusic": _settings.HomeMusic = false; break;
             case "HomeWeather": _settings.HomeWeather = false; break;
             case "HomeApps": _settings.HomeApps = false; break;
+            case var _ when IsButton(key): _settings.HomeButtons.Remove(key[2..]); break;
             default: _settings.HomeWidgets.Remove(key[2..]); break;
         }
         HomeChanged("");
@@ -258,6 +307,7 @@ public partial class MainWindow
         KeepHomeOrder();
         RenderHomeBar();
         ShowHomeChoice();
+        if (_homeEditing) Dispatcher.BeginInvoke(PlaceHomeFrames, DispatcherPriority.Loaded);   // a block that keeps its size (one button less) doesn't lay the tiles out again
     }
 
     /// <summary>The bar grew or the tiles moved: the chosen one is brought back into view.</summary>
@@ -284,6 +334,7 @@ public partial class MainWindow
             Canvas.SetLeft(frame, slot.X); Canvas.SetTop(frame, slot.Y);
             frame.RenderTransform = tile.RenderTransform;
             PaintHomeFrame(tile, frame);
+            if (tile == ActionsGrid) PlaceActionCrosses(frame);
         }
     }
 
@@ -302,16 +353,12 @@ public partial class MainWindow
         var face = new Border { Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)) };
         face.SetResourceReference(Border.CornerRadiusProperty, "TileRadius");
         var frame = new Grid { Children = { face }, Cursor = Cursors.SizeAll, Tag = key };
-        if (HomeTileName(key).Own)
+        if (HomeTileName(key).Own && key != "ActionsGrid")   // there every button has a cross of its own
         {
-            var cross = new TextBlock { Text = "\uE711", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var off = new Border
-            {
-                Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xE5, 0xEA)), Child = cross, Cursor = Cursors.Hand, ToolTip = L.T("Убрать"),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0),
-            };
-            off.MouseLeftButtonDown += (_, e) => { e.Handled = true; off.CaptureMouse(); };
-            off.MouseLeftButtonUp += (_, e) => { e.Handled = true; bool on = off.IsMouseOver; off.ReleaseMouseCapture(); if (on) RemoveFromHome(key); };
+            bool tiny = IsButton(key);
+            var off = HomeCross(tiny ? 18 : 22, L.T("Убрать"), () => RemoveFromHome(key));
+            off.HorizontalAlignment = HorizontalAlignment.Right; off.VerticalAlignment = VerticalAlignment.Top;
+            off.Margin = tiny ? new Thickness(0, 3, 3, 0) : new Thickness(0, 6, 6, 0);
             frame.Children.Add(off);
         }
 

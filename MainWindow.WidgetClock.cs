@@ -194,38 +194,8 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>A countdown with a ring: presets, start or pause, reset. The same timer the island shows.</summary>
-    private Action TimerTab(Grid host)
-    {
-        var (ring, set) = RingGauge(150, 8, AccC(ClockOrange));
-        var time = W("", 32, FontWeights.Light, null, big: true); time.HorizontalAlignment = HorizontalAlignment.Center;
-        var phase = W("", 11.5, FontWeights.SemiBold, Dim); phase.HorizontalAlignment = HorizontalAlignment.Center;
-        ring.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { time, phase } });
-        ring.HorizontalAlignment = HorizontalAlignment.Center;
-        var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
-        foreach (var m in new[] { 5, 10, 25, 60 })
-        {
-            var p = Pill(m < 60 ? L.F("{0} мин", m) : L.T("1 ч"), () => StartQuickTimer(TimeSpan.FromMinutes(m)), null, double.NaN, 28);
-            p.Margin = new Thickness(2, 0, 2, 0); p.Padding = new Thickness(8, 0, 8, 0);
-            presets.Children.Add(p);
-        }
-        var (controls, playIcon) = PlayResetRow(() =>
-        {
-            if (!MayReplaceTimer(TimerKind.Timer)) return;
-            if (_timer.Kind != TimerKind.Timer) { _timer.SetKind(TimerKind.Timer); _timer.SetDuration(TimeSpan.FromMinutes(5)); }
-            if (_timer.Running) _timer.Pause(); else _timer.Start();
-            RenderTimer();
-        }, () => { if (_timer.Kind == TimerKind.Timer) { _timer.Reset(); RenderTimer(); } });
-        host.Children.Add(new StackPanel { Children = { ring, presets, controls } });
-        return () =>
-        {
-            bool mine = _timer.Kind == TimerKind.Timer;
-            time.Text = mine ? _timer.Display : "05:00";
-            phase.Text = mine && _timer.Active ? _timer.Phase : L.T("таймер");
-            set(mine && _timer.Active ? Math.Max(0.01, _timer.Progress) : 0);
-            playIcon.Text = mine && _timer.Running ? "" : "";
-        };
-    }
+    /// <summary>A countdown: any time on drums, ready ones, start or pause, reset. The same timer the island shows.</summary>
+    private Action TimerTab(Grid host) => TimerLarge(host, caption: false);
 
     /// <summary>Work and breaks (lengths adjustable), with today's finished sessions.</summary>
     private Action PomodoroTab(Grid host)
@@ -393,8 +363,7 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ the alarm ringing
 
-    private MediaPlayer? _alarmPlayer;
-    private System.Media.SoundPlayer? _alarmFallback;
+    private Signals.Ringing? _alarmSound;
     private Views.SideToast? _alarmCard;
     private Views.NotificationStack.Item? _alarmKept;
     /// <summary>The alarms the card rings for now: two set for one time share the card, and "Snooze" is for both.</summary>
@@ -465,44 +434,23 @@ public partial class MainWindow
     /// <summary>Tests: the alarm rings without a sound (the PC it is tested on).</summary>
     private static bool TestMuteAlarm;
     private bool _alarmTestRinging;
-    private bool _alarmRinging => _alarmPlayer != null || _alarmFallback != null || _alarmTestRinging;
+    private bool _alarmRinging => _alarmSound?.Playing == true || _alarmTestRinging;
 #endif
 
+    /// <summary>The sound chosen for alarms (Settings → Notifications → Sounds), for as long as its card stands; the night doesn't quieten it.</summary>
     private void StartAlarmSound()
     {
         StopAlarmSound();
 #if DEBUG
         if (TestMuteAlarm) { _alarmTestRinging = true; return; }
 #endif
-        var media = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media");
-        var wav = new[] { "Alarm01.wav", "Alarm02.wav", "Windows Notify Calendar.wav" }.Select(n => System.IO.Path.Combine(media, n)).FirstOrDefault(System.IO.File.Exists);
-        if (wav == null) { System.Media.SystemSounds.Exclamation.Play(); return; }
-        try
-        {
-            // its own player: the chime of a notice meanwhile doesn't cut it off (a SoundPlayer would)
-            var player = new MediaPlayer { Volume = 1 };
-            player.MediaEnded += (_, _) => { if (_alarmPlayer == player) { player.Position = TimeSpan.Zero; player.Play(); } };
-            player.MediaFailed += (_, e) =>
-            {
-                Log.Write("alarm: sound: " + e.ErrorException?.Message);
-                if (_alarmPlayer != player) return;
-                _alarmPlayer = null;
-                try { _alarmFallback = new System.Media.SoundPlayer(wav); _alarmFallback.PlayLooping(); } catch (Exception ex) { Log.Write("alarm: sound: " + ex.Message); }
-            };
-            _alarmPlayer = player;
-            player.Open(new Uri(wav));
-            player.Play();
-        }
-        catch (Exception ex) { Log.Write("alarm: sound: " + ex.GetType().Name + ": " + ex.Message); }
+        _alarmSound = Signals.Play(SoundOf("alarm"), Math.Clamp(_settings.SoundVolume, 30, 100) / 100.0, SecondsOf("alarm"), over: true);
     }
 
     private void StopAlarmSound()
     {
-        var p = _alarmPlayer;
-        _alarmPlayer = null;
-        try { p?.Stop(); p?.Close(); } catch { /* already gone */ }
-        try { _alarmFallback?.Stop(); _alarmFallback?.Dispose(); } catch { /* already gone */ }
-        _alarmFallback = null;
+        _alarmSound?.Stop();
+        _alarmSound = null;
 #if DEBUG
         _alarmTestRinging = false;
 #endif

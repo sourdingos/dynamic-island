@@ -33,12 +33,12 @@ public partial class MainWindow
                 PomodoroFocusOff();
                 _timer.SetKind(TimerKind.Timer);
                 _timer.SetDuration(TimeSpan.FromMinutes(m));
-                TimerMinutesBox.Text = m.ToString();
                 _timer.Start();
                 RenderTimer();
             };
             TimerPresets.Children.Add(b);
         }
+        InitTimerPick();
         RenderTimer();
     }
 
@@ -51,8 +51,7 @@ public partial class MainWindow
         {
             if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
             _timer.SetKind(kind);
-            if (kind == TimerKind.Timer && int.TryParse(TimerMinutesBox.Text, out var m) && m > 0)
-                _timer.SetDuration(TimeSpan.FromMinutes(m));
+            if (kind == TimerKind.Timer) _timer.SetDuration(TimerPicked);
         }
         RenderTimer();
     }
@@ -62,8 +61,10 @@ public partial class MainWindow
         if (TimerPresets == null) return;
         var kind = _timer.Kind;
         (kind == TimerKind.Pomodoro ? TimerModePomodoro : kind == TimerKind.Stopwatch ? TimerModeStopwatch : TimerModeTimer).IsChecked = true;
-        TimerPresets.Visibility = kind == TimerKind.Timer ? Visibility.Visible : Visibility.Collapsed;
-        TimerCustomRow.Visibility = kind == TimerKind.Timer ? Visibility.Visible : Visibility.Collapsed;
+        // nothing runs: its time is picked; it runs: more can be added to it
+        _timerPageActive = _timer.Active;
+        TimerPresets.Visibility = TimerCustomRow.Visibility = kind == TimerKind.Timer && !_timerPageActive ? Visibility.Visible : Visibility.Collapsed;
+        TimerMoreRow.Visibility = kind == TimerKind.Timer && _timerPageActive ? Visibility.Visible : Visibility.Collapsed;
         PomodoroFocusSwitch.Visibility = kind == TimerKind.Pomodoro ? Visibility.Visible : Visibility.Collapsed;
         UpdateTimerPage();
         Remeasure();
@@ -71,22 +72,21 @@ public partial class MainWindow
 
     private void UpdateTimerPage()
     {
+        if (_timer.Active != _timerPageActive) { RenderTimer(); return; }   // started or cleared elsewhere (a widget)
         SetRolling(TimerBig, _timer.Display, roll: _mode == Mode.Expanded && TabTimer.IsChecked == true);
         TimerPhase.Text = _timer.Phase;
         SetRing(TimerRing, _timerRingAt, 132, 7, _timer.Progress, glide: _mode == Mode.Expanded && TabTimer.IsChecked == true);
         TimerRing.Stroke = (Brush)FindResource(_timer.Kind == TimerKind.Pomodoro && !_timer.PomodoroWork ? "AccentBlue" : "Accent");
         TimerStartButton.Content = _timer.Running ? L.T("Пауза") : _timer.Active ? L.T("Продолжить") : L.T("Старт");
+        TimerStartButton.IsEnabled = _timer.Active || _timer.Kind != TimerKind.Timer || TimerPicked > TimeSpan.Zero;
+        TimerStartButton.Opacity = TimerStartButton.IsEnabled ? 1 : 0.4;
     }
 
     private void TimerStart_Click(object sender, RoutedEventArgs e)
     {
         if (_timer.Running) { _timer.Pause(); UpdateTimerPage(); return; }
 
-        if (_timer.Kind == TimerKind.Timer && !_timer.Active)
-        {
-            if (!int.TryParse(TimerMinutesBox.Text.Trim(), out var m) || m <= 0 || m > 600) m = 5;
-            _timer.SetDuration(TimeSpan.FromMinutes(m));
-        }
+        if (_timer.Kind == TimerKind.Timer && !_timer.Active) { StartPickedTimer(); return; }
         _timer.Start();
         PomodoroFocusOn();
         UpdateTimerPage();
@@ -94,9 +94,7 @@ public partial class MainWindow
 
     private void TimerReset_Click(object sender, RoutedEventArgs e)
     {
-        _timer.Reset();
-        PomodoroFocusOff();
-        UpdateTimerPage();
+        ClearTimer();
     }
 
     /// <summary>A pomodoro's work goes on (from the island, a widget, anywhere): "Do not disturb" with it, if asked for.</summary>
@@ -112,13 +110,6 @@ public partial class MainWindow
         if (!_focusByPomodoro) return;
         FocusMode.End();
         _focusByPomodoro = false;
-    }
-
-    private void TimerMinutesBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        TimerStart_Click(sender, e);
-        Keyboard.ClearFocus();
     }
 
     private void PomodoroFocus_Click(object sender, RoutedEventArgs e)
@@ -381,90 +372,6 @@ public partial class MainWindow
     }
 
     // ================================================================ calendar
-
-    private void RenderCalendar()
-    {
-        EventsList.Children.Clear();
-        var events = _calendar.Upcoming(7);
-        foreach (var e in events.Take(8))
-        {
-            var when = e.Start.Date == DateTime.Today ? L.T("Сегодня") : e.Start.Date == DateTime.Today.AddDays(1) ? L.T("Завтра") : e.Start.ToString("ddd d MMM");
-            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(new TextBlock { Text = e.AllDay ? when : $"{when} {e.Start:HH:mm}", Style = (Style)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
-            var title = new TextBlock { Text = (e.IsReminder ? "🔔 " : "") + e.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(title, 1);
-            row.Children.Add(title);
-            if (e.IsReminder)
-            {
-                var del = new Button { Style = (Style)FindResource("IconButton"), Content = "", Width = 26, Height = 26, FontSize = 11 };
-                var ev = e;
-                del.Click += (_, _) =>
-                {
-                    // just this one: two reminders of one title and time are two (added twice on purpose or not)
-                    int at = _settings.Reminders.FindIndex(r => r.Title == ev.Title && r.When == ev.Start);
-                    if (at >= 0) _settings.Reminders.RemoveAt(at);
-                    _settings.Save();
-                    RenderCalendar();
-                };
-                Grid.SetColumn(del, 2);
-                row.Children.Add(del);
-            }
-            EventsList.Children.Add(row);
-        }
-        if (events.Count == 0)
-            EventsList.Children.Add(new TextBlock { Text = L.T("На неделю ничего не запланировано"), Style = (Style)FindResource("Muted") });
-        IcsStatus.Text = _calendar.Error != null
-            ? L.T("Не удалось загрузить календарь: ") + _calendar.Error
-            : _settings.CalendarIcs.Length > 0 ? L.T("Календарь подключён, обновляется каждые 15 минут.")
-            : L.T("Google Календарь → Настройки календаря → «Секретный адрес в формате iCal».");
-        Remeasure();
-    }
-
-    private void ReminderAdd_Click(object sender, RoutedEventArgs e)
-    {
-        var title = ReminderTitleBox.Text.Trim();
-        var whenText = ReminderWhenBox.Text.Trim();
-        var now = DateTime.Now;
-        var when = CalendarService.ParseWhen(whenText, now);
-        // the time written in the first box: "18:30" there and the words in the second, or "call mum at 18:30" in one
-        if (when == null && CalendarService.ParseWhen(title, now) is { } inTitle && CalendarService.WithoutWhen(title) is var rest && rest != title)
-        {
-            when = inTitle;
-            title = rest.Length > 0 ? rest : whenText.Length > 0 ? whenText : L.T("Напоминание");
-        }
-        if (title.Length == 0 || when == null)
-        {
-            ReminderHint.Text = title.Length == 0 ? L.T("Напишите, о чём напомнить")
-                : L.T("Не понял время. Например: 18:30 · завтра 9:00 · через 20 мин · через 2 дня · 15.11 14:00");
-            ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-            return;
-        }
-        if (when.Value < now.AddSeconds(-30))
-        {
-            // "сегодня 14:00" after 14:00, "01.01": said, not quietly moved to another day
-            ReminderHint.Text = L.F("Это время уже прошло: {0}", when.Value.ToString(L.T("dd.MM в HH:mm")));
-            ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-            return;
-        }
-        _settings.Reminders.Add(new Reminder { Title = title, When = when.Value });
-        bool saved = _settings.Save();
-        ReminderTitleBox.Clear();
-        ReminderWhenBox.Clear();
-        // kept in memory and tried again either way; said, so nobody counts on a reminder that may not outlive a restart
-        ReminderHint.Text = saved ? L.T("Напомню ") + when.Value.ToString(L.T("dd.MM в HH:mm"))
-            : L.F("Напомню {0}, но файл настроек сейчас занят другой программой — сохраню, как только освободится", when.Value.ToString(L.T("dd.MM в HH:mm")));
-        ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, saved ? "Fg2" : "Danger");
-        Keyboard.ClearFocus();
-        RenderCalendar();
-    }
-
-    private void Reminder_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter) ReminderAdd_Click(sender, e);
-    }
 
     private async void IcsApply_Click(object sender, RoutedEventArgs e)
     {

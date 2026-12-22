@@ -94,6 +94,6 @@ public static class HomeLayout
         return order;
     }
 
-    /// <summary>Where a new widget goes: after the last tile among the cells (the music, the weather, another widget).</summary>
-    public static int NewPlace(List<string> order) => 1 + order.FindLastIndex(k => k is "HomeMusic" or "HomeWeather" || k.StartsWith("w:", StringComparison.Ordinal));
+    /// <summary>Where a new widget goes: after the last tile among the cells (the music, the weather, another widget, a button).</summary>
+    public static int NewPlace(List<string> order) => 1 + order.FindLastIndex(k => k is "HomeMusic" or "HomeWeather" || k.StartsWith("w:", StringComparison.Ordinal) || k.StartsWith("a:", StringComparison.Ordinal));
 }

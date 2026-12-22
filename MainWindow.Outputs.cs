@@ -49,7 +49,7 @@ public partial class MainWindow
             return;
         }
         ShowKeyPill(OutputGlyph(o), Shorten(o.Name, 28), L.T("теперь звук здесь"), Color.FromRgb(0x0A, 0x84, 0xFF), kind: "output");
-        if (SystemPage.IsVisible) _ = RefreshControlsAsync();
+        if (SystemPage.IsVisible || PcWants("control", "output")) _ = RefreshControlsAsync();
     }
 
     private static void OpenSoundSettings()
@@ -58,11 +58,15 @@ public partial class MainWindow
         catch (Exception e) { Log.Write("audio output: settings: " + e.Message); }
     }
 
+    private string _outputGlyph = "\uE7F5";
+
     /// <summary>The control centre's circle: the output playing now; lit while it is headphones, dim with nothing to switch to.</summary>
     private void PaintOutput(List<AudioOutputs.Output> all)
     {
         var now = all.FirstOrDefault(o => o.IsDefault);
-        if (_toggles.TryGetValue("out", out var t)) ((TextBlock)t.Circle.Child).Text = OutputGlyph(now);
+        _outputsNow = all;
+        _outputGlyph = OutputGlyph(now);
+        if (_toggles.TryGetValue("out", out var t)) ((TextBlock)t.Circle.Child).Text = _outputGlyph;
         Paint("out", all.Count < 2 ? null : now?.Headphones == true, now?.Name ?? L.T("нет выхода"));
     }
 

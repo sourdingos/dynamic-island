@@ -18,8 +18,9 @@ public partial class MainWindow
     private readonly DispatcherTimer _controlTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<string, (Border Circle, TextBlock Sub, Color On)> _toggles = [];
     private bool _controlBusy, _controlAsking;
-    /// <summary>What each of the switches showed last: the widget shows it too.</summary>
+    /// <summary>What each of the switches showed last, and what it is: the widget has them too (MainWindow.WidgetsPc.cs).</summary>
     private readonly Dictionary<string, (bool? On, string Sub)> _controlNow = [];
+    private readonly Dictionary<string, (string Glyph, string Name, Color On, Action Press)> _controls = [];
     /// <summary>Demo / recording: made-up states, and clicks never touch the real radios, VPN or power.</summary>
     private readonly Dictionary<string, bool> _demoToggles = new() { ["wifi"] = true, ["bt"] = true, ["air"] = false, ["vpn"] = false, ["clean"] = false, ["out"] = false };
 
@@ -81,11 +82,10 @@ public partial class MainWindow
         stack.Children.Add(circle);
         stack.Children.Add(name);
         stack.Children.Add(sub);
-        circle.MouseLeftButtonUp += async (_, _) =>
+        async void Press()
         {
             if (_controlBusy) return;
             _controlBusy = true;
-            Squeeze(circle);
             if (Settings.ReadOnly)
             {
                 if (_demoToggles.TryGetValue(id, out var was)) _demoToggles[id] = !was;
@@ -97,7 +97,9 @@ public partial class MainWindow
             catch (Exception e) { Log.Write($"control {id}: {e.Message}"); }
             finally { _controlBusy = false; }
             await RefreshControlsAsync();
-        };
+        }
+        _controls[id] = (glyph, label, on, Press);
+        circle.MouseLeftButtonUp += (_, _) => { if (_controlBusy) return; Squeeze(circle); Press(); };
         ControlTiles.Children.Add(stack);
         _toggles[id] = (circle, sub, on);
     }
@@ -125,6 +127,7 @@ public partial class MainWindow
 
     private void Paint(string id, bool? on, string sub)
     {
+        _controlNow[id] = (on, sub);
         if (!_toggles.TryGetValue(id, out var t)) return;
         if (on == true)
         {
@@ -151,6 +154,7 @@ public partial class MainWindow
             Paint("clean", _demoToggles["clean"], OnOff("clean"));
             PaintOutput(DemoOutputs());
             BatteryLine.Visibility = Visibility.Collapsed;
+            TickWidgets();
             return;
         }
         if (_controlAsking) return;   // Windows may take its time to answer: one question at a time
@@ -161,14 +165,12 @@ public partial class MainWindow
             var now = await Task.Run(async () => (
                 Wifi: await ControlCenter.IsOnAsync(RadioKind.WiFi), Net: ControlCenter.NetworkName(),
                 Bt: await ControlCenter.IsOnAsync(RadioKind.Bluetooth), Air: await ControlCenter.AirplaneAsync()));
-            _controlNow["wifi"] = (now.Wifi, now.Wifi == null ? L.T("нет адаптера") : now.Wifi == true ? now.Net ?? L.T("не подключено") : L.T("выкл."));
-            _controlNow["bt"] = (now.Bt, now.Bt == null ? L.T("нет адаптера") : now.Bt == true ? L.T("вкл.") : L.T("выкл."));
-            _controlNow["air"] = (now.Air, now.Air == true ? L.T("вкл.") : L.T("выкл."));
-            _controlNow["clean"] = (_settings.CleanDesktop, _settings.CleanDesktop ? L.T("вкл.") : L.T("выкл."));
-            foreach (var id in new[] { "wifi", "bt", "air", "clean" }) Paint(id, _controlNow[id].On, _controlNow[id].Sub);
+            Paint("wifi", now.Wifi, now.Wifi == null ? L.T("нет адаптера") : now.Wifi == true ? now.Net ?? L.T("не подключено") : L.T("выкл."));
+            Paint("bt", now.Bt, now.Bt == null ? L.T("нет адаптера") : now.Bt == true ? L.T("вкл.") : L.T("выкл."));
+            Paint("air", now.Air, now.Air == true ? L.T("вкл.") : L.T("выкл."));
+            Paint("clean", _settings.CleanDesktop, _settings.CleanDesktop ? L.T("вкл.") : L.T("выкл."));
             var vpn = await Task.Run(() => ControlCenter.ConnectedVpn() is { } on ? (On: true, Name: on)
                 : (On: false, Name: ControlCenter.VpnProfiles().Count > 0 ? L.T("выкл.") : ControlCenter.VpnApp()?.Name ?? L.T("настроить")));
-            _controlNow["vpn"] = (vpn.On, vpn.Name);
             Paint("vpn", vpn.On, vpn.Name);
             PaintOutput(await Task.Run(AudioOutputs.List));
         }

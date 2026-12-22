@@ -3,12 +3,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using DynamicIsland.Services;
+using DynamicIsland.Views;
 
 namespace DynamicIsland;
 
 /// <summary>
-/// A reminder on a note: the bell beside it, a few ready times or one written in words. It is an ordinary reminder
-/// (the calendar tab lists it, a missed one rings late) that knows its note, so a click on the notice opens the note.
+/// A reminder on a note: the bell beside it, a few ready times or any other picked in a month and on a clock. It is an
+/// ordinary reminder (the calendar tab lists it, a missed one rings late) that knows its note, so a click on the notice
+/// opens the note.
 /// </summary>
 public partial class MainWindow
 {
@@ -37,12 +39,12 @@ public partial class MainWindow
         _noteOffer = n.Text.Length <= 300 && CalendarService.ParseWhen(n.Text) is { } when && when > DateTime.Now.AddMinutes(1) ? (n, when) : null;
     }
 
-    private void RemindOfNote(Note n, DateTime when)
+    private void RemindOfNote(Note n, DateTime when, string repeat = "")
     {
         _settings.Reminders.RemoveAll(r => r.Note == n.Id);
         // the time is in the notice anyway: "позвонить маме завтра в 9" rings as "позвонить маме"
         var words = _noteOffer?.Note == n ? CalendarService.WithoutWhen(NoteTitle(n.Text)) : "";
-        _settings.Reminders.Add(new Reminder { Title = words.Length > 0 ? words : NoteTitle(n.Text), When = when, Note = n.Id });
+        _settings.Reminders.Add(new Reminder { Title = words.Length > 0 ? words : NoteTitle(n.Text), When = when, Note = n.Id, Repeat = repeat });
         _settings.Save();
         NotesStore.Save();   // a note from before reminders gets its number written down
         _noteAsking = null;
@@ -56,18 +58,6 @@ public partial class MainWindow
         if (_noteAsking == n) _noteAsking = null;
         if (_noteOffer?.Note == n) _noteOffer = null;
         if (_settings.Reminders.RemoveAll(r => r.Note == n.Id) > 0) _settings.Save();
-    }
-
-    /// <summary>A click on the notice of a reminder: its note, opened in full, or the calendar.</summary>
-    private void OpenReminder(Reminder r)
-    {
-        if (r.Note.Length > 0 && NotesStore.Notes.FirstOrDefault(n => n.Id == r.Note) is { } note)
-        {
-            _openNotes.Add(note);
-            OpenTab(TabNotes);
-            RenderNotes();
-        }
-        else OpenTab(TabCalendar);
     }
 
     private Button NoteBell(Note n)
@@ -99,7 +89,7 @@ public partial class MainWindow
     {
         var bell = new TextBlock { Text = "\uEA8F", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         bell.SetResourceReference(TextBlock.ForegroundProperty, "Warm");
-        var text = new TextBlock { Text = WhenWords(r.When), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = WhenWords(r.When) + (r.Repeat.Length > 0 ? " · " + Repeats.Name(r.Repeat).ToLower(Loc.Culture) : ""), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, "Warm");
         var off = new Button { Style = (Style)FindResource("IconButton"), Content = "\uE711", Width = 22, Height = 22, FontSize = 9, Margin = new Thickness(4, 0, 0, 0), ToolTip = L.T("Убрать напоминание") };
         off.Click += (_, _) => { ForgetNoteReminder(n); RenderNotes(); };
@@ -115,7 +105,7 @@ public partial class MainWindow
         return new WrapPanel { Margin = new Thickness(0, 6, 0, 2), Children = { yes, no } };
     }
 
-    /// <summary>Times ready to click, and a box for any other.</summary>
+    /// <summary>Times ready to click: they set it at once; and the month with the clock for any other.</summary>
     private StackPanel NoteWhenRow(Note n)
     {
         var now = DateTime.Now;
@@ -131,18 +121,23 @@ public partial class MainWindow
         Chip(L.T("Завтра, 9:00"), now.Date.AddDays(1).AddHours(9));
         Chip(L.T("Через неделю"), now.Date.AddDays(7).AddHours(9));
 
-        var said = new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Text = L.T("Своё время: 18:30, завтра 9:00, через 20 мин, 15.11 14:00") };
-        var box = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 28, MaxLength = 60 };
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
-            var when = CalendarService.ParseWhen(box.Text);
-            if (when is { } at && at > DateTime.Now) { RemindOfNote(n, at); return; }
-            said.Text = when is { } gone ? L.F("Это время уже прошло: {0}", WhenWords(gone)) : L.T("Не понял время. Примеры: 18:30, завтра 9:00, через 20 мин, 15.11 14:00");
-            said.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-        };
-        box.Loaded += (_, _) => box.Focus();
-        return new StackPanel { Margin = new Thickness(0, 8, 6, 2), Children = { chips, box, said } };
+        var had = ReminderOf(n);
+        var when = MakeWhenEditor(ready: false);
+        when.Repeat = had?.Repeat ?? "";
+        when.Pick.When = had?.When ?? WhenPicker.NextHour(now);
+        when.Pick.Margin = new Thickness(0, 8, 0, 0);
+        when.Show();
+        void Set() { if (when.Pick.When > DateTime.Now) RemindOfNote(n, when.Pick.When, when.Repeat); else when.Show(); }
+        when.Pick.Entered += Set;
+        var set = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Напомнить"), Padding = new Thickness(15, 7, 15, 7), Margin = new Thickness(10, 0, 0, 0) };
+        set.Click += (_, _) => Set();
+        var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(set, Dock.Right);
+        bottom.Children.Add(set);
+        bottom.Children.Add(when.Says);
+        var row = new StackPanel { Margin = new Thickness(0, 8, 6, 2), Children = { chips, when.Pick, bottom } };
+        // the list of notes scrolls: all of it is brought into sight
+        row.Loaded += (_, _) => row.Dispatcher.BeginInvoke(() => row.BringIntoView(), System.Windows.Threading.DispatcherPriority.Background);
+        return row;
     }
 }

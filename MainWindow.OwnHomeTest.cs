@@ -34,9 +34,16 @@ public partial class MainWindow
         Click(buttons.First(b => b.Content as string == L.T("+ Добавить")));
         await Task.Delay(700);
         Snap(folder, "home-add");
-        var chips = FindAll<Button>(HomeEditBar).Where(b => b.Uid.Length > 0).ToList();
-        check($"the list offers {chips.Count} widgets, nothing that is there already", chips.Count >= 25 && chips.All(c => c.Uid.StartsWith("w:")));
-        foreach (var key in new[] { "w:notes", "w:calendar", "w:clock" }) { Click(FindAll<Button>(HomeEditBar).First(b => b.Uid == key)); await Task.Delay(500); }
+        var chips = new List<string>();
+        foreach (var g in FindAll<RadioButton>(HomeEditBar).Where(r => r.GroupName == "HomeGroup").Select(r => (string)r.Tag).ToList())
+        {
+            _homeGroup = g; RenderHomeBar(); await Task.Delay(60);
+            chips.AddRange(FindAll<Button>(HomeEditBar).Where(b => b.Uid.Length > 0).Select(b => b.Uid));
+            if (g == GPc) { await Task.Delay(500); Snap(folder, "home-add-pc"); }
+        }
+        check($"the list offers {chips.Count(c => c.StartsWith("w:"))} widgets and {chips.Count(c => c.StartsWith("a:"))} buttons, nothing that is there already",
+            chips.Count(c => c.StartsWith("w:")) >= 33 && chips.Count(c => c.StartsWith("a:")) == AllActions.Length && chips.All(c => c[1] == ':') && chips.Distinct().Count() == chips.Count);
+        foreach (var (key, g) in new[] { ("w:notes", GDo), ("w:calendar", GMain), ("w:clock", GMain) }) { _homeGroup = g; RenderHomeBar(); await Task.Delay(60); Click(FindAll<Button>(HomeEditBar).First(b => b.Uid == key)); await Task.Delay(500); }
         check($"added, after the weather ({Order()})", Order() == "ActionsGrid HomeMusic HomeWeather w:notes w:calendar w:clock HomeApps" && _homeChosen == "w:clock");
         Snap(folder, "home-added");
 
@@ -67,6 +74,40 @@ public partial class MainWindow
         double want = TargetSize(Mode.Expanded).Height;
         check($"every tile has its frame ({_homeFrames.Count}, all sized: {_homeFrames.Values.All(f => f.ActualWidth > 20)}); the island fits what is on it ({Island.Height:0} of {want:0}: bar {HomeEditBar.ActualHeight:0}, seen {HomeScroll.ActualHeight:0} of at most {HomeScroll.Limit:0})",
             _homeFrames.Count == 7 && _homeFrames.Values.All(f => f.ActualWidth > 20) && Math.Abs(Island.Height - want) < 3 && want <= 707);
+        // the block of buttons: a cross on each, all round, taken apart, put together
+        var crosses = _homeFrames[ActionsGrid].Children.OfType<Canvas>().First();
+        check($"a cross on every button ({crosses.Children.Count})", crosses.Children.Count == _settings.Actions.Count);
+        TakeActionAway("command");
+        await Task.Delay(500);
+        check("one button taken away, the rest stay", !_settings.Actions.Contains("command") && _settings.Actions.Count == 7 && crosses.Children.Count == 7 && _homeFrames[ActionsGrid].Children.OfType<Canvas>().Count() == 1);
+        _settings.ActionsRound = true; HomeChanged("ActionsGrid");
+        await Task.Delay(700);
+        Snap(folder, "home-buttons-round");
+        check("all round", ActionsGrid.Children.OfType<Button>().All(b => b.Style == FindResource("RoundAction")) && ActionsGrid.ActualHeight < 110);
+        _settings.ActionsRound = false;
+        Click(FindAll<Button>(HomeEditBar).First(b => b.Content as string == L.T("Разделить на отдельные кнопки")));
+        await Task.Delay(900);
+        check($"taken apart: every button a tile, where the block stood ({Order()})", Order().StartsWith("a:region a:full a:ocr a:qr a:picker a:cleantext a:record w:clock") && !_settings.HomeActions);
+        _homeChosen = "a:region"; RenderHomeBar(); PlaceHomeFrames();
+        await Task.Delay(500);
+        Snap(folder, "home-split");
+        _settings.HomeButtons["qr"] = "wide"; HomeChanged("a:qr");
+        AddToHome("a:mic");
+        await Task.Delay(500);
+        RemoveFromHome("a:full");
+        await Task.Delay(700);
+        Snap(folder, "home-split-own");
+        check($"one wider, one more, one less ({Order()})", _homeButtons["qr"].Wide && _homeButtons.ContainsKey("mic") && !_homeButtons.ContainsKey("full"));
+        EditHome(false);
+        await Task.Delay(900);
+        _pinnedOpen = true;
+        Snap(folder, "home-split-done");
+        EditHome(true);
+        await Task.Delay(500);
+        GatherActions();
+        await Task.Delay(500);
+        check($"put together again ({string.Join(" ", _settings.Actions)})", _settings.HomeActions && _settings.HomeButtons.Count == 0 && Order().StartsWith("ActionsGrid w:clock") && _settings.Actions[0] == "region" && _settings.Actions.Contains("mic") && !_settings.Actions.Contains("full"));
+
         _settings.Actions = ["region", "full", "ocr", "qr", "picker", "dnd", "mic", "sound", "output", "lock", "note", "timer5", "find"]; BuildHome();
         EditHome(false);
         await Task.Delay(1200);

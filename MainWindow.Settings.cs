@@ -391,12 +391,12 @@ public partial class MainWindow
         if (_settingsLoading || CommandHotkeyBox.SelectedIndex < 0) return;
         int i = CommandHotkeyBox.SelectedIndex;
         var chosen = i < CommandHotkeys.Length ? CommandHotkeys[i].Name : "";
-        if (chosen.Length > 0 && chosen == _settings.OpenHotkey)
+        if (chosen.Length > 0 && (chosen == _settings.OpenHotkey || chosen == _settings.GhostHotkey))
         {
             _settingsLoading = true;
             CommandHotkeyBox.SelectedIndex = Array.FindIndex(CommandHotkeys, h => h.Name == _settings.CommandHotkey) is int was && was >= 0 ? was : CommandHotkeys.Length;
             _settingsLoading = false;
-            CommandHotkeyStatus.Text = L.T("Это сочетание уже открывает остров — выберите другое.");
+            CommandHotkeyStatus.Text = chosen == _settings.OpenHotkey ? L.T("Это сочетание уже открывает остров — выберите другое.") : L.T("Это сочетание уже переключает прозрачность — выберите другое.");
             return;
         }
         _settings.CommandHotkey = chosen;

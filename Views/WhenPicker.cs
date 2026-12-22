@@ -18,9 +18,10 @@ public sealed class WhenPicker : Grid
     private readonly TextBlock _title = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _back;
     private readonly NumberWheel _h = new() { Maximum = 23 }, _m = new() { Maximum = 59, Step = 5 };
-    private readonly WrapPanel _times = new() { Margin = new Thickness(0, 10, 0, 0) };
-    /// <summary>What goes under the times (the repeat of a reminder).</summary>
-    public StackPanel More { get; } = new() { Margin = new Thickness(0, 4, 0, 0) };
+    private readonly WrapPanel _times = new() { Margin = new Thickness(0, 12, 0, 0) };
+    /// <summary>What goes beside the drums (times ready to click), and under all of it (the repeat of a reminder).</summary>
+    public StackPanel Ready { get; } = new() { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    public StackPanel More { get; } = new() { Margin = new Thickness(0, 5, 0, 0) };
     private DateTime _when, _month;
     private bool _setting;
 
@@ -67,7 +68,7 @@ public sealed class WhenPicker : Grid
         _m.Leave += by => { if (by < 0) Keyboard.Focus(_h); };
         var dots = new TextBlock { Text = ":", FontSize = 26, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 5, 4) };
         dots.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
-        var clock = new StackPanel { Orientation = Orientation.Horizontal, Children = { _h, dots, _m } };
+        var clock = new StackPanel { Orientation = Orientation.Horizontal, Children = { _h, dots, _m, Ready } };
         foreach (int hour in new[] { 9, 12, 15, 18, 21 })
         {
             var chip = new Button { Content = $"{hour}:00", Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 0, 5, 5) };
@@ -103,6 +104,15 @@ public sealed class WhenPicker : Grid
             _setting = false;
             Render();
         }
+    }
+
+    /// <summary>A ready time beside the drums.</summary>
+    public void AddReady(string label, Func<DateTime> when)
+    {
+        var chip = new Button { Content = label, Padding = new Thickness(11, 5, 11, 5), Margin = new Thickness(0, 0, 0, 5), HorizontalContentAlignment = HorizontalAlignment.Left };
+        chip.SetResourceReference(StyleProperty, "ToolChip");
+        chip.Click += (_, _) => Pick(when(), now: true);
+        Ready.Children.Add(chip);
     }
 
     /// <summary>Chosen by hand; now: the drums turn to it (a day or a ready time was clicked).</summary>

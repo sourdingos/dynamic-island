@@ -104,16 +104,16 @@ public partial class MainWindow
 
         // the keys
         void Key(ushort vk, bool up) => Native.SendInput(1, [new Native.INPUT { type = 1, u = new Native.INPUTUNION { ki = new Native.KEYBDINPUT { wVk = vk, dwFlags = up ? 2u : 0u } } }], Marshal.SizeOf<Native.INPUT>());
-        PickOpenHotkey("F9");
+        PickKey(OpenKey, "F9");
         await Fold(); Key(0x78, false); Key(0x78, true); await Task.Delay(900);
         Check("F9 opens it: " + St(), _mode == Mode.Expanded && _settings.OpenHotkey == "F9");
         Key(0x78, false); Key(0x78, true); await Task.Delay(900);
         Check("and folds it: " + St(), _mode == Mode.Compact);
-        PickOpenHotkey("Ctrl+Alt+S");
-        Check("a key of its own is refused: " + _openKeyTrouble, _settings.OpenHotkey == "F9" && _openKeyTrouble != null);
+        PickKey(OpenKey, "Ctrl+Alt+S");
+        Check("a key of its own is refused: " + OpenKey.Trouble, _settings.OpenHotkey == "F9" && OpenKey.Trouble != null);
         bool taken = Native.RegisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, 77, Hotkeys.Ctrl | Hotkeys.Alt, 0x59);
-        PickOpenHotkey("Ctrl+Alt+Y");
-        Check($"a key that is taken (by a stand-in: {taken}) is refused: " + _openKeyTrouble, _settings.OpenHotkey == "F9" && _openKeyTrouble != null);
+        PickKey(OpenKey, "Ctrl+Alt+Y");
+        Check($"a key that is taken (by a stand-in: {taken}) is refused: " + OpenKey.Trouble, _settings.OpenHotkey == "F9" && OpenKey.Trouble != null);
         Native.UnregisterHotKey(_hwnd, 77);
 
         // a notice: the click does what it is for

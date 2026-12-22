@@ -41,7 +41,8 @@ public partial class MainWindow
     {
         "music" or "weather" or "photos" or "notes" or "system" or "breathe" or "usage" => "SML",
         "clock" => "SL", "calendar" or "sun" => "SM", "month" or "worldclock" => "ML",
-        "todo" or "reminders" or "clipboard" or "launcher" or "top" => "ML",
+        "todo" or "reminders" or "clipboard" or "launcher" or "top" or "mixer" => "ML",
+        "control" => "SML",
         "calc" => "L", "folder" => "SMTLWG",
         _ => "SM",
     };

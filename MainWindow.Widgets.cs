@@ -59,7 +59,7 @@ public partial class MainWindow
         new("reminders", L.T("Напоминания"), L.T("Что впереди сегодня и завтра"), WidgetSize.Medium, GDo, ""),
         new("notes", L.T("Заметки"), L.T("Последние заметки, новая — прямо с рабочего стола"), WidgetSize.Medium, GDo, ""),
         new("countdown", L.T("Обратный отсчёт"), L.T("Сколько дней осталось до важной даты"), WidgetSize.Small, GDo, ""),
-        new("timer", L.T("Таймер"), L.T("Запуск в один клик: 5, 10, 25 минут"), WidgetSize.Small, GDo, ""),
+        new("timer", L.T("Таймер"), L.T("Любое время до секунды или готовое в один клик"), WidgetSize.Small, GDo, ""),
         new("stopwatch", L.T("Секундомер"), L.T("С кругами, точный до десятых"), WidgetSize.Small, GDo, ""),
         new("focus", L.T("Не беспокоить"), L.T("Тишина на 30 минут, 1 или 2 часа"), WidgetSize.Small, GDo, ""),
 
@@ -79,6 +79,15 @@ public partial class MainWindow
         new("disk", L.T("Диск"), L.T("Сколько свободно на системном диске"), WidgetSize.Small, GPc, ""),
         new("net", L.T("Сеть"), L.T("Скорость загрузки и отдачи"), WidgetSize.Small, GPc, ""),
         new("battery", L.T("Батарея"), L.T("Заряд ноутбука"), WidgetSize.Small, GPc, ""),
+
+        new("control", L.T("Пункт управления"), L.T("Wi‑Fi, Bluetooth, VPN, вывод звука, чистый стол"), WidgetSize.Medium, GPc, "\uE9E9"),
+        new("power", L.T("Питание"), L.T("Блокировка, сон, перезагрузка, выключение"), WidgetSize.Medium, GPc, "\uE7E8", Expands: false),
+        new("mixer", L.T("Громкость программ"), L.T("Игра тише, Discord громче — отдельно для каждой"), WidgetSize.Medium, GPc, "\uE767"),
+        new("output", L.T("Вывод звука"), L.T("Колонки или наушники в один клик"), WidgetSize.Medium, GPc, "\uE7F5", Expands: false),
+        new("discord", "Discord", L.T("Микрофон и звук Discord, идёт ли звонок"), WidgetSize.Medium, GPc, "\uE7F6", Expands: false),
+        new("privacy", L.T("Микрофон и камера"), L.T("Какая программа слушает или смотрит прямо сейчас"), WidgetSize.Medium, GPc, "\uE720", Expands: false),
+        new("devices", L.T("Заряд устройств"), L.T("Наушники, мышь, геймпад"), WidgetSize.Medium, GPc, "\uE83F", Expands: false),
+        new("temps", L.T("Температуры"), L.T("Процессор и видеокарта, вентиляторы"), WidgetSize.Medium, GPc, "\uEC4A", Expands: false),
 
         new("water", L.T("Вода"), L.T("Стаканы за день: нажмите, когда выпили"), WidgetSize.Small, GCalm, ""),
         new("breathe", L.T("Дыхание"), L.T("Минута спокойного дыхания"), WidgetSize.Small, GCalm, ""),
@@ -814,6 +823,8 @@ public partial class MainWindow
         "notes" or "todo" => (380, 450),
         "clipboard" or "reminders" => (380, 420),
         "system" or "top" => (400, 430),
+        "control" => (380, 340),
+        "mixer" => (400, 340),
         "timer" or "stopwatch" => (338, 400),
         "worldclock" => (380, 400),
         "photos" => (560, 400),
@@ -926,6 +937,7 @@ public partial class MainWindow
         if (Morphing) return;   // the next second's tick catches up
         _widgetTicks++;
         SampleNet();
+        FeedPcWidgets();
         if (_widgetTicks % 5 == 0) foreach (var w in _widgets.Values) w.EnsureOwned();
         LyricsControl();
         // a live-wallpaper program started or quit: the picture behind the widgets is (no longer) the wallpaper
@@ -934,7 +946,7 @@ public partial class MainWindow
         if (wantStats && !_statsBusy && _widgetTicks % 2 == 0)
         {
             _statsBusy = true;
-            bool history = _widgets.TryGetValue("system", out var sysWin) && !sysWin.Paused;
+            bool history = _widgets.Any(p => p.Key is "system" or "cpu" or "gpu" or "ram" or "net" && !p.Value.Paused);
             _ = Task.Run(() => (_stats.Sample(), history ? GpuSensor.Temperature() : null)).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _statsBusy = false;
@@ -1105,6 +1117,8 @@ public partial class MainWindow
         "focus" => FocusWidget(body, wash),
         "actions" => ActionsWidget(body),
         "system" => SystemWidget(body),
+        "cpu" or "gpu" or "ram" or "net" when _buildSize != WidgetSize.Small => LoadMedium(id, body),
+        "disk" when _buildSize != WidgetSize.Small => DisksWidget(body),
         "net" => NetWidget(body),
         "calc" => CalcWidget(body),
         "stopwatch" => StopwatchWidget(body),
@@ -1125,6 +1139,14 @@ public partial class MainWindow
         "top" => TopWidget(body, _buildSize == WidgetSize.Large ? 8 : 4),
         "breathe" => BreatheWidget(body, wash),
         "usage" => UsageWidget(body),
+        "control" => ControlWidget(body),
+        "power" => PowerWidget(body),
+        "mixer" => MixerWidget(body),
+        "output" => OutputWidget(body),
+        "discord" => DiscordWidget(body),
+        "privacy" => PrivacyWidget(body),
+        "devices" => DevicesWidget(body),
+        "temps" => TempsWidget(body),
         _ => LevelWidget(id, body, wash),
     };
 
@@ -1243,28 +1265,6 @@ public partial class MainWindow
         };
     }
 
-    private Action TimerWidget(Grid body)
-    {
-        var accent = Acc(0xFF, 0x9F, 0x0A);
-        var (ring, set) = RingGauge(64, 6, AccC(Color.FromRgb(0xFF, 0x9F, 0x0A)));
-        ring.HorizontalAlignment = HorizontalAlignment.Left; ring.VerticalAlignment = VerticalAlignment.Top;
-        var mainIcon = Glyph("", 16, accent); mainIcon.HorizontalAlignment = HorizontalAlignment.Center;
-        ring.Children.Add(mainIcon);
-        ring.Background = Brushes.Transparent;
-        ring.Cursor = Cursors.Hand;
-        ring.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (_widgetsEditing) return; if (_timer.Running) _timer.Pause(); else if (_timer.Active) { _timer.Start(); PomodoroFocusOn(); } else StartQuickTimer(TimeSpan.FromMinutes(5)); };
-        var display = W("", 24, FontWeights.Light, null, big: true); display.HorizontalAlignment = HorizontalAlignment.Right; display.VerticalAlignment = VerticalAlignment.Top; display.Margin = new Thickness(0, 14, 0, 0);
-        var quick = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
-        foreach (var m in new[] { 5, 10, 25 }) quick.Children.Add(Pill(m.ToString(), () => StartQuickTimer(TimeSpan.FromMinutes(m)), null, 36, 28));
-        body.Children.Add(ring); body.Children.Add(display); body.Children.Add(quick);
-        return () =>
-        {
-            display.Text = _timer.Active ? _timer.Display : "";
-            set(_timer.Active ? Math.Max(0.02, _timer.Progress) : 0);
-            mainIcon.Text = _timer.Running ? "" : "";
-        };
-    }
-
     private bool _buildBig => _buildSize == WidgetSize.Large;
 
     private Action RemindersWidget(Grid body)
@@ -1272,9 +1272,10 @@ public partial class MainWindow
         bool big = _buildBig, tall = _buildShape == WidgetSize.Tall;
         var accent = Acc(0x0A, 0x84, 0xFF);
         var head = new DockPanel();
-        var count = W("", 28, FontWeights.Light, accent, big: true); DockPanel.SetDock(count, Dock.Right); count.Margin = new Thickness(0, -8, 0, 0);
-        head.Children.Add(count); head.Children.Add(Caption("", L.T("Напоминания"), accent));
-        var list = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var add = NewReminderKey(accent); DockPanel.SetDock(add, Dock.Right);
+        var count = W("", 22, FontWeights.Light, accent, big: true); DockPanel.SetDock(count, Dock.Right); count.Margin = new Thickness(0, -6, 0, 0);
+        head.Children.Add(add); if (!tall) head.Children.Add(count); head.Children.Add(Caption("", L.T("Напоминания"), accent));
+        var list = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
         var s = new StackPanel(); s.Children.Add(head); s.Children.Add(list);
         body.Children.Add(s);
         string last = "-";
@@ -1434,8 +1435,8 @@ public partial class MainWindow
             var st = _stats.Last;
             switch (id)
             {
-                case "cpu": if (st != null) { level = st.Cpu / 100; v = $"{st.Cpu:0}%"; s = L.T("загрузка"); } break;
-                case "gpu": if (st != null) { level = st.Gpu / 100; v = $"{st.Gpu:0}%"; s = L.T("загрузка"); } break;
+                case "cpu": if (st != null) { level = st.Cpu / 100; v = $"{st.Cpu:0}%"; s = _sensors?.CpuTemp is { } ct ? L.F("загрузка · {0:0}°", ct) : L.T("загрузка"); } break;
+                case "gpu": if (st != null) { level = st.Gpu / 100; v = $"{st.Gpu:0}%"; s = _sensors?.GpuTemp is { } gt ? L.F("загрузка · {0:0}°", gt) : L.T("загрузка"); } break;
                 case "ram": if (st != null) { level = st.Ram / 100; v = $"{st.RamUsedGb:0.0}"; s = L.F("из {0:0} ГБ", st.RamTotalGb); } break;
                 case "disk":
                     try

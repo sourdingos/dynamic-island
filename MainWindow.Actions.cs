@@ -85,8 +85,8 @@ public partial class MainWindow
         ActionsGrid.Children.Clear();
         // in the order the user put them (Settings or Ctrl + drag on Home)
         var chosen = _settings.Actions.Select(id => AllActions.FirstOrDefault(a => a.Id == id)).Where(a => a.Id != null).Distinct().ToList();
-        var wide = chosen.Where(a => WideActions.Contains(a.Id)).ToList();
-        var round = chosen.Where(a => !WideActions.Contains(a.Id)).ToList();
+        var wide = chosen.Where(a => IsWideAction(a.Id)).ToList();
+        var round = chosen.Where(a => !IsWideAction(a.Id)).ToList();
         double wideWidth = wide.Count == 0 ? 0 : Math.Floor((568 - 8.0 * wide.Count) / wide.Count);
         // up to seven in a row; more of them stand in even rows
         int inRow = round.Count <= 7 ? Math.Max(5, round.Count) : (int)Math.Ceiling(round.Count / Math.Ceiling(round.Count / 7.0));
@@ -94,7 +94,7 @@ public partial class MainWindow
 
         foreach (var (id, _, _) in wide.Concat(round))
         {
-            var b = new Button { Style = (Style)FindResource(WideActions.Contains(id) ? "WideAction" : "RoundAction"), Width = WideActions.Contains(id) ? wideWidth : roundWidth, Uid = id };
+            var b = new Button { Style = (Style)FindResource(IsWideAction(id) ? "WideAction" : "RoundAction"), Width = IsWideAction(id) ? wideWidth : roundWidth, Uid = id };
             PaintAction(b);
             b.Click += (_, _) => _ = RunAction(id);
             ActionsGrid.Children.Add(b);
@@ -106,16 +106,26 @@ public partial class MainWindow
     private void PaintAction(Button b)
     {
         string id = b.Uid;
-        var (_, glyph, label) = AllActions.First(a => a.Id == id);
-        bool on = ActionOn(id);
+        var (glyph, label, on) = ActionFace(id);
         b.DataContext = on;
-        b.Tag = id switch { "record" when on => "\uE71A", "mic" when on => "\uEC54", "sound" when on => "\uE74F", _ => glyph };
-        b.Content = id switch { "record" when on => L.T("Стоп"), "mic" when on => L.T("Выключен"), "sound" when on => L.T("Без звука"), _ => label };
-        if (WideActions.Contains(id)) { b.Background = ChipBrush(id); return; }
+        b.Tag = glyph;
+        b.Content = label;
+        if (IsWideAction(id)) { b.Background = ChipBrush(id); return; }
         // round: coloured line icon on a quiet circle; one that is on fills it (recording and what is switched off: red)
         var (top, bottom) = ActionColors.GetValueOrDefault(id, ("#3A9BFF", "#0A6CE0"));
         b.Foreground = on ? Brushes.White : TintText(top);
         b.Background = on ? TintBrush(id == "dnd" ? bottom : "#FF453A", 0xFF) : TintBrush(top, 0x22);
+    }
+
+    private bool IsWideAction(string id) => !_settings.ActionsRound && WideActions.Contains(id);
+
+    /// <summary>The icon and the name of an action as it is now, and whether it is on.</summary>
+    private (string Glyph, string Label, bool On) ActionFace(string id)
+    {
+        var (_, glyph, label) = AllActions.First(a => a.Id == id);
+        bool on = ActionOn(id);
+        return (id switch { "record" when on => "\uE71A", "mic" when on => "\uEC54", "sound" when on => "\uE74F", _ => glyph },
+                id switch { "record" when on => L.T("Стоп"), "mic" when on => L.T("Выключен"), "sound" when on => L.T("Без звука"), _ => label }, on);
     }
 
     /// <summary>Is what this button switches on now? (For the microphone and the sound: are they off.)</summary>
@@ -133,6 +143,7 @@ public partial class MainWindow
     {
         foreach (var b in ActionsGrid.Children.OfType<Button>())
             if (b.DataContext is bool was && was != ActionOn(b.Uid)) PaintAction(b);
+        foreach (var (id, b) in _homeButtons) if (b.On != ActionOn(id)) PaintHomeButton(id, b);
     }
 
     /// <summary>The actions that are done at once; false: not one of them.</summary>

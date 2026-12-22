@@ -52,7 +52,7 @@ public partial class MainWindow
         WhenNotTyping(() =>
         {
             FlashEdge(color);
-            if (important) PlayChime();
+            Chime(important ? "important" : "message");
             ShowToast(badge != null ? "" : "", title, text, () => FocusApp(m.App), badge, ms: ms, keep: true, glow: color, from: photo != null ? m.Logo : null);
         });
     }

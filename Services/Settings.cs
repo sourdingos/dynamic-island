@@ -179,8 +179,14 @@ public sealed class Settings
     public bool ClockSeconds { get; set; }
     /// <summary>How long the cursor rests on the pill before it opens, in milliseconds.</summary>
     public int HoverDelay { get; set; } = 100;
-    /// <summary>The chime of a finished timer, a reminder, an event.</summary>
+    /// <summary>The island's sounds, all together (an alarm rings anyway).</summary>
     public bool Sounds { get; set; } = true;
+    /// <summary>Each kind of event ("timer", "reminder", "message"…): its sound (see Signals; a path: the user's own file; "": none) and how long it rings, seconds. Not there: as it comes.</summary>
+    public Dictionary<string, string> SoundOf { get; set; } = [];
+    public Dictionary<string, int> SoundSeconds { get; set; } = [];
+    /// <summary>How loud they are, percent; and whether everything else is turned down while a timer or a reminder rings.</summary>
+    public int SoundVolume { get; set; } = 80;
+    public bool SoundOver { get; set; } = true;
     /// <summary>The welcome steps have been shown.</summary>
     public bool Onboarded { get; set; }
     /// <summary>The version whose "what's new" the user has seen.</summary>
@@ -212,6 +218,10 @@ public sealed class Settings
     public List<string> HideInApps { get; set; } = [];
     /// <summary>Shortcut that opens / folds the island, as <see cref="Hotkeys"/> names it ("Ctrl+Alt+O", "F8"), or "" (off).</summary>
     public string OpenHotkey { get; set; } = "Ctrl+Alt+O";
+    /// <summary>Own: shortcut that makes the island see-through and back (<see cref="Ghost"/>), or "" (none).</summary>
+    public string GhostHotkey { get; set; } = "";
+    /// <summary>Own: Tab turns the pages of the open island, Shift+Tab back.</summary>
+    public bool TabTurns { get; set; } = true;
     /// <summary>Shortcut of the command bar: "Alt+Space" (with Ctrl+Alt+Space), "Ctrl+Alt+Space", "Ctrl+Shift+Space" or "" (off).</summary>
     public string CommandHotkey { get; set; } = "Alt+Space";
     /// <summary>After a screenshot: false = open the editor, true = save it and copy it, only a short notice.</summary>
@@ -282,6 +292,8 @@ public sealed class Settings
     public List<Reminder> Reminders { get; set; } = [];
     /// <summary>Reminders keep whether they rang (Notified): a missed one rings late. False only before 2.3.0 beta 3.</summary>
     public bool RemindersRingOnce { get; set; }
+    /// <summary>The timer's time picked last, seconds.</summary>
+    public int TimerSeconds { get; set; } = 300;
     public bool PomodoroFocus { get; set; } = true;
     /// <summary>Pomodoro phases, minutes, and the sessions finished today.</summary>
     public int PomodoroWorkMin { get; set; } = 25;
@@ -343,6 +355,10 @@ public sealed class Settings
     public bool HomeWeather { get; set; } = true;
     public List<string> Actions { get; set; } =
         ["region", "full", "ocr", "qr", "picker", "cleantext", "record", "command"];
+    /// <summary>Own: the block of quick actions has no large buttons, all are round.</summary>
+    public bool ActionsRound { get; set; }
+    /// <summary>Own: quick actions that stand on Home as tiles of their own: "icon" (one cell) or "wide" (two, with the name).</summary>
+    public Dictionary<string, string> HomeButtons { get; set; } = [];
 
     // actions
     public string Command { get; set; } = "";

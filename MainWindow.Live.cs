@@ -43,24 +43,28 @@ public partial class MainWindow
         };
         _timer.Finished += (title, text) =>
         {
-            PlayChime();
             CountTimer();
             if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
             {
                 if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
                 else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
             }
-            ShowToast("", title, text, () => OpenTab(TabTimer), (Brush)FindResource("Accent"), ms: 6000, keep: true);
+            TimerRang(title, text);   // 
             RenderTimer();
         };
-        _downloads.Completed += path => Dispatcher.BeginInvoke(() => ShowToast("", L.T("Загрузка завершена"), Path.GetFileName(path),
-            () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }),
-            (Brush)FindResource("AccentBlue"), ms: 5000, keep: true));
+        _downloads.Completed += path => Dispatcher.BeginInvoke(() =>
+        {
+            if (!FocusMode.IsOn) Chime("done");
+            ShowToast("", L.T("Загрузка завершена"), Path.GetFileName(path),
+                () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }),
+                (Brush)FindResource("AccentBlue"), ms: 5000, keep: true);
+        });
 
         _progress.Finished += app =>
         {
-            if (_settings.ShowProgress && !FocusMode.IsOn)
-                ShowToast("\uE73E", L.T("Готово"), ProgressWatcher.Friendly(app), null, (Brush)FindResource("Accent"), ms: 4000, keep: true);
+            if (!_settings.ShowProgress || FocusMode.IsOn) return;
+            Chime("done");
+            ShowToast("\uE73E", L.T("Готово"), ProgressWatcher.Friendly(app), null, (Brush)FindResource("Accent"), ms: 4000, keep: true);
         };
         Safely("shell hook", InitShellHook);
         Safely("check page", InitSelfCheck);
@@ -69,6 +73,7 @@ public partial class MainWindow
         Safely("welcome", InitWelcome);
 
         Safely("timer page", InitTimerPage);
+        Safely("reminders", InitReminders);
         IcsBox.Text = _settings.CalendarIcs;
         PomodoroFocusSwitch.IsChecked = _settings.PomodoroFocus;
         _ = _calendar.RefreshAsync(force: true);
@@ -266,6 +271,7 @@ public partial class MainWindow
     private async Task SlowTick()
     {
         NewYearMinute();
+        TidyTodos(DateTime.Now);
         if (_slowCount % 15 == 7) WatchMemory();
         SettleMemory();
         CheckAlarms();
@@ -417,7 +423,7 @@ public partial class MainWindow
                 ShowToast(link != null ? "\uE714" : "", L.F("Через {0} мин", (int)Math.Ceiling(left.TotalMinutes)), sub, open, ms: link != null ? 9000 : 6000, keep: true);
             if (left <= TimeSpan.Zero && left > TimeSpan.FromMinutes(-2) && _eventNotified.Add(key + "0"))
             {
-                PlayChime();
+                Chime("event");
                 ShowToast(link != null ? "\uE714" : "", L.T("Начинается"), sub,
                     open, (Brush)FindResource("Warm"), ms: link != null ? 12000 : 8000, keep: true);
             }
@@ -429,49 +435,6 @@ public partial class MainWindow
         int before = _settings.Reminders.Count;
         _settings.Reminders.RemoveAll(r => r.When < now.AddHours(-12));
         if (_settings.Reminders.Count != before) _settings.Save();
-    }
-
-    /// <summary>
-    /// Each reminder rings once: on time, or as "missed" when its time passed while the PC slept or Atoll was closed
-    /// (it used to be lost after two minutes).
-    /// </summary>
-    private void CheckReminders(DateTime now)
-    {
-        if (!_settings.RemindersRingOnce)
-        {
-            // the first start of this version: those whose time has passed were rung by the one before
-            foreach (var r in _settings.Reminders) if (r.When <= now) r.Notified = true;
-            _settings.RemindersRingOnce = true;
-            _settings.Save();
-        }
-        var due = _settings.Reminders.Where(r => !r.Notified && r.When <= now).OrderBy(r => r.When).ToList();
-        if (due.Count == 0) return;
-        foreach (var r in due) r.Notified = true;
-        _settings.Save();
-        var warm = (Brush)FindResource("Warm");
-        void Open() => OpenTab(TabCalendar);
-        if (_mode == Mode.Expanded && TabNotes.IsChecked == true) RenderNotes();   // the bell of a note that has rung goes out
-        var late = due.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
-        PlayChime();
-        foreach (var r in due.Except(late))
-            ShowToast("", L.T("Напоминание"), r.Title, () => OpenReminder(r), warm, ms: 8000, keep: true);
-        if (late.Count == 1)
-            ShowToast("", L.F("Пропущено напоминание · {0}", late[0].When.ToString(late[0].When.Date == now.Date ? "HH:mm" : L.T("dd.MM в HH:mm"))), late[0].Title, () => OpenReminder(late[0]), warm, ms: 10000, keep: true);
-        else if (late.Count > 1)
-            ShowToast("", L.F("Пропущено напоминаний: {0}", late.Count), string.Join(" · ", late.Select(r => r.Title)), Open, warm, ms: 10000, keep: true);
-    }
-
-    private static void PlayChime()
-    {
-        if (!Settings.Current.Sounds) return;
-        try
-        {
-            var wav = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "Windows Notify Calendar.wav");
-            if (File.Exists(wav) && QuietNight) PlayQuietly(wav, 0.35f);
-            else if (File.Exists(wav)) new System.Media.SoundPlayer(wav).Play();
-            else System.Media.SystemSounds.Asterisk.Play();
-        }
-        catch (Exception ex) { Log.Write("calendar: sound: " + ex.GetType().Name + ": " + ex.Message); }
     }
 
     // ================================================================ System tab
@@ -540,15 +503,9 @@ public partial class MainWindow
         if (full && DateTime.Now - _batteryAt > TimeSpan.FromSeconds(30))
         {
             _batteryAt = DateTime.Now;
-            BatteryText.Text = L.T("Проверяю…");
-            var check = Task.Run(async () =>
-            {
-                var list = await HeadsetBattery.ReadFromGHubAsync();
-                if (list.Count == 0 && HeadsetBattery.Read() is { } r) list.Add(r);
-                return list;
-            });
-            // never leave "Проверяю…" hanging
-            var readings = await Task.WhenAny(check, Task.Delay(6000)) == check ? check.Result : [];
+            if (_devicesNow == null) BatteryText.Text = L.T("Проверяю…");
+            await ReadDevicesAsync(TimeSpan.Zero);
+            var readings = _devicesNow ?? [];
             bool g435 = await Task.Run(() => HeadsetBattery.HasDevice(0x0ACB));
             BatteryText.Text = readings.Count > 0
                 ? string.Join("\n", readings.Select(x => $"{x.Device}: {x.Percent}%{(x.Charging ? " ⚡" : "")}"))

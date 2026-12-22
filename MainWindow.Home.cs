@@ -41,8 +41,10 @@ public partial class MainWindow
         ("calendar", "SM", "TabCalendar"), ("month", "MSL", "TabCalendar"), ("timer", "SM", "TabTimer"), ("stopwatch", "SM", "TabTimer"),
         ("usage", "MSL", "TabDay"), ("focus", "SM", ""), ("volume", "ST", ""), ("countdown", "SM", "open"),
         ("clock", "SM", "open"), ("worldclock", "MSL", "open"), ("weather", "MSL", "TabWeather"), ("sun", "SM", "TabWeather"), ("music", "MS", "TabMusic"), ("photos", "MSTL", "open"),
-        ("system", "MSL", "TabSystem"), ("top", "ML", "TabSystem"), ("cpu", "S", "TabSystem"), ("gpu", "S", "TabSystem"), ("ram", "S", "TabSystem"), ("disk", "S", "TabSystem"),
-        ("net", "S", "TabSystem"), ("battery", "S", "TabSystem"), ("calc", "L", ""), ("water", "S", ""), ("breathe", "S", ""), ("moon", "S", ""), ("tree", "M", ""),
+        ("control", "MSTL", "TabSystem"), ("power", "MS", ""), ("mixer", "ML", "TabSystem"), ("output", "MS", "TabSystem"), ("discord", "MS", "TabSystem"),
+        ("privacy", "MS", "TabSystem"), ("devices", "MS", "TabSystem"), ("temps", "MS", "TabSystem"),
+        ("system", "MSL", "TabSystem"), ("top", "ML", "TabSystem"), ("cpu", "SM", "TabSystem"), ("gpu", "SM", "TabSystem"), ("ram", "SM", "TabSystem"), ("disk", "SM", "TabSystem"),
+        ("net", "SM", "TabSystem"), ("battery", "S", "TabSystem"), ("calc", "L", ""), ("water", "S", ""), ("breathe", "S", ""), ("moon", "S", ""), ("tree", "M", ""),
     ];
 
     /// <summary>Widgets drawn in white alone: on the light island they stand on a dark card.</summary>
@@ -72,7 +74,7 @@ public partial class MainWindow
     private void ArrangeHome()
     {
         bool actions = _settings.HomeActions && ActionsGrid.Children.Count > 0, music = _settings.HomeMusic, weather = _settings.HomeWeather;
-        if (!actions && !music && !weather && !_settings.HomeApps && _settings.HomeWidgets.Count == 0) music = true;   // never leave Home empty
+        if (!actions && !music && !weather && !_settings.HomeApps && _settings.HomeWidgets.Count == 0 && _settings.HomeButtons.Count == 0) music = true;   // never leave Home empty
         ActionsGrid.Visibility = actions ? Visibility.Visible : Visibility.Collapsed;
         HomeMusic.Visibility = music ? Visibility.Visible : Visibility.Collapsed;
         HomeWeather.Visibility = weather ? Visibility.Visible : Visibility.Collapsed;
@@ -87,7 +89,8 @@ public partial class MainWindow
         foreach (var (id, shape) in wanted)
             if (!_homeWidgets.ContainsKey(id) && MakeHomeWidget(id, shape) is { } made) { _homeWidgets[id] = made; HomeTiles.Children.Add(made.Tile); }
 
-        TileReorder.Apply(HomeTiles, HomeLayout.Order(_settings.TileOrder.GetValueOrDefault(HomeKey), _settings.TileOrder.GetValueOrDefault("home"), _settings.HomeWeatherFirst, _homeWidgets.Keys.Select(TileKey)));
+        SyncHomeButtons();
+        TileReorder.Apply(HomeTiles, HomeLayout.Order(_settings.TileOrder.GetValueOrDefault(HomeKey), _settings.TileOrder.GetValueOrDefault("home"), _settings.HomeWeatherFirst, _homeWidgets.Keys.Select(TileKey).Concat(_homeButtons.Keys.Select(ButtonKey))));
         if (HomePage.IsVisible) TickHome();
         Remeasure();
     }
@@ -183,14 +186,15 @@ public partial class MainWindow
         if (_homeWidgets.Count == 0 && _homeOpen == null) return;
         // what the desktop's own widgets don't measure already
         if (HomeWants("net", "system") && !_widgets.ContainsKey("net") && !_widgets.ContainsKey("system")) SampleNet();
-        if (HomeWants("cpu", "gpu", "ram", "system") && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
+        FeedPcWidgets();
+        if (HomeWants("cpu", "gpu", "ram", "net", "system") && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
         {
             _statsBusy = true;
             _ = Task.Run(() => _stats.Sample()).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _statsBusy = false;
                 if (t.IsFaulted) { if (_homeFailures.Add("stats")) Log.Write("home stats: " + t.Exception?.GetBaseException()); return; }
-                if (_homeWidgets.ContainsKey("system")) RecordSystem(t.Result, null);
+                RecordSystem(t.Result, _sensors?.GpuTemp);
             }));
         }
         foreach (var (id, w) in _homeWidgets) UpdateHomeWidget(id, w.Update);
@@ -257,13 +261,19 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- its height
 
-    /// <summary>Home may grow as high as the screen lets it; past that it scrolls.</summary>
-    private void FitHomeHeight()
+    /// <summary>How high a page may grow on this screen; past that it scrolls.</summary>
+    private double PageRoom()
     {
         double screen = 1080;
         try { screen = System.Windows.Forms.Screen.FromHandle(_hwnd).WorkingArea.Height / Dpi / UiScale; } catch (Exception e) when (e is InvalidOperationException or ArgumentException) { }
+        return Math.Clamp(screen - 66 - IslandTopMargin - 40, 300, 640);
+    }
+
+    /// <summary>Home may grow as high as the screen lets it; past that it scrolls.</summary>
+    private void FitHomeHeight()
+    {
         double bar = HomeEditBar.Visibility == Visibility.Visible ? HomeEditBar.ActualHeight + 8 : 0;
-        HomeScroll.Limit = Math.Max(200, Math.Clamp(screen - 66 - IslandTopMargin - 40, 300, 640) - bar);
+        HomeScroll.Limit = Math.Max(200, PageRoom() - bar);
     }
 
     private void PlaceHomeThumb()
