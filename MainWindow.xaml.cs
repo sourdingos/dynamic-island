@@ -60,6 +60,9 @@ public partial class MainWindow : Window
 
     public MainWindow(string[] args)
     {
+#if DEBUG
+        if (args.Contains("perf")) { _perfStart = new PerfWatch(Dispatcher); if (args.Contains("full")) _settings.LiteGraphics = false; else if (args.Contains("lite")) _settings.LiteGraphics = true; }
+#endif
         InitializeComponent();
         ApplyMotionLevel();
 #if DEBUG
@@ -3011,6 +3014,7 @@ public partial class MainWindow : Window
                     return;
                 }
                 if (action == "edgeshot") { await RunEdgeShotsAsync(args[r + 2]); return; }
+                if (action == "perf") { await RunPerfAsync(args.ElementAtOrDefault(r + 2) ?? "own"); return; }
                 if (action == "smoothbench") { await RunSmoothBenchAsync(args.ElementAtOrDefault(r + 2) ?? "clear"); return; }
                 if (action == "bench5") { await RunBench5Async(args[r + 2]); return; }
                 if (action == "debugpanel") { await RunDebugPanelTestAsync(args[r + 2]); return; }

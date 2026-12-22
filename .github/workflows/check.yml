@@ -4,6 +4,12 @@ name: Check on Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: 'look: the checks and pictures; speed: what holds the island up'
+        type: choice
+        options: [look, speed]
+        default: look
 
 jobs:
   look:
@@ -15,6 +21,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet build DynamicIsland.csproj -c Debug -r win-x64 --self-contained false -v q -nologo
+        if: inputs.what != 'speed'
       - name: Look
+        if: inputs.what != 'speed'
         shell: pwsh
         run: ./.github/check.ps1
+      - name: Speed
+        if: inputs.what == 'speed'
+        shell: pwsh
+        run: ./.github/speed.ps1
