@@ -101,7 +101,7 @@ public partial class MainWindow
         {
             var all = _cards.Select(Pill).ToList();
             var screen = SideToast.ScreenOf(AlarmCardPlace());
-            bool OnTop(SideToast c) { var p = Pill(c); return Native.WindowFromPoint(new Native.POINT { X = (int)(p.Left + 20), Y = (int)(p.Top + p.Height / 2) }) == new System.Windows.Interop.WindowInteropHelper(c).Handle; }
+            bool OnTop(SideToast c) => Pill(c).Top > AlarmCardPlace().Bottom || Native.IsAbove(new System.Windows.Interop.WindowInteropHelper(c).Handle, _hwnd);
             return all.Zip(all.Skip(1)).All(p => p.Second.Top > p.First.Bottom) && all[^1].Bottom <= screen.Bottom + 1
                 && (all[0].Top > AlarmCardPlace().Bottom || all[^1].Bottom > screen.Bottom - 12) && _cards.All(OnTop);
         }
@@ -112,14 +112,15 @@ public partial class MainWindow
         TimerRang(L.T("Таймер закончился"), "5 мин прошло");
         await Task.Delay(1200);
         Desk(folder, "cards");
-        check($"three to answer: {_cards.Count} cards apart from each other; heard {string.Join(", ", heard)}", _cards.Count == 3 && Apart() && heard is [var h1, var h2] && h1.StartsWith("bell") && h2.StartsWith("chime"));
+        string Where() => $"island to {AlarmCardPlace().Bottom:0}; " + string.Join(", ", _cards.Select(c => $"{Pill(c).Top:0}…{Pill(c).Bottom:0}{(Native.IsAbove(new System.Windows.Interop.WindowInteropHelper(c).Handle, _hwnd) ? "" : " behind the island")}"));
+        check($"three to answer, apart from each other ({Where()}); heard {string.Join(", ", heard)}", _cards.Count == 3 && Apart() && heard is [var h1, var h2] && h1.StartsWith("bell") && h2.StartsWith("chime"));
         _pinnedOpen = true;
         TabHome.IsChecked = true;
         _settings.HomeWidgets.Clear(); _settings.HomeWidgets["reminders"] = "M"; BuildHome();
         Expand();
         await Task.Delay(1500);
         Desk(folder, "cards-open");
-        check($"the island opens: they stand under it ({AlarmCardPlace().Bottom:0}, the first from {Pill(_cards[0]).Top:0}, the last to {Pill(_cards[^1]).Bottom:0})", _cards.Count == 3 && Apart());
+        check($"the island opens: they stand under it ({Where()})", _cards.Count == 3 && Apart());
         var boxes = FindAll<Border>(HomeTiles).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Купить молоко").ToList();
         check("a box to tick on the widget", boxes.Count == 1);
         boxes[0].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });

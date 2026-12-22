@@ -4503,7 +4503,7 @@ public partial class MainWindow : Window
             }
         }
         // a menu of ours is open: pulling the island to the very top now would put it over that menu
-        if (!fs && !_dragging && _menusOpen == 0 && !(_gameFront && Native.IsAbove(_hwnd, fg))) Native.KeepTopmost(_hwnd);
+        if (!fs && !_dragging && _menusOpen == 0 && !(_gameFront && Native.IsAbove(_hwnd, fg))) { Native.KeepTopmost(_hwnd); RaiseCards(); }
         if (!fs) WatchFrontApp(fg);
         WatchScreenEdge();
     }

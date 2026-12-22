@@ -71,7 +71,7 @@ public partial class MainWindow
     /// <summary>A card just shown stands under the island, below those that are there already, till it goes.</summary>
     private void Stand(SideToast card)
     {
-        card.Owner ??= this;   // over the island, also when it opens where the card is
+        card.Owner ??= this;
         if (!_cards.Contains(card)) _cards.Add(card);
         if (_cardsKnown.Add(card))
             card.Gone += async () =>
@@ -95,5 +95,12 @@ public partial class MainWindow
         // no room on either side (a small screen, the island open): over its lower part
         if (low && !above) at = new Rect(at.X, at.Y, at.Width, Math.Max(1, screen.Bottom - tall - at.Y));
         foreach (var c in _cards) at = c.Follow(at, above, slide);
+        if (low && !above) RaiseCards();
+    }
+
+    /// <summary>The cards over the island: it puts itself on top of everything now and then, and on a small screen they stand where it is.</summary>
+    private void RaiseCards()
+    {
+        foreach (var c in _cards) Native.KeepTopmost(new System.Windows.Interop.WindowInteropHelper(c).Handle);
     }
 }
