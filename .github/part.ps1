@@ -7,6 +7,7 @@ if ($part -eq 'likepage') {
   $e = "$env:TEMP\electron"; $app = "$env:TEMP\atoll-like-program"
   New-Item -ItemType Directory -Force $e | Out-Null
   npm install electron --prefix $e --no-fund --no-audit 2>&1 | Select-Object -Last 2
+  if (-not (Test-Path "$e\node_modules\electron\dist")) { node "$e\node_modules\electron\install.js" 2>&1 | Select-Object -Last 5 }   # npm doesn't run a package's own script by itself any more
   Copy-Item "$e\node_modules\electron\dist" $app -Recurse
   Rename-Item "$app\electron.exe" 'Яндекс Музыка.exe'
   New-Item -ItemType Directory -Force "$app\resources\app" | Out-Null
