@@ -23,6 +23,9 @@ Atoll connects to the internet only for features you can see, and sends only wha
 
 Screenshots, text recognition (OCR), QR codes, screen recordings and the clipboard are processed locally and are never uploaded.
 With the see-through island on (off at first), Atoll hears the mouse while the cursor is over the island, to catch the click that opens it; nothing about it is kept.
+A shortcut for Tab is asked of Windows only while the cursor is on the open island, so that it turns the island's pages; nothing that is typed is seen or kept. It can be switched off.
+What you tick off the to-do list is kept, with its dates, in `%APPDATA%\DynamicIsland\todo-history.json` (the last thousand); you can clear it in the list.
+The charge of Bluetooth devices is read from Windows on this computer.
 Sites pinned on Home are only addresses in your settings: nothing is downloaded for them, a click opens your browser.
 Uninstalling Atoll removes the app; you can delete the folders above to remove your settings too.
 
@@ -53,6 +56,9 @@ Atoll выходит в интернет только для функций, к�
 
 Скриншоты, распознавание текста (OCR), QR-коды, запись экрана и буфер обмена обрабатываются на компьютере и никуда не отправляются.
 Когда включён прозрачный остров (сначала он выключен), Atoll слушает мышь, пока курсор над островом, чтобы поймать клик, который его открывает; ничего об этом не сохраняется.
+Клавиша Tab берётся у Windows только на то время, пока курсор на открытом острове: ею листаются вкладки. Что вы печатаете, программа не видит и не хранит. Это можно выключить.
+Сделанное из списка дел хранится с датами в `%APPDATA%\DynamicIsland\todo-history.json` (последняя тысяча), очищается в самом списке.
+Заряд устройств Bluetooth читается у Windows на этом же компьютере.
 Сайты, закреплённые на главной, — это только адреса в ваших настройках: для них ничего не скачивается, нажатие открывает ваш браузер.
 Удаление Atoll удаляет программу; чтобы удалить и настройки, удалите папки выше.
 
