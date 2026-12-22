@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 
 namespace DynamicIsland.Services;
 
@@ -30,6 +32,42 @@ public static class SafeShell
             return true;
         }
         catch { return false; }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr ILCreateFromPathW(string path);
+    [DllImport("shell32.dll")] private static extern void ILFree(IntPtr list);
+    [DllImport("shell32.dll")] private static extern int SHOpenFolderAndSelectItems(IntPtr item, uint count, IntPtr children, uint flags);
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
+
+    /// <summary>Tests: what would have been shown (no window opens then).</summary>
+    internal static Action<string>? TestShown;
+
+    /// <summary>
+    /// The folder of a file opens with the file selected; one open already comes forward instead of another window (as
+    /// browsers do it). The file is gone: just its folder. Aside: the Explorer may take a second to answer.
+    /// </summary>
+    public static void ShowInFolder(string path)
+    {
+        if (TestShown is { } test) { test(path); return; }
+        var t = new Thread(() =>
+        {
+            try
+            {
+                if (!File.Exists(path) && !Directory.Exists(path))
+                {
+                    if (Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })?.Dispose();
+                    return;
+                }
+                AllowSetForegroundWindow(-1);   // any process: the Explorer's window may come to the front
+                var item = ILCreateFromPathW(path);
+                int hr = -1;
+                if (item != IntPtr.Zero) try { hr = SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0); } finally { ILFree(item); }
+                if (hr < 0) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception e) { Log.Write("show in folder: " + e.GetType().Name + ": " + e.Message); }
+        }) { IsBackground = true, Name = "Atoll show in folder" };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
     }
 
     /// <summary>True when the address is on one of these sites (or their subdomains) over https.</summary>

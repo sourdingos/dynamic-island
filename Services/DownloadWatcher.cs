@@ -6,6 +6,7 @@ namespace DynamicIsland.Services;
 /// <summary>
 /// Watches the Downloads folder for files that browsers are still writing
 /// (.crdownload, .part, .download, .partial, .opdownload) and reports speed + finished files.
+/// (own) Windows also tells of each file renamed there: a small one is written and named within a second, between two looks.
 /// </summary>
 public sealed class DownloadWatcher
 {
@@ -23,15 +24,55 @@ public sealed class DownloadWatcher
     /// <summary>Full path of a download that just finished.</summary>
     public event Action<string>? Completed;
 
+    private FileSystemWatcher? _names;
+    private readonly object _toldLock = new();
+    private readonly Dictionary<string, DateTime> _told = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Finished: said once, however it was noticed.</summary>
+    private void Tell(string path)
+    {
+        var now = DateTime.Now;
+        lock (_toldLock)
+        {
+            foreach (var old in _told.Where(t => now - t.Value > TimeSpan.FromSeconds(15)).Select(t => t.Key).ToList()) _told.Remove(old);
+            if (!_told.TryAdd(path, now)) return;
+        }
+        Completed?.Invoke(path);
+    }
+
+    private static bool Unfinished(string path) => TempExt.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    /// <summary>Where Windows can't tell (a network drive that doesn't answer), the looks once a second are all there is.</summary>
+    private void Listen()
+    {
+        if (_names != null) return;
+        try
+        {
+            _names = new FileSystemWatcher(_folder) { NotifyFilter = NotifyFilters.FileName };
+            _names.Renamed += (_, e) =>
+            {
+                if (e.OldName != null && Unfinished(e.OldName) && e.Name != null && !Unfinished(e.Name) && File.Exists(e.FullPath)) Tell(e.FullPath);
+            };
+            _names.Error += (_, e) => { Log.Write("downloads: listening stopped: " + e.GetException().Message); _names?.Dispose(); _names = null; };
+            _names.EnableRaisingEvents = true;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Log.Write("downloads: Windows doesn't tell of " + _folder + ": " + e.Message);
+            _names = new FileSystemWatcher();   // not asked again
+        }
+    }
+
     public void Poll()
     {
         if (!Directory.Exists(_folder)) return;
+        Listen();
         var now = DateTime.Now;
         List<FileInfo> temps;
         try
         {
             temps = new DirectoryInfo(_folder).EnumerateFiles()
-                .Where(f => TempExt.Contains(f.Extension.ToLowerInvariant()) && now - f.LastWriteTime < TimeSpan.FromMinutes(2))
+                .Where(f => Unfinished(f.Name) && now - f.LastWriteTime < TimeSpan.FromMinutes(2))
                 .ToList();
         }
         catch { return; }
@@ -57,7 +98,7 @@ public sealed class DownloadWatcher
             _seen.Remove(g);
             if (File.Exists(g)) continue;
             var finished = FindFinished(g, was.Created);
-            if (finished != null) Completed?.Invoke(finished);
+            if (finished != null) Tell(finished);
         }
 
         if (temps.Count > 0)
@@ -80,7 +121,7 @@ public sealed class DownloadWatcher
             // Chrome "Unconfirmed 123.crdownload" gets another name: it is the same file renamed, so it keeps the
             // temp file's time of creation. Any other file just written is not taken for it (it named a stranger)
             return new DirectoryInfo(_folder).EnumerateFiles()
-                .Where(f => !TempExt.Contains(f.Extension.ToLowerInvariant()) && Math.Abs((f.CreationTime - created).TotalSeconds) < 1)
+                .Where(f => !Unfinished(f.Name) && Math.Abs((f.CreationTime - created).TotalSeconds) < 1)
                 .OrderByDescending(f => f.LastWriteTime)
                 .FirstOrDefault()?.FullName;
         }

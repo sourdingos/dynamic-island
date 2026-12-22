@@ -252,7 +252,7 @@ public partial class MainWindow
         ShowToast("\uE722", copied ? L.T("Снимок сохранён и скопирован") : L.T("Снимок сохранён, но не скопирован: буфер обмена занят"),
             System.IO.Path.GetFileName(path), () => new ScreenshotEditor(img).Show());
         // the user's own choice, as after saving in the editor; never in a game (it would take the game's focus)
-        if (_settings.ScreenshotReveal && !quick) CaptureService.Reveal(path);
+        if (_settings.ScreenshotReveal && !quick) SafeShell.ShowInFolder(path);
     }
 
 
@@ -350,7 +350,7 @@ public partial class MainWindow
             if (_mode == Mode.Compact) MorphTo(TargetSize(Mode.Compact));
             if (path != null)
                 ShowToast("", L.T("Запись сохранена"), System.IO.Path.GetFileName(path),
-                    () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }), ms: 5000);
+                    () => SafeShell.ShowInFolder(path), ms: 5000);
             else
             {
                 Log.Write("recording failed: " + error);

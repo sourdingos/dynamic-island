@@ -548,7 +548,7 @@ public partial class MainWindow
     {
         _dropped = [];
         Action? open = file == null ? null
-            : () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+            : () => SafeShell.ShowInFolder(file);
         ShowToast("", title, text ?? (file != null ? Path.GetFileName(file) : null), open, (Brush)FindResource("Accent"), ms: 4000);
     }
 }

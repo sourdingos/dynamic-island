@@ -143,13 +143,6 @@ public static class CaptureService
         return path;
     }
 
-    /// <summary>The file selected in File Explorer.</summary>
-    public static void Reveal(string path)
-    {
-        try { using var _ = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Write("reveal screenshot: " + ex.Message); }
-    }
-
     private static byte[] ToBgra(
 BitmapSource bmp, out int w, out int h)
     {

@@ -67,6 +67,9 @@ public static class ShellIcons
         var flipped = new byte[pixels.Length];
         for (int y = 0; y < h; y++)
             Buffer.BlockCopy(pixels, y * stride, flipped, (h - 1 - y) * stride, stride);
+        bool seen = false;
+        for (int i = 3; i < pixels.Length && !seen; i += 4) seen = pixels[i] != 0;
+        if (!seen) return null;   // nothing in it to see: an old icon without its transparency, the caller has another way
         var src = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, flipped, stride);
         src.Freeze();
         return src;

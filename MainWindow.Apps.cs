@@ -246,7 +246,7 @@ public partial class MainWindow
         var open = new MenuItem { Header = L.T("Открыть") };
         open.Click += (_, _) => Launch();
         var folder = new MenuItem { Header = L.T("Показать в папке") };
-        folder.Click += (_, _) => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        folder.Click += (_, _) => SafeShell.ShowInFolder(path);
         var remove = new MenuItem { Header = L.T("Убрать из приложений") };
         remove.Click += (_, _) =>
         {

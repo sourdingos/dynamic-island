@@ -24,8 +24,15 @@ public sealed class SideToast : Window
     private readonly Border _pill;
     private readonly ScaleTransform _scale = new(0.7, 0.7);
     private readonly DispatcherTimer _timer = new();
+    private readonly Image _picture = new() { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    // how much of its time is left: a line along its lower edge, running out; it stands while the pointer holds the card
+    private readonly Border _bar = new() { Height = 3, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(14, 0, 4, -3), RenderTransformOrigin = new Point(0, 0.5) };
+    private readonly ScaleTransform _barLeft = new(1, 1);
+    private double _all, _left;     // its whole time and what is left of it (ms)
+    private long _since;            // …counted from here
     private Action? _action;
     private bool _shown, _sticky;
+    private Point _pressed;
 
     /// <summary>It went away: by a click, a button, or its time ran out.</summary>
     public event Action? Gone;
@@ -56,7 +63,9 @@ public sealed class SideToast : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         Opacity = 0;
 
-        _badge.Child = _glyph;
+        _bar.RenderTransform = _barLeft;
+        _bar.SetResourceReference(Border.BackgroundProperty, "Accent");
+        RenderOptions.SetBitmapScalingMode(_picture, BitmapScalingMode.HighQuality);
         _title.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         _text.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         var words = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 280, Children = { _title, _text } };
@@ -65,7 +74,7 @@ public sealed class SideToast : Window
         DockPanel.SetDock(_buttons, Dock.Right);
         _pill = new Border
         {
-            CornerRadius = new CornerRadius(24), Padding = new Thickness(6, 6, 16, 6), BorderThickness = new Thickness(1), Child = row,
+            CornerRadius = new CornerRadius(24), Padding = new Thickness(6, 6, 16, 6), BorderThickness = new Thickness(1), Child = new Grid { Children = { row, _bar } },
             Margin = new Thickness(8), Cursor = Cursors.Hand, RenderTransformOrigin = new Point(0, 0.5), RenderTransform = _scale,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black },
         };
@@ -74,9 +83,23 @@ public sealed class SideToast : Window
         Content = _pill;
 
         _timer.Tick += (_, _) => { _timer.Stop(); if (!IsMouseOver) Hide(animate: true); };
-        MouseEnter += (_, _) => { if (!_sticky) _timer.Stop(); };
+        MouseEnter += (_, _) =>
+        {
+            if (_sticky) return;
+            _timer.Stop();
+            _left = Math.Max(0, _left - (Environment.TickCount64 - _since));
+            RunBar(false);
+        };
         // a sticky one whose time ran out under the pointer goes too, once the pointer has left it
-        MouseLeave += (_, _) => { if (_shown && (!_sticky || !_timer.IsEnabled)) { _timer.Interval = TimeSpan.FromMilliseconds(1500); _timer.Start(); } };
+        MouseLeave += (_, _) => { if (_shown && (!_sticky || !_timer.IsEnabled)) Run(Counts ? Math.Max(_left, 1500) : 1500); };
+        MouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(this);
+        MouseMove += (_, e) =>
+        {
+            if (Carries is not { } file || e.LeftButton != MouseButtonState.Pressed || _pressed == default || (e.GetPosition(this) - _pressed).Length < 6) return;
+            _pressed = default;
+            try { if (System.IO.File.Exists(file) && DragDrop.DoDragDrop(this, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy) != DragDropEffects.None) Hide(animate: true); }
+            catch (Exception ex) { Log.Write("side notice: dragging its file: " + ex.GetType().Name + ": " + ex.Message); }
+        };
         MouseLeftButtonUp += (_, _) =>
         {
             var a = _action;
@@ -92,16 +115,48 @@ public sealed class SideToast : Window
         };
     }
 
+    /// <summary>A file it is about: it can be dragged off the card into another program.</summary>
+    public string? Carries { get; set; }
+
+    private bool Counts => _bar.Visibility == Visibility.Visible;
+
+    private void Run(double ms)
+    {
+        _left = ms;
+        _since = Environment.TickCount64;
+        _timer.Stop();
+        _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, ms));
+        _timer.Start();
+        RunBar(true);
+    }
+
+    private void RunBar(bool on)
+    {
+        if (!Counts) return;
+        double part = _all > 0 ? Math.Clamp(_left / _all, 0, 1) : 0;
+        _barLeft.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _barLeft.ScaleX = part;
+        if (!on) return;
+        var run = new DoubleAnimation(part, 0, TimeSpan.FromMilliseconds(_left));
+        Timeline.SetDesiredFrameRate(run, 30);   // a slow line: no need to draw the card for every frame of the screen
+        _barLeft.BeginAnimation(ScaleTransform.ScaleXProperty, run);
+    }
+
     /// <summary>
     /// Shows the notice beside <paramref name="island"/> (screen pixels): to its right, level with its top, or to its
     /// left when the right side has no room on that monitor; with <paramref name="under"/> centred below it (above it
     /// at the bottom of the screen). Another notice while one is up replaces it. Buttons go at its right end; a
-    /// sticky one stays its whole time even when the pointer leaves it (an alarm).
+    /// sticky one stays its whole time even when the pointer leaves it (an alarm). <paramref name="counts"/>: a line shows
+    /// how long it still stays. <paramref name="picture"/>: instead of the glyph (a file's own icon).
     /// </summary>
     public void Show(Rect island, string glyph, Brush? badge, string title, string? text, Action? onClick, int ms,
-                     IReadOnlyList<(string Label, Action Do)>? buttons = null, bool under = false, bool sticky = false)
+                     IReadOnlyList<(string Label, Action Do)>? buttons = null, bool under = false, bool sticky = false, bool counts = false, ImageSource? picture = null)
     {
         _sticky = sticky;
+        _pressed = default;
+        _bar.Visibility = counts ? Visibility.Visible : Visibility.Collapsed;
+        _picture.Source = picture;
+        _badge.Child = picture != null ? _picture : _glyph;
         _buttons.Children.Clear();
         foreach (var (label, act) in buttons ?? [])
         {
@@ -122,7 +177,8 @@ public sealed class SideToast : Window
         // Fluent glyphs live in the private-use area; ✳ and ◎ are ordinary symbols the icon font lacks
         if (glyph.Length > 0 && glyph[0] >= '' && glyph[0] <= '') _glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
         else _glyph.ClearValue(TextBlock.FontFamilyProperty);
-        if (badge != null) { _badge.Background = badge; _glyph.Foreground = Brushes.White; }
+        if (picture != null) _badge.Background = Brushes.Transparent;
+        else if (badge != null) { _badge.Background = badge; _glyph.Foreground = Brushes.White; }
         else { _badge.SetResourceReference(Border.BackgroundProperty, "ChipBg"); _glyph.SetResourceReference(TextBlock.ForegroundProperty, "Fg"); }
         _title.Text = title;
         _text.Text = text ?? "";
@@ -151,9 +207,9 @@ public sealed class SideToast : Window
         { EasingFunction = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut } };
         _scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
         _scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-        _timer.Stop();
-        _timer.Interval = TimeSpan.FromMilliseconds(ms);
-        _timer.Start();
+        _all = ms;
+        Run(ms);
+        if (!sticky && IsMouseOver) { _timer.Stop(); RunBar(false); }   // it came up under the pointer: held already
     }
 
     internal static System.Drawing.Rectangle ScreenOf(Rect at) =>
@@ -211,6 +267,14 @@ public sealed class SideToast : Window
 
     /// <summary>Tests: shown, its place, what it says.</summary>
     internal (bool Shown, double Left, double Top, string Title) TestState => (_shown, Left, Top, _title.Text);
+    /// <summary>Tests: the part of its time left as the line shows it (null: no line), and whether it is running out.</summary>
+    internal (double? Part, bool Running) TestBar => (Counts ? _barLeft.ScaleX : null, _timer.IsEnabled);
+    internal void TestHold(bool on)
+    {
+        if (on) RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = MouseEnterEvent });
+        else RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = MouseLeaveEvent });
+    }
+    internal void TestClick() => RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
     /// <summary>Tests: its buttons, one of them pressed.</summary>
     internal string[] TestButtons { get; private set; } = [];
     internal Action<int> TestPress { get; private set; } = _ => { };

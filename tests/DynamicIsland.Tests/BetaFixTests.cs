@@ -132,6 +132,37 @@ public class BetaFixTests
     }
 
     [Fact]
+    public async Task A_small_file_named_between_two_looks_is_noticed_and_said_once()   // own
+    {
+        var root = NewDir();
+        try
+        {
+            var w = new DownloadWatcher(root);
+            var done = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            w.Completed += done.Enqueue;
+            w.Poll();
+            // written and given its name before anybody looked again
+            var part = Path.Combine(root, "Unconfirmed 42.crdownload");
+            File.WriteAllText(part, "all of it");
+            File.Move(part, Path.Combine(root, "report.pdf"));
+            File.WriteAllText(Path.Combine(root, "note.txt"), "not a download");
+            File.Move(Path.Combine(root, "note.txt"), Path.Combine(root, "note 2.txt"));
+            for (int i = 0; i < 40 && done.IsEmpty; i++) await Task.Delay(50);
+            w.Poll();
+            Assert.Equal([Path.Combine(root, "report.pdf")], done);
+            // one seen by both ways: still once
+            var big = Path.Combine(root, "big.zip.crdownload");
+            File.WriteAllText(big, "half");
+            w.Poll();
+            File.Move(big, Path.Combine(root, "big.zip"));
+            await Task.Delay(400);
+            w.Poll();
+            Assert.Equal([Path.Combine(root, "report.pdf"), Path.Combine(root, "big.zip")], done);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Two_empty_folders_of_one_name_stay_two_folders()
     {
         var root = NewDir();

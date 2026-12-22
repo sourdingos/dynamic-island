@@ -121,11 +121,7 @@ public partial class MainWindow
         MenuItem Item(string header, Action click) { var mi = new MenuItem { Header = header }; mi.Click += (_, _) => click(); return mi; }
         menu.Items.Add(Item(L.T("Открыть"), () => AppIndex.Launch(path)));
         if (!AppIndex.IsStoreApp(path))
-            menu.Items.Add(Item(L.T("Показать в папке"), () =>
-            {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }); }
-                catch (Exception e) { Log.Write("folder widget: show: " + e.Message); }
-            }));
+            menu.Items.Add(Item(L.T("Показать в папке"), () => SafeShell.ShowInFolder(path)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(L.T("Убрать из папки"), () => { _settings.FolderApps.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)); _settings.Save(); RefreshFolder(); }));
         press.ContextMenu = menu;

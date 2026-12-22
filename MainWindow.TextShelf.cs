@@ -95,7 +95,7 @@ public partial class MainWindow
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             var open = new Button { Style = (Style)FindResource("IconButton"), Content = "", Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Показать в папке") };
-            open.Click += (_, _) => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            open.Click += (_, _) => SafeShell.ShowInFolder(path);
             var del = new Button { Style = (Style)FindResource("IconButton"), Content = "", Width = 28, Height = 28, FontSize = 11, ToolTip = L.T("Убрать с полки (файл останется)") };
             del.Click += (_, _) => { _settings.Shelf.Remove(path); _settings.Save(); RenderShelf(); Remeasure(); };
             buttons.Children.Add(open);

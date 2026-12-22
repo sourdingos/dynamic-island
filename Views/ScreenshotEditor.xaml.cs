@@ -118,7 +118,7 @@ public partial class ScreenshotEditor : Window
         {
             var path = CaptureService.SavePng(Render());
             Flash(L.T("Сохранено"));
-            if (Settings.Current.ScreenshotReveal) CaptureService.Reveal(path);
+            if (Settings.Current.ScreenshotReveal) SafeShell.ShowInFolder(path);
         }
         catch (Exception ex) { Log.Write("screenshot editor: save: " + ex.Message); Flash(L.T("Не удалось сохранить")); }
 

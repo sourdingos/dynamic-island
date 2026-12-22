@@ -173,6 +173,9 @@ public sealed class Settings
     public string PillRight { get; set; } = "weather";
     /// <summary>(own) The small parts on the capsule and in the circles beside it.</summary>
     public MiniParts Parts { get; set; } = new();
+    /// <summary>(own) A finished download: a card "under" the capsule, a notice "on" it, or "none"; and how long the card stays (s).</summary>
+    public string DownloadCard { get; set; } = "under";
+    public int DownloadCardSeconds { get; set; } = 8;
     /// <summary>(own) Minutes the timer part starts with (its wheel changes them).</summary>
     public int PartTimer { get; set; } = 5;
     /// <summary>(own) How large the circles beside the capsule are (DIP; the capsule is 36).</summary>

@@ -471,6 +471,7 @@ public partial class MainWindow
 
         // Notifications: the sound
         SignalsHost.Children.Add(SoundsTile());
+        SignalsHost.Children.Add(DownloadsTile());
         SoundHost.Children.Add(SettingsTile(L.T("ВСПЫШКА"),
             SettingsSwitch(L.T("Край острова вспыхивает цветом приложения"), () => _settings.NotifyFlash, v => _settings.NotifyFlash = v),
             SettingsHint(L.T("Сообщение из Telegram подсветит край голубым, из Discord — фиолетовым."))));

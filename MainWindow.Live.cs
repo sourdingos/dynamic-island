@@ -49,16 +49,10 @@ public partial class MainWindow
                 if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
                 else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
             }
-            TimerRang(title, text);   // 
+            TimerRang(title, text);
             RenderTimer();
         };
-        _downloads.Completed += path => Dispatcher.BeginInvoke(() =>
-        {
-            if (!FocusMode.IsOn) Chime("done");
-            ShowToast("", L.T("Загрузка завершена"), Path.GetFileName(path),
-                () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }),
-                (Brush)FindResource("AccentBlue"), ms: 5000, keep: true);
-        });
+        _downloads.Completed += path => Dispatcher.BeginInvoke(() => Downloaded(path));
 
         _progress.Finished += app =>
         {
