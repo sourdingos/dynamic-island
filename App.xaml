@@ -414,6 +414,7 @@
     <!-- segmented choice (chat provider, timer mode) -->
     <Style x:Key="Segment" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{DynamicResource Fg2}"/>
+      <Setter Property="Padding" Value="15,6"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Focusable" Value="False"/>
@@ -424,7 +425,7 @@
               <Border x:Name="Sel" Background="{DynamicResource ChipBg}" BorderBrush="{DynamicResource TileStroke}"
                       BorderThickness="1" CornerRadius="12" Opacity="0"/>
               <Border x:Name="Hover" Background="{DynamicResource Fg}" CornerRadius="12" Opacity="0"/>
-              <Border Background="Transparent" Padding="15,6">
+              <Border Background="Transparent" Padding="{TemplateBinding Padding}">
                 <ContentPresenter HorizontalAlignment="Center"/>
               </Border>
             </Grid>

@@ -22,6 +22,7 @@ public static class MusicPlayers
 
     public static readonly Player[] All =
     [
+        new("yandex", "Яндекс Музыка", "https://music.yandex.ru/", "https://music.yandex.ru/search?text={0}", "https://music.yandex.ru/collection"),
         new("ytmusic", "YouTube Music", "https://music.youtube.com/", "https://music.youtube.com/search?q={0}", "https://music.youtube.com/library/playlists"),
         new("youtube", "YouTube", "https://www.youtube.com/", "https://www.youtube.com/results?search_query={0}", "https://www.youtube.com/feed/playlists"),
         new("spotify", "Spotify", "https://open.spotify.com/", "https://open.spotify.com/search/{0}", "https://open.spotify.com/collection/playlists"),
@@ -37,10 +38,15 @@ public static class MusicPlayers
     [
         "youtube.com", "spotify.com", "soundcloud.com", "deezer.com", "music.apple.com",
         "accounts.google.com", "appleid.apple.com", "idmsa.apple.com", "www.facebook.com",
+        // not all of yandex.ru: a page about the subscription or the help opens in the user's own browser
+        "music.yandex.ru", "music.yandex.com", "passport.yandex.ru", "passport.yandex.com", "id.yandex.ru", "social.yandex.ru",
     ];
 
     /// <summary>The source with this id; the first one when it is unknown.</summary>
     public static Player ById(string id) => All.FirstOrDefault(p => p.Id == id) ?? All[0];
+
+    /// <summary>The site with this name (as kept with a liked track), or null.</summary>
+    public static Player? SiteNamed(string? name) => All.FirstOrDefault(p => p.IsSite && p.Name == name);
 
     /// <summary>The folders inside the music folder that hold music: its playlists.</summary>
     public static List<string> FindFolders(string folder) =>

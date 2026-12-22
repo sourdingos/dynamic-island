@@ -206,6 +206,33 @@ public class OwnFeaturesTests
         Assert.Null(ToastPictures.Find(TempFile("none.db"), "Telegram.TelegramDesktop", ["Анна"]));
     }
 
+    // ------------------------------------------------------------------ Yandex Music in the Music tab
+
+    [Fact]
+    public void Yandex_Music_is_the_first_source_and_searches_by_words()
+    {
+        var yandex = MusicPlayers.All[0];
+        Assert.Equal("yandex", yandex.Id);
+        Assert.Equal("https://music.yandex.ru/search?text=%D0%9A%D0%B8%D0%BD%D0%BE%20%D0%9A%D1%83%D0%BA%D1%83%D1%88%D0%BA%D0%B0", MusicPlayers.AddressFor(yandex, "Кино Кукушка"));
+        // called the same as the service a liked track is kept with: the track finds its way back to the island
+        Assert.Equal(yandex, MusicPlayers.SiteNamed(MusicSources.Named("Яндекс Музыка")!.Name));
+        Assert.Null(MusicPlayers.SiteNamed("VK Музыка"));
+        Assert.Null(MusicPlayers.SiteNamed("Радио"));
+        Assert.Null(MusicPlayers.SiteNamed(null));
+        Assert.Equal("https://music.yandex.ru/album/1/track/2", TrackLinks.TrackPage("https://music.yandex.ru/album/1/track/2?utm_source=x"));
+        Assert.Null(TrackLinks.TrackPage("https://music.yandex.ru/collection"));
+    }
+
+    [Theory]
+    [InlineData("https://passport.yandex.ru/auth?retpath=https%3A%2F%2Fmusic.yandex.ru", true)]
+    [InlineData("https://social.yandex.ru/broker2/start?provider=vk", true)]
+    [InlineData("https://plus.yandex.ru/", false)]
+    [InlineData("https://yandex.ru/support/music/", false)]
+    [InlineData("https://music.yandex.ru.example.com/", false)]
+    [InlineData("http://passport.yandex.ru/auth", false)]
+    public void Only_music_and_sign_in_pop_ups_stay_on_the_island(string url, bool stays) =>
+        Assert.Equal(stays, SafeShell.IsOnHost(url, MusicPlayers.Hosts));
+
     // ------------------------------------------------------------------ our own build
 
     [Fact]

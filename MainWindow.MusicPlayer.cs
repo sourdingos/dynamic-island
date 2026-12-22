@@ -39,7 +39,7 @@ public partial class MainWindow
         _musicSource = MusicPlayers.ById(_settings.MusicSource);
         foreach (var p in MusicPlayers.All)
         {
-            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MusicSource", Tag = p.Id, Content = p.ToString() };
+            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MusicSource", Tag = p.Id, Content = p.ToString(), Padding = new Thickness(9, 6, 9, 6) };   // narrower: nine of them in one row
             chip.Click += (_, _) => PickMusicSource(p.Id);
             MusicChips.Children.Add(chip);
         }
@@ -261,6 +261,16 @@ public partial class MainWindow
     }
 
     // ------------------------------------------------------------------ the services' own sites
+
+    /// <summary>The Music tab with this page of the site, whatever source was chosen there.</summary>
+    private Task ShowMusicSiteAsync(MusicPlayers.Player site, string url)
+    {
+        TabMusic.IsChecked = true;
+        _musicSource = site;
+        _musicFullView = false;
+        ClearMusicResults();
+        return OpenMusicSiteAsync(site, url);
+    }
 
     private async Task OpenMusicSiteAsync(MusicPlayers.Player site, string url)
     {

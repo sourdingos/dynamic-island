@@ -10,7 +10,7 @@ public class MusicPlayersTests
     public void AnUnknownSourceIsTheFirstOne()
     {
         Assert.Equal("radio", MusicPlayers.ById("radio").Id);
-        Assert.Equal("ytmusic", MusicPlayers.ById("gone").Id);
+        Assert.Equal(MusicPlayers.All[0], MusicPlayers.ById("gone"));
     }
 
     [Fact]

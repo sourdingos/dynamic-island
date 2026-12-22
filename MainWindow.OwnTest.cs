@@ -1,6 +1,7 @@
 #if DEBUG   // a look at what this build adds: not in the release build
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DynamicIsland.Services;
@@ -51,6 +52,22 @@ public partial class MainWindow
         Snap(folder, "day-yesterday");
         _dayBack = 99; RenderDay();
         Check("the oldest day is where the arrows stop", _dayBack == 3);
+
+        // ---- Yandex Music among the sources, and a song liked while it played there
+        TabMusic.IsChecked = true;
+        _musicSource = MusicPlayers.All[0];
+        ShowMusicPart();
+        await Task.Delay(900);
+        Check($"Yandex Music is chosen, all the sources stand in one row ({MusicChips.ActualWidth:0}x{MusicChips.ActualHeight:0})",
+            MusicChips.Children.OfType<RadioButton>().First() is { IsChecked: true, Tag: "yandex" } && MusicChips.ActualHeight < 40);
+        Snap(folder, "music");
+        MediaService.WebPlayerName = "Яндекс Музыка";
+        _lastMedia = new MediaSnapshot("Кукушка", "Кино", MediaService.WebPlayerName, "msedgewebview2.exe", null, true, TimeSpan.Zero, DateTimeOffset.Now, TimeSpan.FromMinutes(4));
+        Like_Click(this, new RoutedEventArgs());
+        Check("the song knows it played on the island", _settings.LikedTracks.Contains("Кино — Кукушка") && _settings.LikedHere.Contains("Кино — Кукушка")
+            && _settings.LikedFrom.GetValueOrDefault("Кино — Кукушка") == "Яндекс Музыка" && !_settings.LikedLinks.ContainsKey("Кино — Кукушка"));
+        MediaService.WebPlayerName = "";
+        await Task.Delay(500);
 
         // ---- notes
         TabNotes.IsChecked = true;

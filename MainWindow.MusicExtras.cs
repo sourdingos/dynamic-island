@@ -133,11 +133,9 @@ public partial class MainWindow
             var source = MusicSources.Find(m.AppId) ?? MusicSources.Named(m.SourceApp) ?? (PlaybackClock.SourceLeadMs(m.AppId) > 0 ? MusicSources.Find("", MusicSources.BrowserTitleWith(m.Title)) : null);
             if (source != null) _settings.LikedFrom[key] = source.Name;
             // the track's own page, to play it at a click later: the island's player shows it; else it is looked up
-            if (MediaService.IsOwnWeb(m.AppId) && TrackLinks.TrackPage(_musicWeb?.CoreWebView2?.Source) is { } here)
-            {
-                _settings.LikedLinks[key] = here;
-                _settings.LikedHere.Add(key);
-            }
+            bool here = MediaService.IsOwnWeb(m.AppId);
+            if (here) _settings.LikedHere.Add(key);
+            if (here && TrackLinks.TrackPage(_musicWeb?.CoreWebView2?.Source) is { } page) _settings.LikedLinks[key] = page;
             else if (TrackLinks.CanFind(source?.Name)) _ = FindLikedLinkAsync(key, source!.Name, $"{m.Artist} {m.Title}");
             if (_settings.LikedTracks.Count > 500)
             {
@@ -173,7 +171,8 @@ public partial class MainWindow
     /// <summary>
     /// A liked track at a click: its own page, so it starts playing — in the island's player if it played there,
     /// else where the service opens (its app, or the browser). Found now for tracks liked before pages were kept.
-    /// Without a page (Spotify, Yandex Music, VK…): the search in that service, or "Artist — Title" copied.
+    /// Without a page (Spotify, Yandex Music, VK…): the search in that service, also in the island's player when it
+    /// played there, or "Artist — Title" copied.
     /// </summary>
     private async Task PlayLikedAsync(string key)
     {
@@ -194,6 +193,11 @@ public partial class MainWindow
             }
             else SafeShell.OpenUrl(link);
             ShowToast("\uE768", L.T("Включаю"), key);
+            return;
+        }
+        if (_settings.LikedHere.Contains(key) && MusicPlayers.SiteNamed(source?.Name) is { } own)
+        {
+            await ShowMusicSiteAsync(own, MusicPlayers.AddressFor(own, key.Replace(" — ", " ")));
             return;
         }
         if (source != null && MusicSources.Open(source, key)) { ShowToast("\uE8D6", L.F("Открываю в {0}", source.Name), key); return; }
