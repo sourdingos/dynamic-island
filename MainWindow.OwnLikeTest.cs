@@ -132,6 +132,12 @@ public partial class MainWindow
                 List<IntPtr> windows = [];
                 for (int i = 0; i < 100 && (windows = YandexLike.BrowserWindows("Кукушка")).Count == 0; i++) await Task.Delay(200);
                 await Task.Delay(2500);
+                if (windows.Count > 0)
+                {
+                    await Task.Run(() => YandexLike.Describe(windows[0], s => Log.Write($"own: {name} 1: {s}")));
+                    await Task.Delay(1500);
+                    await Task.Run(() => YandexLike.Describe(windows[0], s => Log.Write($"own: {name} 2: {s}")));
+                }
                 var like = new YandexLike();
                 var clock = Stopwatch.StartNew();
                 var first = await Task.Run(() => like.Ask(windows, default));
@@ -156,8 +162,8 @@ public partial class MainWindow
                     await Task.Delay(500);
                     check($"{name}, minimised: liked {down} ({Native.WindowText(windows[0])})", down == YandexLike.Answer.On && Native.WindowText(windows[0]).StartsWith("[liked]"));
                 }
-                try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-                foreach (var h in windows) { Native.GetWindowThreadProcessId(h, out uint pid); try { using var left = Process.GetProcessById((int)pid); left.Kill(entireProcessTree: true); } catch (ArgumentException) { } }
+                try { p.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                foreach (var h in windows) { Native.GetWindowThreadProcessId(h, out uint pid); try { using var left = Process.GetProcessById((int)pid); left.Kill(entireProcessTree: true); } catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } }
                 await Task.Delay(1500);
             }
     }

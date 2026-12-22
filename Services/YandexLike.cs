@@ -165,6 +165,54 @@ public sealed class YandexLike
         static void Free(IAccessible? a) { if (a != null) try { Marshal.ReleaseComObject(a); } catch (ArgumentException) { } }
     }
 
+#if DEBUG
+    /// <summary>Tests: what a window tells of itself: its own windows, and the first parts of its tree by both of Windows' ways.</summary>
+    internal static void Describe(IntPtr window, Action<string> say)
+    {
+        int told = 0;
+        for (var c = FindWindowEx(window, IntPtr.Zero, null, null); c != IntPtr.Zero; c = FindWindowEx(window, c, null, null)) say($"child {c:X}: {Native.ClassName(c)} \"{Native.WindowText(c)}\" visible {Native.IsWindowVisible(c)}");
+        foreach (var of in new[] { FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null), window })
+        {
+            var iid = typeof(IAccessible).GUID;
+            int hr = AccessibleObjectFromWindow(of, Client, ref iid, out var root);
+            say($"IAccessible of {of:X}: 0x{hr:X8} {(root == null ? "none" : "")}");
+            if (root != null) Tell(root, 0);
+        }
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            var top = System.Windows.Automation.AutomationElement.FromHandle(window);
+            say($"UIA: {top.Current.ClassName} \"{top.Current.Name}\" {top.Current.FrameworkId}");
+            var found = top.FindAll(System.Windows.Automation.TreeScope.Descendants, new System.Windows.Automation.AndCondition(
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Button),
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty, "Нравится")));
+            say($"UIA: {found.Count} buttons in {clock.ElapsedMilliseconds} ms");
+            if (found.Count > 0)
+            {
+                var last = found[found.Count - 1];
+                say($"UIA: the last at {last.Current.BoundingRectangle}, class \"{last.Current.ClassName}\", patterns {string.Join(", ", last.GetSupportedPatterns().Select(p => p.ProgrammaticName))}");
+            }
+        }
+        catch (Exception e) { say("UIA: " + e.GetType().Name + ": " + e.Message); }
+
+        void Tell(IAccessible a, int depth)
+        {
+            if (++told > 60 || depth > 14) return;
+            try
+            {
+                int n = a.accChildCount;
+                say($"{new string(' ', depth)}role {a.get_accRole(0)} \"{NameOf(a)}\" state {a.get_accState(0)} children {n}");
+                if (n <= 0) return;
+                var kids = new object[Math.Min(n, 50)];
+                int r = AccessibleChildren(a, 0, kids.Length, kids, out int got);
+                if (r < 0) { say($"{new string(' ', depth)}  children: 0x{r:X8}"); return; }
+                foreach (var k in kids.Take(got).Reverse().Take(4)) if (k is IAccessible c) Tell(c, depth + 1); else say($"{new string(' ', depth)}  a child is {k ?? "null"}");
+            }
+            catch (Exception e) { say($"{new string(' ', depth)}{e.GetType().Name}: {e.Message}"); }
+        }
+    }
+#endif
+
     // ---------------------------------------------------------------- which windows
 
     private static readonly string[] Browsers = ["chrome", "msedge", "browser", "firefox", "opera", "brave", "vivaldi"];

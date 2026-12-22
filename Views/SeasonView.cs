@@ -10,9 +10,11 @@ namespace DynamicIsland.Views;
 /// slow crystals and drifts. Everything is drawn in code, kept to the edges so the island's text stays readable, and
 /// only a few dozen shapes a frame. <see cref="Step"/> moves it; with light graphics it is drawn once, still.
 /// </summary>
-public sealed class SeasonView : FrameworkElement
+public sealed partial class SeasonView : FrameworkElement
 {
-    public static readonly string[] Kinds = ["liquid", "spring", "summer", "autumn", "winter"];
+    /// <summary>All it can show: the glass, the seasons, and the scenes of SeasonScenes.cs.</summary>
+    public static readonly string[] Kinds = ["liquid", "spring", "summer", "autumn", "winter", .. Scenes];
+    public static readonly string[] Seasons = ["spring", "summer", "autumn", "winter"];
 
     private string _kind = "";
     public string Kind
@@ -44,6 +46,7 @@ public sealed class SeasonView : FrameworkElement
     private void Reset()
     {
         _bits.Clear();
+        _motes = [];
         _t = 0;
         int n = _kind switch { "winter" => 46, "spring" => 18, "autumn" => 16, _ => 0 };
         for (int i = 0; i < n; i++) _bits.Add(NewBit(true));
@@ -86,8 +89,9 @@ public sealed class SeasonView : FrameworkElement
     public void Step(double dt)
     {
         if (_kind.Length == 0) return;
-        dt = Math.Min(dt, 0.1);
+        dt = Math.Min(dt, 0.1) * Pace;
         _t += dt;
+        _level += (Level - _level) * Math.Min(1, dt * (Level > _level ? 14 : 5));   // up at once, down slowly
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2) return;
         double floor = h - (Compact ? 1 : 4);
@@ -129,6 +133,7 @@ public sealed class SeasonView : FrameworkElement
             case "autumn": DrawAutumn(dc, w, h); break;
             case "winter": DrawWinter(dc, w, h); break;
             case "liquid": DrawLiquid(dc, w, h); break;
+            default: DrawScene(dc, w, h); break;
         }
     }
 

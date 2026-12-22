@@ -19,6 +19,7 @@ public partial class MainWindow
         static MiniPart P(string id, string look = "", string color = "") => new() { Id = id, Look = look, Color = color };
         _stats.Sample(); await Task.Delay(300); _stats.Sample();
         _demoMedia = new MediaSnapshot("Ночной город", "Demo Artist", "Yandex", "yandex", DemoArt(), true, TimeSpan.FromSeconds(73), DateTimeOffset.Now, TimeSpan.FromSeconds(214));
+        _settings.MusicHeart = "none";
         _settings.Karaoke = false;   // a long line of a song sends the capsule's own parts away
         _settings.DiscordSidePill = _settings.ShowDiscordCall = true;
         UpdateMediaUi();
@@ -62,7 +63,8 @@ public partial class MainWindow
         BuildMinis();
         await Task.Delay(1500);
         SnapFolded(folder, "sides-folded");
-        var seen = _sideMinis.Select(m => m.View).ToList();
+        List<Mini> Mine() => _sideMinis.Where(m => m != _heart).ToList();   // the heart that comes by itself is another matter
+        var seen = Mine().Select(m => m.View).ToList();
         Rect At(FrameworkElement e) => e.TransformToAncestor(Root).TransformBounds(new Rect(e.RenderSize));
         var isl = At(Island);
         check($"three circles to the left, five to the right, none over the capsule ({Of(isl)}; {string.Join(", ", seen.Select(v => $"{At(v).X:0}"))})",
@@ -79,7 +81,7 @@ public partial class MainWindow
         // the clicks and the wheel
         bool wasDnd = FocusMode.IsOn;
         _settings.Parts.Left[0] = P("dnd"); BuildMinis(); await Task.Delay(900);
-        var dnd = _sideMinis[0];
+        var dnd = Mine()[0];
         dnd.View.Press!(); await Task.Delay(500);
         check($"a click switches \"do not disturb\" on, and the circle lights up", FocusMode.IsOn && dnd.View.Shown.On);
         dnd.View.Press!(); await Task.Delay(500);
@@ -135,9 +137,9 @@ public partial class MainWindow
         // an outfit keeps them
         var outfit = OutfitNow("work");
         _settings.Parts = new MiniParts(); BuildMinis();
-        check("none chosen: nothing beside the capsule", _sideMinis.Count == 0 && !_sidesShown);
+        check("none chosen: nothing beside the capsule", Mine().Count == 0 && !_sidesShown);
         Wear(outfit);
-        check($"an outfit brings them back ({_sideMinis.Count} + {_pillMinis.Count})", _sideMinis.Count == 7 && _pillMinis.Count == 2);
+        check($"an outfit brings them back ({Mine().Count} + {_pillMinis.Count})", Mine().Count == 7 && _pillMinis.Count == 2);
 
         // the other islands: light, glass
         foreach (var theme in new[] { "sand", "liquid", "ocean" })
@@ -161,7 +163,7 @@ public partial class MainWindow
         }
         (_settings.Attach, _settings.AttachAt) = (edge, at); ApplyDock(animate: false); ClampPosition();
         await Task.Delay(1500);
-        check($"back at the top: the circles too ({_sideMinis.Count}), the looks as chosen", !Vertical && _sidesShown && _pillMinis[1].View.Look == "value");
+        check($"back at the top: the circles too ({Mine().Count}), the looks as chosen", !Vertical && _sidesShown && _pillMinis[1].View.Look == "value");
 
         // ---- the editor
         OpenMiniEditor();
@@ -182,7 +184,7 @@ public partial class MainWindow
         check("a part pressed in the list stands right of the capsule, its looks are open", _settings.Parts.Right is [{ Id: "cpu" }] && _miniChosen == _settings.Parts.Right[0] && FindAll<RadioButton>(_miniEditor!).Any(r => (string?)r.Tag == "graph"));
         FindAll<RadioButton>(_miniEditor!).First(r => (string?)r.Tag == "graph").IsChecked = true; await Task.Delay(500);
         Snap(folder, "sides-editor-chosen");
-        check("another look for it", _settings.Parts.Right[0].Look == "graph" && _sideMinis[0].View.Look == "graph");
+        check("another look for it", _settings.Parts.Right[0].Look == "graph" && Mine()[0].View.Look == "graph");
         for (int i = 0; i < 6; i++) { _miniChosen = null; _miniPlace = "right"; AddMini(P("mic")); }
         check($"no more than five on a side ({_settings.Parts.Right.Count}), its plus is gone", _settings.Parts.Right.Count == 5);
         _settings.Parts = new MiniParts(); _miniChosen = null; _miniPlace = ""; BuildMinis(); RenderMiniEditor();
