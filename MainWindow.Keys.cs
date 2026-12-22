@@ -40,7 +40,7 @@ public partial class MainWindow
 
     private OwnKey GhostKey => _ghostKey ??= new()
     {
-        Id = 9, Name = L.T("Прозрачный ↔ обычный клавишами"), Get = () => _settings.GhostHotkey, Set = v => _settings.GhostHotkey = v,
+        Id = 9, Name = L.T("Включать прозрачность клавишами"), Get = () => _settings.GhostHotkey, Set = v => _settings.GhostHotkey = v,
         Hint = () => _settings.GhostHotkey.Length > 0 ? L.T("Каждое нажатие переключает режим, остров скажет, какой включён.")
             : L.T("Нажмите, затем нажмите сами клавиши: Ctrl+Alt+Z, F8, Pause — любые."),
     };

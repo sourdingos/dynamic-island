@@ -105,7 +105,7 @@ public partial class MainWindow
     private (Grid Face, Action Update) TimerFace(double digits, double ring)
     {
         var pick = new DurationPicker(digits, "WFg", "WDim", "WFill", longNames: false) { Value = TimerPicked, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        pick.Changed += v => TimerPicked = v;
+        pick.Changed += v => { TimerPicked = v; TickWidgets(); };
         pick.Entered += StartPickedTimer;
         Action follow = () => { if (pick.Value != TimerPicked) pick.Value = TimerPicked; };
         pick.IsVisibleChanged += (_, _) => { TimerPickChanged -= follow; if (pick.IsVisible) { follow(); TimerPickChanged += follow; } };
@@ -171,9 +171,16 @@ public partial class MainWindow
         return () =>
         {
             update(); keysNow();
-            go.Visibility = _timer.Active ? Visibility.Collapsed : Visibility.Visible;
-            keys.Visibility = _timer.Active ? Visibility.Visible : Visibility.Collapsed;
+            ShowGo(go, keys);
         };
+    }
+
+    /// <summary>"Start" while nothing runs (faint with no time picked), the running one's buttons while it does.</summary>
+    private void ShowGo(Border go, FrameworkElement keys)
+    {
+        go.Visibility = _timer.Active ? Visibility.Collapsed : Visibility.Visible;
+        go.Opacity = TimerPicked > TimeSpan.Zero ? 1 : 0.4;
+        keys.Visibility = _timer.Active ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>2×1: the drums, ready times and "start" beside them; running: the ring, and more buttons.</summary>
@@ -202,8 +209,8 @@ public partial class MainWindow
         return () =>
         {
             update(); keysNow();
-            right.Visibility = _timer.Active ? Visibility.Collapsed : Visibility.Visible;
-            keys.Visibility = _timer.Active ? Visibility.Visible : Visibility.Collapsed;
+            ShowGo(go, keys);
+            right.Visibility = go.Visibility;
         };
     }
 
@@ -231,8 +238,7 @@ public partial class MainWindow
         return () =>
         {
             update(); keysNow();
-            go.Visibility = _timer.Active ? Visibility.Collapsed : Visibility.Visible;
-            keys.Visibility = _timer.Active ? Visibility.Visible : Visibility.Collapsed;
+            ShowGo(go, keys);
         };
     }
 }

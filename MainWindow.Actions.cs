@@ -18,7 +18,7 @@ public partial class MainWindow
         ["qr"] = ("#4AE06F", "#22B348"), ["picker"] = ("#FF5C7F", "#E0264F"), ["cleantext"] = ("#6FDBFF", "#2BA6D6"),
         ["record"] = ("#FF6B61", "#E0352B"), ["command"] = ("#A0A0A8", "#6C6C74"),
         ["dnd"] = ("#8E8CF8", "#5E5CE6"), ["mic"] = ("#FF9F6B", "#F0702E"), ["sound"] = ("#5AC8FA", "#2BA6D6"), ["output"] = ("#6FDBFF", "#2BA6D6"),
-        ["theme"] = ("#FFD60A", "#E0B400"), ["lock"] = ("#A0A0A8", "#6C6C74"), ["note"] = ("#FFD60A", "#E0B400"), ["timer5"] = ("#FFB340", "#F08A00"), ["find"] = ("#3A9BFF", "#0A6CE0"),
+        ["theme"] = ("#FFD60A", "#E0B400"), ["lock"] = ("#A0A0A8", "#6C6C74"), ["note"] = ("#FFD60A", "#E0B400"), ["remind"] = ("#FF9F6B", "#F0702E"), ["timer5"] = ("#FFB340", "#F08A00"), ["find"] = ("#3A9BFF", "#0A6CE0"),
     };
 
     private static Brush ChipBrush(string id)
@@ -48,6 +48,7 @@ public partial class MainWindow
         ("theme", "\uE793", L.T("Тема")),
         ("lock", "\uE72E", L.T("Блокировка")),
         ("note", "\uE70B", L.T("Новая заметка")),
+        ("remind", "\uEA8F", L.T("Напоминание")),
         ("timer5", "\uE916", L.T("Таймер 5 минут")),
         ("find", "\uE721", L.T("Поиск")),
     ];
@@ -158,6 +159,7 @@ public partial class MainWindow
             case "theme": ToggleTheme(); break;
             case "lock": Native.LockWorkStation(); break;
             case "note": NewNoteFromHome(); break;
+            case "remind": NewReminder(); break;
             case "timer5": StartQuickTimer(TimeSpan.FromMinutes(5)); break;
             case "find": ToggleCommandBar(); break;
             default: return false;

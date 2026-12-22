@@ -31,6 +31,7 @@ public partial class MainWindow
         if (only is "" or "time") await OwnTimeAsync(folder, Check);
         if (only is "" or "keys") await OwnKeysAsync(folder, Check);
         if (only is "" or "todo") await OwnTodoAsync(folder, Check);
+        if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
         if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
 
         // ---- the day

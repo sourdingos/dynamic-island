@@ -76,6 +76,9 @@ Start-Sleep 20
 "running: $(-not $p.HasExited)"
 [Hand]::Move($cx, 400); [Hand]::Move($cx, 24, 60); Start-Sleep 2
 Desktop 'home'
+# another window has the keyboard: Tab turns the island's pages while the cursor is on it
+[Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 2
+Desktop 'four-tabs-on'
 [Hand]::Move($cx, 740); Start-Sleep 4
 Cpu $p 'folded, Home as it comes'
 Stop $p
@@ -122,5 +125,8 @@ $window.Kill()
 Settings ''
 
 Selftest 'ghost' 120 @()
-Selftest 'own' 240 @("$pwd\own")
-foreach ($n in 'home-add', 'home-buttons', 'home-own', 'home-todo-usage', 'home-open', 'home-sites', 'opening-key') { Show "$pwd\own\$n.png" $n 760 }
+Selftest 'own' 330 @("$pwd\own")
+foreach ($n in 'reminder-picked', 'reminder-list', 'timer', 'settings-sounds', 'todo-home', 'todo-history', 'home-add-pc', 'home-split-done', 'opening-keys', 'ghost-on') { Show "$pwd\own\$n.png" $n 760 }
+foreach ($n in 'timer-rings', 'reminder-rings') { Show "$pwd\own\$n.png" $n 1024 }
+Selftest 'own' 330 @("$pwd\own", 'homes')
+foreach ($n in 'sheet-S2', 'sheet-M3', 'sheet-M4', 'sheet-L3') { Show "$pwd\own\$n.png" $n 760 }
