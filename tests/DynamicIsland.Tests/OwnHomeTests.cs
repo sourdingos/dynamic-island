@@ -77,6 +77,17 @@ public class OwnHomeTests
         Assert.Equal(["ActionsGrid", "HomeMusic", "HomeWeather", "ClaudePlanTile", "HomeMissed", "HomeApps"], HomeLayout.Order(["HomeMusic", "HomeApps"], null, false, []).OrderBy(k => Array.IndexOf(HomeLayout.Blocks, k)));
     }
 
+    [Fact]
+    public void A_button_of_its_own_stands_among_the_widgets()
+    {
+        Assert.Equal(["ActionsGrid", "HomeMusic", "HomeWeather", "w:notes", "a:region", "ClaudePlanTile", "HomeMissed", "HomeApps"], HomeLayout.Order(null, null, false, ["w:notes", "a:region"]));
+        // the block taken apart: its buttons where it stood, the next one after the last tile
+        var kept = new List<string> { "a:region", "a:qr", "ActionsGrid", "HomeMusic", "HomeWeather", "ClaudePlanTile", "HomeMissed", "HomeApps" };
+        Assert.Equal(["a:region", "a:qr", "ActionsGrid", "HomeMusic", "HomeWeather", "a:mic", "ClaudePlanTile", "HomeMissed", "HomeApps"], HomeLayout.Order(kept, null, false, ["a:region", "a:qr", "a:mic"]));
+        // three with their names and two icons fill a row of eight
+        Assert.Equal("0:0,0x2 0:2,0x2 0:4,0x2 0:6,0x1 0:7,0x1 0:0,1x5", Places((2, 1), (2, 1), (2, 1), (1, 1), (1, 1), Music));
+    }
+
     [Theory]
     [InlineData("ya.ru", "https://ya.ru")]
     [InlineData("  music.yandex.ru/home ", "https://music.yandex.ru/home")]

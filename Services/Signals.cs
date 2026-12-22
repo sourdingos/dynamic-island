@@ -269,7 +269,7 @@ public static class Signals
                     for (int i = 0, from = (int)(at * Rate); from + i < b.Length; i++)
                     {
                         double t = i / (double)Rate;
-                        b[from + i] += Math.Exp(-t / .028) * (Math.Sin(Math.Tau * 740 * t) + .5 * Math.Sin(Math.Tau * 1190 * t)) + (rnd.NextDouble() * 2 - 1) * Math.Exp(-t / .004) * .5;
+                        b[from + i] += Math.Min(1, t / .001) * (Math.Exp(-t / .028) * (Math.Sin(Math.Tau * 740 * t) + .5 * Math.Sin(Math.Tau * 1190 * t)) + (rnd.NextDouble() * 2 - 1) * Math.Exp(-t / .004) * .5);
                     }
                 return b;
             }

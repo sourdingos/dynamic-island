@@ -4139,7 +4139,7 @@ public partial class MainWindow : Window
         else if (TabTimer.IsChecked == true) RenderTimer();
         else if (TabDay.IsChecked == true) { _dayBack = 0; RenderDay(); }
         else if (TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
-        else if (TabWidgets.IsChecked == true) RenderWidgetsPage();
+        else if (TabWidgets.IsChecked == true) ShowWidgetsPage();
         Remeasure();
     }
 

@@ -140,6 +140,33 @@ public partial class MainWindow
         _ = Task.Run(() => { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true); GC.WaitForPendingFinalizers(); });
     }
 
+    private int _warmIn = 13;   // seconds after the start
+    private Queue<(FrameworkElement Page, Action? Fill)>? _coldPages;
+
+    /// <summary>
+    /// (own) Every second, soon after the start and while the island is folded: the next page is filled and laid out unseen.
+    /// The first opening of a page made all its buttons and texts then and there, and the frames of its coming in were late.
+    /// </summary>
+    private void WarmPages()
+    {
+        if (_warmIn == 0 || --_warmIn > 0) return;
+        _warmIn = 1;
+        if (_mode != Mode.Compact || _rendering || ExpandedView.Visibility == Visibility.Visible || Island.IsMouseOver) return;
+        _coldPages ??= new([(HomePage, null), (MusicPage, null), (TimerPage, null), (SystemPage, null), (CalendarPage, RenderCalendar), (NotesPage, RenderNotes),
+            (ClipPage, RenderClipSection), (DayPage, () => { _dayBack = 0; RenderDay(); }), (WidgetsPage, RenderWidgetsPage), (WeatherPage, null), (SettingsPage, null)]);
+        (FrameworkElement Page, Action? Fill) next;
+        do if (!_coldPages.TryDequeue(out next)) { _warmIn = 0; _coldPages = null; return; }
+        while (next.Page.DesiredSize.Height > 0);   // it was opened already
+        Measure("warm: " + next.Page.Name, () =>
+        {
+            next.Fill?.Invoke();
+            var was = next.Page.Visibility;
+            next.Page.Visibility = Visibility.Visible;   // in the open island's view, which is put away: nobody sees it
+            try { next.Page.Measure(new Size(next.Page.Width, double.PositiveInfinity)); }
+            finally { next.Page.Visibility = was; }
+        });
+    }
+
     private long _memBase, _memBaseAt;
 
     /// <summary>

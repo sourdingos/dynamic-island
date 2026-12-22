@@ -8,8 +8,17 @@ namespace DynamicIsland;
 /// <summary>The "Widgets" tab of the island: the theme of the widgets, which ones are on the desktop, edit, hide.</summary>
 public partial class MainWindow
 {
+    private string _widgetsPageOf = "";
+
+    /// <summary>(own) What the page shows; the same as when it was made: it needn't be made again to be shown.</summary>
+    private string WidgetsPageOf => string.Join("|", string.Join(",", _settings.DesktopWidgets), _settings.WidgetTheme, _settings.DarkTheme, _settings.WidgetLiveGlass, _settings.WidgetsHidden, _settings.WidgetsOnTop,
+        _settings.GlassRefraction, _settings.GlassBlur, _settings.CustomThemes.Count, HasBattery, Services.Loc.Culture.Name);
+
+    private void ShowWidgetsPage() { if (WidgetsList.Children.Count == 0 || _widgetsPageOf != WidgetsPageOf) RenderWidgetsPage(); }
+
     private void RenderWidgetsPage()
     {
+        _widgetsPageOf = WidgetsPageOf;
         WidgetsList.Children.Clear();
         TextBlock Cap(string text) { var t = new TextBlock { Text = SentenceCase(text) }; t.Style = (Style)FindResource("Caption"); return t; }
 

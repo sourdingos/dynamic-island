@@ -274,6 +274,7 @@ public partial class MainWindow
         TidyTodos(DateTime.Now);
         if (_slowCount % 15 == 7) WatchMemory();
         SettleMemory();
+        WarmPages();
         CheckAlarms();
         WatchDay();
         WatchSleepTimer();
