@@ -76,6 +76,19 @@ public sealed class GarlandView : FrameworkElement
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// The pill it hangs round (DIP): this size and no other, whatever the island does meanwhile. Stretched with it, it was
+    /// laid out and built again for every frame of its way: the whole open island was hung with lights for a moment.
+    /// </summary>
+    public void Round(Size pill)
+    {
+        Width = Math.Max(1, pill.Width - Margin.Left - Margin.Right);
+        Height = Math.Max(1, pill.Height - Margin.Top - Margin.Bottom);
+    }
+
+    // larger than the pill it is in for as long as that is still on its way: not cut off there
+    protected override Geometry? GetLayoutClip(Size layoutSlotSize) => null;
+
     private Rect Pill => new(-Margin.Left, -Margin.Top,
         Math.Max(1, ActualWidth + Margin.Left + Margin.Right), Math.Max(1, ActualHeight + Margin.Top + Margin.Bottom));
 

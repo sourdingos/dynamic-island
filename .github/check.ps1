@@ -1,3 +1,4 @@
+param([bool]$only = $false)   # true: only what the other scripts use is made ready
 # The program on a real Windows: see check.yml. Pictures go into the log as text (PIC-BEGIN … PIC-END, base64 of a JPEG).
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
@@ -66,6 +67,7 @@ function Selftest($name, $seconds, $rest) {
   Log "$($name): "
 }
 
+if ($only) { return }
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $cx = [int]($screen.Width / 2)
 "screen: $screen"

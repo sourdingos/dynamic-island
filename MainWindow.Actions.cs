@@ -199,11 +199,10 @@ public partial class MainWindow
     private async Task<(BitmapSource Image, System.Drawing.Rectangle Bounds)> CaptureWithoutIslandAsync()
     {
         if (_mode != Mode.Compact) SetMode(Mode.Compact);
-        Root.BeginAnimation(OpacityProperty, null);
-        Root.Opacity = 0;
+        SetIslandOpacity(0);
         await Task.Delay(160);
         try { return CaptureService.CaptureDesktop(); }
-        finally { if (!_fullscreenHidden) Root.Opacity = 1; }
+        finally { if (!_fullscreenHidden) SetIslandOpacity(1); }
     }
 
     private async Task<BitmapSource?> PickRegionAsync()
@@ -227,8 +226,7 @@ public partial class MainWindow
     private async Task HideForShot()
     {
         if (_mode != Mode.Compact) SetMode(Mode.Compact);
-        Root.BeginAnimation(OpacityProperty, null);   // a fade that has ended would hold it visible
-        Root.Opacity = 0;
+        SetIslandOpacity(0);
         await Task.Delay(160);
     }
 
@@ -238,7 +236,7 @@ public partial class MainWindow
         await HideForShot();
         BitmapSource img;
         try { img = CaptureService.CaptureMonitorUnderCursor(); }
-        finally { if (!_fullscreenHidden) Root.Opacity = 1; }
+        finally { if (!_fullscreenHidden) SetIslandOpacity(1); }
         ShotTaken(img, quick: game);
     }
 

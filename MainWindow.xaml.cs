@@ -3628,6 +3628,7 @@ public partial class MainWindow : Window
         double shownH = _h.Value;
         if (_hShrinking && shownH < _h.Target) shownH = _h.Target - 8 * Math.Tanh((_h.Target - shownH) / 8);
         Island.Height = Math.Max(10, shownH);
+        if (_garlandShown) StretchGarland();
         ShiftIsland();
         FollowEdge();   // near the screen's edge (or attached to one) the island opens inward: the window moves with its size
 
@@ -3996,7 +3997,6 @@ public partial class MainWindow : Window
         var old = _mode;
         _mode = mode;
         if (mode != Mode.Expanded) HoldTab(false);   // Tab goes back to the other programs at once
-        if (Garland.Kind.Length > 0 && mode != old) GarlandTick();   // the garland goes at once as the island opens (it stretched over it)
         if (mode == Mode.Expanded && old != Mode.Expanded) HomeMissed.Refresh(fold: true);
         if (Vertical && (mode == Mode.Compact) != (old == Mode.Compact)) UpdateGlassFill();   // on a side the folded pill shades across, the open island down
 
@@ -4033,6 +4033,7 @@ public partial class MainWindow : Window
         }
 
         MorphTo(TargetSize(mode));
+        if (mode != old) GarlandTick();   // after the new size is set: what hangs round the pill goes at once, and comes back when the island is there
         UpdateEyesVisibility();
         ApplyGlass();
     }
@@ -4344,6 +4345,7 @@ public partial class MainWindow : Window
         SetPinned(false);   // put away on purpose: not to come back open by itself
         if (_mode != Mode.Compact && _mode != Mode.Claude) SetMode(Mode.Compact);
         _hidden = true;
+        GarlandTick();
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
         LeaveGhost(show: true);
         UpdateAuraVisibility();
@@ -4492,13 +4494,13 @@ public partial class MainWindow : Window
                 if (_yield.Reset()) ClickThrough(false);
                 LeaveGhost(show: false);
                 Root.IsHitTestVisible = false;
-                Fade(Root, 0, 180, 0, () => { if (_fullscreenHidden) Root.Visibility = Visibility.Hidden; });
+                FadeIsland(0, 180, () => { if (_fullscreenHidden) Root.Visibility = Visibility.Hidden; });
             }
             else
             {
                 Root.Visibility = Visibility.Visible;
                 Root.IsHitTestVisible = true;
-                Fade(Root, 1, 250, 0);
+                FadeIsland(1, 250);
                 Kick(3);
             }
         }

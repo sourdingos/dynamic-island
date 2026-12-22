@@ -68,7 +68,7 @@ public partial class MainWindow
         _ghostDim = over;
         _ghostDimAt = Environment.TickCount64;
         if (over) { _expandDelay.Stop(); Release(); Unsquish(0); }
-        Fade(Root, over ? level : 1, over ? 120 : 180, 0);
+        FadeIsland(over ? level : 1, over ? 120 : 180);
     }
 
     /// <summary>The island is put away (or hidden by something else): the gaze loop rests then, so this is done at once.</summary>
@@ -77,7 +77,7 @@ public partial class MainWindow
         _ghostClicks?.Over(null);
         if (!_ghostDim) return;
         _ghostDim = false;
-        if (show) Fade(Root, 1, 180, 0);
+        if (show) FadeIsland(1, 180);
     }
 
     /// <summary>The island as it is drawn, in screen pixels (both corners from the screen: its own size setting counts too).</summary>

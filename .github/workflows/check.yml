@@ -6,10 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard'
+        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks'
         type: choice
-        options: [look, speed, sound]
+        options: [look, speed, sound, part]
         default: look
+      part:
+        description: 'which part ("time", "home", "sides"…): see OwnTestAsync'
+        default: ''
 
 jobs:
   look:
@@ -30,6 +33,10 @@ jobs:
         if: inputs.what == 'speed'
         shell: pwsh
         run: ./.github/speed.ps1
+      - name: Part
+        if: inputs.what == 'part'
+        shell: pwsh
+        run: ./.github/part.ps1 -part "${{ inputs.part }}"
       - name: Sound
         if: inputs.what == 'sound'
         shell: pwsh

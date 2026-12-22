@@ -18,6 +18,8 @@ public partial class MainWindow
     private readonly DispatcherTimer _garlandTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
     private DateTime _garlandLast;
     private bool _garlandShown;
+    private Mode _garlandOn;       // …round the folded pill, or round a notice
+    private Size _garlandSize;     // …and it was made for this size
 
     private void ApplyGarland()
     {
@@ -40,6 +42,7 @@ public partial class MainWindow
             _garlandTimer.Tick += (_, _) => Measure("garland", GarlandTick);
         }
         _garlandShown = false;
+        _garlandSize = default;
         Garland.Opacity = 0;
         _garlandLast = DateTime.UtcNow;
         if (kind.Length > 0) _garlandTimer.Start(); else _garlandTimer.Stop();
@@ -53,9 +56,9 @@ public partial class MainWindow
         double dt = Math.Min((now - _garlandLast).TotalSeconds, 0.2);
         _garlandLast = now;
         bool show = _mode is Mode.Compact or Mode.Toast && !_hidden && !_fullscreenHidden && !_gameMode && IsVisible;
-        // away at once as the island opens: it used to wait for the island to stop moving, stretched round the whole
-        // open island (built again for every size on the way) and only then went
-        if (!show && _garlandShown)
+        // it hangs round one size: away at once when the island sets out for another (opens, folds, a notice comes or
+        // goes) and back once it has got there. Shown as the island set out, it flashed round the whole open island
+        if (_garlandShown && (!show || _garlandOn != _mode || Math.Abs(_h.Target - _garlandSize.Height) > 1))
         {
             _garlandShown = false;
             HideGlows();
@@ -63,27 +66,52 @@ public partial class MainWindow
             fade.Completed += (_, _) => { if (!_garlandShown) Garland.Visibility = Visibility.Collapsed; };   // not drawn while it can't be seen
             Garland.BeginAnimation(OpacityProperty, fade);
         }
-        if (Morphing) return;   // frames go to the island while it moves; back (and twinkling) once it has folded
-        if (show && !_garlandShown)
-        {
-            _garlandShown = true;
-            Garland.Visibility = Visibility.Visible;
-            Garland.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)) { BeginTime = TimeSpan.FromMilliseconds(150) });
-            _glowsFadeIn = true;
-        }
         if (!show) return;
+        if (_dragging || _posActive) { HideGlows(); _glowsFadeIn = true; return; }   // carried along: the lights on the card would stay where they were
+        if (!AtItsSize) return;
+        var size = new Size(_w.Target, _h.Target);
+        bool anew = size != _garlandSize;
+        if (anew) { _garlandSize = size; Garland.Round(size); StretchGarland(); }
+        if (!_garlandShown)
+        {
+            _garlandShown = _glowsFadeIn = anew = true;
+            _garlandOn = _mode;
+            Garland.Visibility = Visibility.Visible;
+            Garland.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, GarlandIn));
+        }
+        if (anew) Garland.UpdateLayout();   // built now: the lights on the card are placed by it
         if (Garland.GlowElsewhere) { ShowGlows(); return; }   // nothing to draw here: the lights twinkle on the card
         Garland.Still = Lite;
-        if (Lite) { _garlandTimer.Interval = TimeSpan.FromMilliseconds(500); Garland.InvalidateVisual(); return; }
+        if (Lite) return;
         _garlandTimer.Interval = TimeSpan.FromMilliseconds(100);   // a slow twinkle: ten pictures a second are plenty
-        if (Garland.Kind.Length > 0) Garland.Step(dt);
+        Garland.Step(dt);
     }
+
+    private static readonly TimeSpan GarlandIn = TimeSpan.FromMilliseconds(350);
+
+    /// <summary>The island has come to the size it was going to (or is a hair from it).</summary>
+    private bool AtItsSize => Math.Abs(_w.Value - _w.Target) < 3 && Math.Abs(_h.Value - _h.Target) < 2;
+
+    /// <summary>
+    /// With every frame of the island: the pill gets longer or shorter by itself (a song's line, a status), and the garland
+    /// is stretched along with it, as it is; it is made anew once the pill stands.
+    /// </summary>
+    private void StretchGarland()
+    {
+        double k = _garlandOn == _mode && _garlandSize.Width > 1 ? _w.Value / _garlandSize.Width : 1;
+        if (Math.Abs(k - 1) < 0.01) k = 1;
+        if (k == _garlandK) return;
+        _garlandK = k;
+        Garland.RenderTransformOrigin = new Point(0.5, 0.5);
+        Garland.RenderTransform = k == 1 ? Transform.Identity : new ScaleTransform(k, 1);
+        if (_glowLayer is { } layer) layer.Scale = new System.Numerics.Vector3((float)k, 1, 1);
+    }
+    private double _garlandK = 1;
 
     // ---------------------------------------------------------------- the lights' glow in Windows' composition
 
-    private Windows.UI.Composition.Desktop.DesktopWindowTarget? _overIsland;
-    private Windows.UI.Composition.ContainerVisual? _overRoot, _glowLayer, _flakeLayer;
-    private bool _overFailed, _glowsFadeIn;
+    private Windows.UI.Composition.ContainerVisual? _glowLayer;
+    private bool _glowsFadeIn;
     private double _glowsK;
     private int _glowsBuilt = -1;
     private Matrix _glowsAt;
@@ -91,31 +119,6 @@ public partial class MainWindow
     private bool _glowsStill;
     private int _glowRebuilds;
     private readonly Dictionary<Color, Windows.UI.Composition.CompositionBrush> _glowBrushes = [];
-
-    /// <summary>Windows' composition over the island's window (the garland's glows, the falling flakes), made once; null where it can't be had.</summary>
-    private Windows.UI.Composition.ContainerVisual? OverIsland()
-    {
-        if (_overRoot != null || _overFailed) return _overRoot;
-        if (_hwnd == IntPtr.Zero || Composition.Compositor is not { } c || Composition.TargetFor(_hwnd, topmost: true) is not { } target)
-        {
-            _overFailed = _hwnd != IntPtr.Zero;
-            return null;
-        }
-        _overIsland = target;
-        _overRoot = c.CreateContainerVisual();
-        target.Root = _overRoot;
-        return _overRoot;
-    }
-
-    private Windows.UI.Composition.ContainerVisual? Layer(ref Windows.UI.Composition.ContainerVisual? layer)
-    {
-        if (layer != null) return layer;
-        if (OverIsland() is not { } root || Composition.Compositor is not { } c) return null;
-        layer = c.CreateContainerVisual();
-        layer.IsVisible = false;
-        root.Children.InsertAtTop(layer);
-        return layer;
-    }
 
     private Windows.UI.Composition.ContainerVisual? GlowLayer() => Layer(ref _glowLayer);
 
@@ -141,6 +144,7 @@ public partial class MainWindow
             _glowsBuilt = Garland.Builds; _glowsKind = Garland.Kind; _glowsAt = m; _glowsStill = still; _glowsK = k;
             _glowRebuilds++;
             foreach (var old in layer.Children.ToList()) { layer.Children.Remove(old); old.Dispose(); }
+            layer.CenterPoint = new System.Numerics.Vector3((float)(m.Transform(new Point(Garland.ActualWidth / 2, 0)).X * k), 0, 0);   // stretched from its middle
             var linear = c.CreateLinearEasingFunction();
             foreach (var g in Garland.Glows)
             {
@@ -196,66 +200,5 @@ public partial class MainWindow
         g.ColorStops.Add(c.CreateColorGradientStop(1, Windows.UI.Color.FromArgb(0, color.R, color.G, color.B)));
         _glowBrushes[color] = g;
         return g;
-    }
-
-    // ---------------------------------------------------------------- the island's own falling flakes in Windows' composition
-
-    private readonly List<Windows.UI.Composition.SpriteVisual> _flakeDots = [];
-    private Windows.UI.Composition.CompositionBrush? _flakeBrush;
-
-    /// <summary>
-    /// The flakes falling onto the island (and off it) drawn where SnowLayer says they are, each tick of the snow:
-    /// moving a handful of dots on the card instead of drawing the island's window again. False where composition
-    /// can't be had: SnowLayer draws them itself then.
-    /// </summary>
-    private bool ShowIslandFlakes(bool seen)
-    {
-        if (Layer(ref _flakeLayer) is not { } layer || Composition.Compositor is not { } c) return false;
-        if (!seen || SnowLayer.Visibility != Visibility.Visible) { if (layer.IsVisible) layer.IsVisible = false; return true; }
-        // nothing falling, nothing shown: the card is left alone (every tick it was told again to hide what was hidden)
-        if (_flakeDotsShown == 0 && !SnowLayer.FallingDots.Any()) return true;
-        Matrix m;
-        try { m = SnowLayer.TransformToAncestor(this) is Transform t ? t.Value : Matrix.Identity; }
-        catch (InvalidOperationException) { layer.IsVisible = false; return true; }
-        if (_flakeBrush == null)
-        {
-            var g = c.CreateRadialGradientBrush();   // as the flakes SnowLayer draws: white in the middle, nothing at the rim
-            g.ColorStops.Add(c.CreateColorGradientStop(0, Windows.UI.Color.FromArgb(0xF0, 0xFF, 0xFF, 0xFF)));
-            g.ColorStops.Add(c.CreateColorGradientStop(1, Windows.UI.Color.FromArgb(0, 0xF0, 0xF6, 0xFF)));
-            _flakeBrush = g;
-        }
-        double k = Dpi, scale = Math.Sqrt(Math.Abs(m.Determinant));
-        int n = 0;
-        foreach (var (at, radius, alpha) in SnowLayer.FallingDots)
-        {
-            if (n == _flakeDots.Count)
-            {
-                var v = c.CreateSpriteVisual();
-                v.Brush = _flakeBrush;
-                layer.Children.InsertAtTop(v);
-                _flakeDots.Add(v);
-            }
-            var dot = _flakeDots[n++];
-            var p = m.Transform(at);
-            double r = radius * scale;
-            dot.Size = new System.Numerics.Vector2((float)(r * 2 * k));
-            dot.Offset = new System.Numerics.Vector3((float)((p.X - r) * k), (float)((p.Y - r) * k), 0);
-            dot.Opacity = (float)alpha;
-            dot.IsVisible = true;
-        }
-        for (int i = n; i < _flakeDotsShown; i++) _flakeDots[i].IsVisible = false;
-        _flakeDotsShown = n;
-        if (!layer.IsVisible) layer.IsVisible = true;
-        return true;
-    }
-
-    private int _flakeDotsShown;
-
-    /// <summary>The flakes on the card away at once (only if they were ever made: no composition is set up for this).</summary>
-    private void HideIslandFlakes()
-    {
-        if (_flakeLayer != null) _flakeLayer.IsVisible = false;
-        for (int i = 0; i < _flakeDotsShown; i++) _flakeDots[i].IsVisible = false;
-        _flakeDotsShown = 0;
     }
 }

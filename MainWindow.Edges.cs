@@ -521,12 +521,12 @@ public partial class MainWindow
         {
             if (_mode is Mode.Expanded) { _pinnedOpen = false; SetMode(Mode.Compact); }
             Root.IsHitTestVisible = false;
-            Fade(Root, 0, 120, 0);
+            FadeIsland(0, 120);
         }
         else if (!_fullscreenHidden)
         {
             Root.IsHitTestVisible = true;
-            Fade(Root, _yield.Yielding ? 0.12 : 1, 200, 0);
+            FadeIsland(_yield.Yielding ? 0.12 : 1, 200);
         }
     }
 

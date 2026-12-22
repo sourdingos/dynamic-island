@@ -69,13 +69,13 @@ public partial class MainWindow
         Release();
         Unsquish(0);
         ClickThrough(true);
-        Fade(Root, 0.12, 150, 0);
+        FadeIsland(0.12, 150);
     }
 
     private void StopYield(bool reopen)
     {
         ClickThrough(false);
-        if (!_fullscreenHidden) Fade(Root, 1, 180, 0);
+        if (!_fullscreenHidden) FadeIsland(1, 180);
         // the cursor rests on it: carry on as if it had just come over it (it may open on hover)
         if (reopen) Island_MouseEnter(Island, null!);
     }
