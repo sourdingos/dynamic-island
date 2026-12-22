@@ -2,5 +2,20 @@
 param([string]$part, [int]$width = 900)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
+if ($part -eq 'likepage') {
+  # a program made as Yandex Music's own is (Electron), with our made-up page in it
+  $e = "$env:TEMP\electron"; $app = "$env:TEMP\atoll-like-program"
+  New-Item -ItemType Directory -Force $e | Out-Null
+  npm install electron --prefix $e --no-fund --no-audit 2>&1 | Select-Object -Last 2
+  Copy-Item "$e\node_modules\electron\dist" $app -Recurse
+  Rename-Item "$app\electron.exe" 'Яндекс Музыка.exe'
+  New-Item -ItemType Directory -Force "$app\resources\app" | Out-Null
+  '{"name":"player","main":"main.js"}' | Set-Content "$app\resources\app\package.json"
+  @'
+const { app, BrowserWindow } = require('electron');
+app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height: 700, autoHideMenuBar: true }).loadFile(process.env.LIKE_PAGE));
+'@ | Set-Content "$app\resources\app\main.js"
+  Get-ChildItem $app -Filter *.exe | ForEach-Object Name
+}
 Selftest 'own' 330 @("$pwd\own", $part)
 Get-ChildItem "$pwd\own" -Filter *.png | Sort-Object Name | ForEach-Object { Show $_.FullName $_.BaseName $width }

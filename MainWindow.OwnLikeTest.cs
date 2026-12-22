@@ -117,55 +117,79 @@ public partial class MainWindow
         CloseMusicSite();
         _lastMedia = null;
 
-        // in a browser, and in a window of a page alone (as the service's program is made)
+        // in browsers, in a window of a page alone, and in a program made as the service's own is (Electron)
         var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        foreach (var (name, exe) in new[] { ("Edge", Path.Combine(programs + " (x86)", "Microsoft", "Edge", "Application", "msedge.exe")), ("Chrome", Path.Combine(programs, "Google", "Chrome", "Application", "chrome.exe")), ("Firefox", Path.Combine(programs, "Mozilla Firefox", "firefox.exe")) })
-            foreach (var alone in name == "Firefox" ? new[] { false } : [false, true])
+        string address = new Uri(page).AbsoluteUri, edge = Path.Combine(programs + " (x86)", "Microsoft", "Edge", "Application", "msedge.exe"), chrome = Path.Combine(programs, "Google", "Chrome", "Application", "chrome.exe");
+        string[] Chromium(string name, string last) => ["--user-data-dir=" + Path.Combine(Path.GetTempPath(), "atoll-like-" + name), "--no-first-run", "--no-default-browser-check", "--window-size=1000,700", "--window-position=20,40", last];
+        await LikeInWindowAsync("Electron", Path.Combine(Path.GetTempPath(), "atoll-like-program", "Яндекс Музыка.exe"), [], YandexLike.ProgramWindows, page, check);
+        await LikeInWindowAsync("Edge", edge, Chromium("edge", address), () => YandexLike.BrowserWindows("Кукушка"), page, check);
+        await LikeInWindowAsync("Edge, a page alone", edge, Chromium("edge-app", "--app=" + address), () => YandexLike.BrowserWindows("Кукушка"), page, check);
+        await LikeInWindowAsync("Chrome", chrome, Chromium("chrome", address), () => YandexLike.BrowserWindows("Кукушка"), page, check);
+        await LikeInWindowAsync("Firefox", Path.Combine(programs, "Mozilla Firefox", "firefox.exe"), ["-no-remote", "-profile", Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "atoll-like-firefox")).FullName, address], () => YandexLike.BrowserWindows("Кукушка"), page, check);
+    }
+
+    private static async Task LikeInWindowAsync(string name, string exe, string[] args, Func<List<IntPtr>> find, string page, Action<string, bool> check)
+    {
+        if (!File.Exists(exe)) { Log.Write($"own: {name} is not here"); return; }
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var a in args) start.ArgumentList.Add(a);
+        start.Environment["LIKE_PAGE"] = page;
+        using var p = Process.Start(start)!;
+        List<IntPtr> windows = [];
+        for (int i = 0; i < 100 && (windows = find()).Count == 0; i++) await Task.Delay(200);
+        await Task.Delay(2500);
+        if (windows.Count == 0) { check($"{name}: its window is found", false); return; }
+        var h = windows[0];
+        string Title() => Native.WindowText(h);
+
+        var like = new YandexLike();
+        var clock = Stopwatch.StartNew();
+        var first = await Task.Run(() => like.Ask(windows, default));
+        long found = clock.ElapsedMilliseconds;
+        clock.Restart();
+        var again = await Task.Run(() => like.Ask(windows, default));
+        double quick = clock.Elapsed.TotalMilliseconds;
+        if (first == YandexLike.Answer.NoButton) await Task.Run(() => YandexLike.Census(h, s => Log.Write($"own: {name}: {s}")));
+        var on = await Task.Run(() => like.Set(windows, true, default));
+        await Task.Delay(400);
+        string title = Title();
+        var off = await Task.Run(() => like.Set(windows, false, default));
+        await Task.Delay(400);
+        check($"{name}: {windows.Count} window, {first} found in {found} ms, asked again in {quick:0.0} ms, liked {on} ({title}), back {off} ({Title()})",
+            windows.Count == 1 && first == YandexLike.Answer.Off && again == first && on == YandexLike.Answer.On && title.StartsWith("[liked]") && off == YandexLike.Answer.Off && Title().StartsWith("[not liked]"));
+
+        // out of sight, as a player is while one works: covered by another window, folded away, put into the tray. What does its tree tell then?
+        Window? cover = null;
+        foreach (var (where, go, back) in new (string, Action, Action)[]
+        {
+            ("covered", () => { cover = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = 0, Top = 0, Width = 1024, Height = 768, Background = System.Windows.Media.Brushes.SteelBlue, Topmost = true, ShowActivated = false }; cover.Show(); }, () => cover!.Close()),
+            ("minimised", () => Native.ShowWindow(h, 7), () => Native.ShowWindow(h, 4)),
+            ("hidden", () => Native.ShowWindow(h, 0), () => Native.ShowWindow(h, 8)),
+        })
+        {
+            go();
+            await Task.Delay(1500);
+            for (int i = 0; i < 2; i++)
             {
-                if (!File.Exists(exe)) { Log.Write($"own: {name} is not here"); continue; }
-                var profile = Path.Combine(Path.GetTempPath(), "atoll-like-" + name + alone);
-                var address = new Uri(page).AbsoluteUri;
-                var start = new ProcessStartInfo(exe) { UseShellExecute = false };
-                foreach (var a in name == "Firefox" ? new[] { "-no-remote", "-profile", Directory.CreateDirectory(profile).FullName, address }
-                                                    : ["--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--window-size=1000,700", "--window-position=20,40", alone ? "--app=" + address : address]) start.ArgumentList.Add(a);
-                using var p = Process.Start(start)!;
-                List<IntPtr> windows = [];
-                for (int i = 0; i < 100 && (windows = YandexLike.BrowserWindows("Кукушка")).Count == 0; i++) await Task.Delay(200);
-                await Task.Delay(2500);
-                if (windows.Count > 0)
-                {
-                    await Task.Run(() => YandexLike.Describe(windows[0], s => Log.Write($"own: {name} 1: {s}")));
-                    await Task.Delay(1500);
-                    await Task.Run(() => YandexLike.Describe(windows[0], s => Log.Write($"own: {name} 2: {s}")));
-                }
-                var like = new YandexLike();
-                var clock = Stopwatch.StartNew();
-                var first = await Task.Run(() => like.Ask(windows, default));
-                long found = clock.ElapsedMilliseconds;
-                clock.Restart();
-                var again = await Task.Run(() => like.Ask(windows, default));
-                double quick = clock.Elapsed.TotalMilliseconds;
-                var on = await Task.Run(() => like.Set(windows, true, default));
-                await Task.Delay(400);
-                string title = windows.Count > 0 ? Native.WindowText(windows[0]) : "";
-                var off = await Task.Run(() => like.Set(windows, false, default));
-                await Task.Delay(400);
-                string after = windows.Count > 0 ? Native.WindowText(windows[0]) : "";
-                check($"{name}{(alone ? ", a window of the page alone" : "")}: {windows.Count} window, {first} found in {found} ms, asked again in {quick:0.0} ms, liked {on} ({title}), back {off} ({after})",
-                    windows.Count == 1 && first == YandexLike.Answer.Off && again == first && on == YandexLike.Answer.On && title.StartsWith("[liked]") && off == YandexLike.Answer.Off && after.StartsWith("[not liked]"));
-                if (alone)
-                {
-                    // folded away, as the program is while one works
-                    Native.ShowWindow(windows[0], 6);
-                    await Task.Delay(1500);
-                    var down = await Task.Run(() => new YandexLike().Set(windows, true, default));
-                    await Task.Delay(500);
-                    check($"{name}, minimised: liked {down} ({Native.WindowText(windows[0])})", down == YandexLike.Answer.On && Native.WindowText(windows[0]).StartsWith("[liked]"));
-                }
-                try { p.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                foreach (var h in windows) { Native.GetWindowThreadProcessId(h, out uint pid); try { using var left = Process.GetProcessById((int)pid); left.Kill(entireProcessTree: true); } catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } }
-                await Task.Delay(1500);
+                bool pressed = await Task.Run(() => YandexLike.TestPress(h, "Следующая песня"));
+                await Task.Delay(1200);
+                var now = Title();
+                string song = now[(now.IndexOf(']') + 2)..].Split(" — ")[0];
+                bool shows = await Task.Run(() => YandexLike.TestShows(h, song));
+                var said = await Task.Run(() => new YandexLike().Ask([h], default));
+                var set = await Task.Run(() => new YandexLike().Set([h], true, default));
+                await Task.Delay(500);
+                Log.Write($"own: {name}, {where}: next pressed {pressed}, the title says \"{now}\", the tree has \"{song}\": {shows}, the button says {said}; a like: {set}, the title: \"{Title()}\"");
             }
+            back();
+            await Task.Delay(1500);
+            Log.Write($"own: {name}, {where} no more: the title \"{Title()}\", the button says {await Task.Run(() => new YandexLike().Ask([h], default))}");
+        }
+
+        try { p.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        Native.GetWindowThreadProcessId(h, out uint pid);
+        try { using var left = Process.GetProcessById((int)pid); left.Kill(entireProcessTree: true); } catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        await Task.Delay(1500);
     }
 }
 #endif

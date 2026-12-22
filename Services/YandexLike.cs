@@ -41,7 +41,6 @@ public sealed class YandexLike
     [DllImport("oleacc.dll")] private static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAccessible? found);
     [DllImport("oleacc.dll")] private static extern int AccessibleChildren(IAccessible of, int from, int count, [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 2)] object[] children, out int got);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
-    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
 
     // the button found last: asked again without looking through the page, as long as it answers
     private IAccessible? _button;
@@ -86,21 +85,18 @@ public sealed class YandexLike
     {
         if (_button != null && windows.Contains(_of) && NameOf(_button) is { } still && Names.Contains(still)) return _button;
         Forget();
-        // a browser builds its tree of a page only once it is asked: the first answer may be empty
         var clock = Stopwatch.StartNew();
-        do
+        for (bool woken = false; ; woken = true)
         {
             foreach (var w in windows)
             {
                 if (stop.IsCancellationRequested) return null;
-                if (SearchIn(w, stop) is not { } found) continue;
+                if (SearchIn(w, stop) is not { } found) { if (!woken) Wake(w); continue; }
                 (_button, _of) = (found, w);
                 return found;
             }
-            if (windows.Count == 0 || stop.WaitHandle.WaitOne(350)) return null;
+            if (windows.Count == 0 || clock.ElapsedMilliseconds > 3500 || stop.WaitHandle.WaitOne(350)) return null;
         }
-        while (clock.ElapsedMilliseconds < 3500);
-        return null;
     }
 
     private Answer StateOf(IAccessible b)
@@ -123,10 +119,8 @@ public sealed class YandexLike
     {
         // the page's own surface inside a Chromium window (Yandex Music's program, Chrome, Edge, Yandex Browser…); Firefox: the window itself
         var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
-        var of = page != IntPtr.Zero ? page : window;
-        SendMessageTimeout(of, 0x003D /* WM_GETOBJECT */, IntPtr.Zero, 1, 0x2 /* not while it hangs */, 500, out _);   // "a screen reader is here", as Chromium understands it
         var iid = typeof(IAccessible).GUID;
-        if (AccessibleObjectFromWindow(of, Client, ref iid, out var root) != 0 || root == null) return null;
+        if (AccessibleObjectFromWindow(page != IntPtr.Zero ? page : window, Client, ref iid, out var root) != 0 || root == null) return null;
         Native.GetWindowRect(window, out var r);
         int low = r.Bottom - Math.Max(150, (r.Bottom - r.Top) / 5);
 
@@ -165,7 +159,68 @@ public sealed class YandexLike
         static void Free(IAccessible? a) { if (a != null) try { Marshal.ReleaseComObject(a); } catch (ArgumentException) { } }
     }
 
+    /// <summary>
+    /// A Chromium window tells of its frame at once, of the page in it only after it was asked by Windows' newer way (UI
+    /// Automation): one question by it, then the page is there in a moment, for the older and quicker way as well.
+    /// </summary>
+    private static void Wake(IntPtr window)
+    {
+        try
+        {
+            System.Windows.Automation.AutomationElement.FromHandle(window)?.FindFirst(System.Windows.Automation.TreeScope.Descendants,
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty, Names[0]));
+        }
+        catch (Exception e) when (e is COMException or System.Windows.Automation.ElementNotAvailableException or ArgumentException or InvalidOperationException or TimeoutException) { /* gone, or doesn't answer */ }
+    }
+
 #if DEBUG
+    /// <summary>Tests: a button of the page pressed by its name, as a hand would: is the page's player told of another song?</summary>
+    internal static bool TestPress(IntPtr window, string name)
+    {
+        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
+        foreach (var part in Parts(page != IntPtr.Zero ? page : window))
+            if (NameOf(part) == name) { part.accDoDefaultAction(0); return true; }
+        return false;
+    }
+
+    /// <summary>Tests: is there a text with exactly these words in the page, as its tree is now?</summary>
+    internal static bool TestShows(IntPtr window, string text)
+    {
+        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
+        return Parts(page != IntPtr.Zero ? page : window).Any(part => NameOf(part) == text);
+    }
+
+    private static IEnumerable<IAccessible> Parts(IntPtr of)
+    {
+        var iid = typeof(IAccessible).GUID;
+        if (AccessibleObjectFromWindow(of, Client, ref iid, out var root) != 0 || root == null) yield break;
+        var todo = new Stack<IAccessible>([root]);
+        for (int seen = 0; todo.Count > 0 && seen < 12000; seen++)
+        {
+            var part = todo.Pop();
+            yield return part;
+            object[] kids = [];
+            int got = 0;
+            try { int n = part.accChildCount; if (n > 0) { kids = new object[Math.Min(n, 2000)]; AccessibleChildren(part, 0, kids.Length, kids, out got); } }
+            catch (COMException) { }
+            for (int i = 0; i < got; i++) if (kids[i] is IAccessible c) todo.Push(c);
+        }
+    }
+
+    /// <summary>Tests: all of a window's tree in a few words: how many parts of which role, and its pages.</summary>
+    internal static void Census(IntPtr window, Action<string> say)
+    {
+        var roles = new Dictionary<int, int>();
+        foreach (var part in Parts(window))
+        {
+            int role = 0, n = 0;
+            try { role = part.get_accRole(0) as int? ?? 0; n = part.accChildCount; } catch (COMException) { }
+            roles[role] = roles.GetValueOrDefault(role) + 1;
+            if (role == 15) say($"a page \"{NameOf(part)}\" with {n} parts");
+        }
+        say("roles: " + string.Join(", ", roles.OrderByDescending(r => r.Value).Select(r => $"{r.Key}×{r.Value}")));
+    }
+
     /// <summary>Tests: what a window tells of itself: its own windows, and the first parts of its tree by both of Windows' ways.</summary>
     internal static void Describe(IntPtr window, Action<string> say)
     {

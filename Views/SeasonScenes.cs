@@ -124,14 +124,14 @@ public sealed partial class SeasonView
         for (int layer = 0; layer < 3; layer++)
         {
             var c = Palette[layer % Palette.Length];
-            double y0 = h - room * (0.30 + 0.16 * (2 - layer)), amp = room * (0.12 + 0.55 * swell) * (1 - 0.18 * layer), len = Math.Max(90, w * (0.42 - 0.08 * layer)), go = _t * (1.1 + 0.5 * layer);
+            double y0 = h - room * (0.30 + 0.16 * (2 - layer)), amp = room * (0.12 + 0.55 * swell) * (1 - 0.18 * layer), len = Math.Max(120, w * (0.50 - 0.09 * layer)), go = _t * (1.1 + 0.5 * layer);
             var g = new StreamGeometry();
             using (var ctx = g.Open())
             {
                 ctx.BeginFigure(new Point(0, h + 2), true, true);
-                for (double x = 0; x <= w + 7; x += 7)
-                    ctx.LineTo(new Point(x, y0 - amp * (0.62 * Math.Sin(x / len * Math.Tau + go + layer * 2.1) + 0.38 * Math.Sin(x / len * Math.Tau * 2.3 - go * 1.4 + layer))), true, true);
-                ctx.LineTo(new Point(w + 7, h + 2), true, true);
+                for (double x = 0; x <= w + 4; x += 4)
+                    ctx.LineTo(new Point(x, y0 - amp * (0.7 * Math.Sin(x / len * Math.Tau + go + layer * 2.1) + 0.3 * Math.Sin(x / len * Math.Tau * 1.8 - go * 1.4 + layer))), true, true);
+                ctx.LineTo(new Point(w + 4, h + 2), true, true);
             }
             g.Freeze();
             dc.DrawGeometry(Tone(c, Compact ? 0.42 : 0.30), Line(Between(c, Colors.White, 0.35), 0.75, 1.1), g);
@@ -141,35 +141,36 @@ public sealed partial class SeasonView
     // ---------------------------------------------------------------- the northern lights
 
     private static readonly Color[] Lights = [C(0x4C, 0xFF, 0xA8), C(0x4C, 0xD2, 0xFF), C(0xB4, 0x7C, 0xFF)];
-    private static readonly Brush[] Curtains = Lights.Select(c =>
+    private const int RaySteps = 10;
+    /// <summary>A ray of each colour in ten strengths: green at its foot, turning to the colour above it, and gone at the top.</summary>
+    private static readonly Brush[][] Rays = Lights.Select(c => Enumerable.Range(1, RaySteps).Select(i =>
     {
-        var g = new LinearGradientBrush([new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0), new GradientStop(Color.FromArgb(0x78, c.R, c.G, c.B), 0.62), new GradientStop(Color.FromArgb(0xB4, c.R, c.G, c.B), 0.9), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1)], 90);
+        double k = i / (double)RaySteps;
+        var foot = Lights[0];
+        Color A(Color of, double a) => Color.FromArgb((byte)(a * k * 255), of.R, of.G, of.B);
+        var g = new LinearGradientBrush([new GradientStop(A(c, 0), 0), new GradientStop(A(c, 0.30), 0.45), new GradientStop(A(Between(c, foot, 0.5), 0.62), 0.82), new GradientStop(A(foot, 0.80), 0.93), new GradientStop(A(foot, 0), 1)], 90);
         g.Freeze();
         return (Brush)g;
-    }).ToArray();
+    }).ToArray()).ToArray();
 
     private void DrawAurora(DrawingContext dc, double w, double h)
     {
         dc.DrawRectangle(Sky(Color.FromArgb(0x60, 0x06, 0x1A, 0x2E), Color.FromArgb(0x90, 0x04, 0x10, 0x1C)), null, new Rect(0, 0, w, h));
         foreach (var s in _motes)
             dc.DrawEllipse(Tone(Colors.White, 0.2 + 0.6 * Wave(_t * s.Pace + s.Phase)), null, new Point(s.X * w, s.Y * h * 0.7), 0.7, 0.7);
-        double tall = Compact ? h * 1.1 : Math.Min(h * 0.55, 260);
-        for (int i = 2; i >= 0; i--)
+        double tall = Compact ? h * 1.25 : Math.Min(h * 0.62, 300), wide = Compact ? 5 : 7, across = Math.Max(w, 200);
+        for (int i = 2; i >= 1; i--)
         {
-            // a curtain: its lower hem waves, its folds slide along it
-            double low(double x) => h * (Compact ? 0.98 : 0.52 + 0.10 * i) + tall * 0.16 * Math.Sin(x / w * 5.2 + _t * (0.32 + 0.07 * i) + i * 2) + tall * 0.07 * Math.Sin(x / w * 13 - _t * 0.5 + i);
-            double high(double x) => low(x) - tall * (0.75 + 0.25 * Math.Sin(x / w * 7 + _t * 0.4 + i * 1.3));
-            var g = new StreamGeometry();
-            using (var c = g.Open())
+            // a curtain hangs in folds: rays side by side, their foot on a waving line, their light running along it
+            for (double x = 0; x < w; x += wide)
             {
-                c.BeginFigure(new Point(0, low(0)), true, true);
-                for (double x = 12; x < w + 12; x += 12) c.LineTo(new Point(x, low(x)), true, true);
-                for (double x = w + 12; x >= -1; x -= 12) c.LineTo(new Point(x, high(x)), true, true);
+                double u = x / across, foot = h * (Compact ? 0.98 : i == 2 ? 0.52 : 0.72) + tall * (0.13 * Math.Sin(u * 5.2 + _t * (0.30 + 0.06 * i) + i * 2) + 0.05 * Math.Sin(u * 13 - _t * 0.45 + i));
+                double glow = Wave(u * 6 - _t * 0.35 + i * 2.2) * (0.55 + 0.45 * Math.Sin(u * 41 + _t * 1.1 + i)) * (0.7 + 0.3 * Math.Sin(u * 97 - _t * 0.8));
+                int step = (int)Math.Round(Math.Clamp(0.18 + 0.82 * glow, 0, 1) * RaySteps);
+                if (step == 0) continue;
+                double up = tall * (0.55 + 0.45 * Wave(u * 9 + _t * 0.5 + i));
+                dc.DrawRectangle(Rays[i][step - 1], null, new Rect(x, foot - up, wide + 0.6, up));
             }
-            g.Freeze();
-            dc.PushOpacity(0.55 + 0.35 * Wave(_t * 0.35 + i * 2.2));
-            dc.DrawGeometry(Curtains[i], null, g);
-            dc.Pop();
         }
     }
 
@@ -343,21 +344,21 @@ public sealed partial class SeasonView
     // ---------------------------------------------------------------- a neon horizon
 
     private static readonly Brush Sun = Sky(C(0xFF, 0xE0, 0x5A), C(0xFF, 0x3C, 0xA0));
-    private static readonly Brush[] SunBands = [B(0xFF, 0x10, 0x06, 0x24)];
+    private static readonly Brush SunBand = B(0xFF, 0x3A, 0x0C, 0x50);
 
     private void DrawSynth(DrawingContext dc, double w, double h)
     {
         double horizon = Compact ? h * 0.42 : h - Math.Clamp(h * 0.26, 46, 120);
         dc.DrawRectangle(Sky(Color.FromArgb(0x30, 0x28, 0x0A, 0x50), Color.FromArgb(0xA0, 0x50, 0x0F, 0x64)), null, new Rect(0, 0, w, horizon));
         double r = Compact ? 13 : Math.Clamp(h * 0.12, 26, 54);
-        var sun = new Point(w * 0.78, horizon - r * 0.28);
+        var sun = new Point(w * 0.78, horizon - r * 0.46);
         dc.DrawEllipse(Light1(C(0xFF, 0x50, 0xA0), 0.5), null, sun, r * 2.6, r * 2.6);
         dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, horizon)));
         dc.DrawEllipse(Sun, null, sun, r, r);
         for (int i = 0; i < 5; i++)
         {
-            double y = sun.Y + r * (0.05 + 0.2 * i), thick = r * (0.03 + 0.022 * i);
-            dc.DrawRectangle(SunBands[0], null, new Rect(sun.X - r, y, r * 2, thick));
+            double y = sun.Y + r * (-0.16 + 0.15 * i), thick = r * (0.022 + 0.018 * i);
+            dc.DrawRectangle(SunBand, null, new Rect(sun.X - r, y, r * 2, thick));
         }
         dc.Pop();
         // the floor, coming nearer
@@ -487,7 +488,7 @@ public sealed partial class SeasonView
         const string all = "0123456789ABCDEFXYZЖЯФЦЭЮ<>+*=/#$";
         var rnd = new Random(8);
         var face = new Typeface("Consolas");
-        return _signs = Enumerable.Range(0, 7).Select(_ =>
+        return _signs = Enumerable.Range(0, 11).Select(_ =>
         {
             const int n = 15;
             var v = new DrawingVisual();
@@ -511,12 +512,12 @@ public sealed partial class SeasonView
         var signs = Signs();
         double k = Compact ? 0.62 : 1, step = 15 * k, tall = 225 * k;
         int columns = Math.Min((int)(w / step) + 1, _motes.Length);
-        dc.PushOpacity(Compact ? 0.62 : 0.5);
+        dc.PushOpacity(0.72);
         for (int i = 0; i < columns; i++)
         {
             var m = _motes[i];
             double y = Frac(m.Y + _t * 0.10 * m.Pace * (Compact ? 1 : 1.2)) * (h + tall) - tall;
-            dc.DrawImage(signs[i % signs.Length], new Rect(i * step, y, 14 * k, tall));
+            dc.DrawImage(signs[(i * 4 + i / signs.Length) % signs.Length], new Rect(i * step, y, 14 * k, tall));
         }
         dc.Pop();
     }
