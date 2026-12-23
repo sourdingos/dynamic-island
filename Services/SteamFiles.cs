@@ -68,7 +68,31 @@ public static class SteamFiles
                 try { if (Manifest(File.ReadAllText(file), library) is { } g) games[g.AppId] = g; }
                 catch (IOException) { /* Steam is writing it: next time */ }
         }
-        return [.. games.Values];
+        // Steam sells programs too: only its own list tells them from games
+        var known = NamesOf(root, games.Keys);
+        return [.. games.Values.Where(g => IsGame(known.GetValueOrDefault(g.AppId).Kind))];
+    }
+
+    /// <summary>A game, a demo of one, or something Steam says nothing of.</summary>
+    internal static bool IsGame(string? kind) => kind is null or "" || kind.Equals("game", StringComparison.OrdinalIgnoreCase) || kind.Equals("demo", StringComparison.OrdinalIgnoreCase) || kind.Equals("beta", StringComparison.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<string, (string Name, string Kind)> Known = [];
+
+    /// <summary>Names and kinds from appinfo.vdf. The file is large: each program is looked up in it once.</summary>
+    private static Dictionary<string, (string Name, string Kind)> NamesOf(string root, IEnumerable<string> ids)
+    {
+        lock (Known)
+        {
+            var unknown = ids.Where(id => !Known.ContainsKey(id)).ToHashSet();
+            var info = Path.Combine(root, "appcache", "appinfo.vdf");
+            if (unknown.Count > 0 && File.Exists(info))
+            {
+                using var s = new FileStream(info, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
+                var found = Vdf.AppNames(s, unknown);
+                foreach (var id in unknown) Known[id] = found.GetValueOrDefault(id, ("", ""));
+            }
+            return new(Known);
+        }
     }
 
     /// <summary>The file with the hours: of the player signed in now, or of the one who was here last.</summary>
@@ -90,19 +114,13 @@ public static class SteamFiles
     {
         if (HoursFile(root) is not { } file) return null;
         var hours = Hours(ReadShared(file));
-        var names = new Dictionary<string, (string Name, string Kind)>();
-        var info = Path.Combine(root, "appcache", "appinfo.vdf");
-        if (File.Exists(info))
-        {
-            using var s = new FileStream(info, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            names = Vdf.AppNames(s, hours.Select(h => h.AppId).ToHashSet());
-        }
+        var names = NamesOf(root, hours.Select(h => h.AppId));
         var here = Games(root).ToDictionary(g => g.AppId, g => g.Name);
         var all = new List<(Played, string)>();
         foreach (var h in hours)
         {
             var (name, kind) = names.GetValueOrDefault(h.AppId);
-            if (kind is { Length: > 0 } && !kind.Equals("game", StringComparison.OrdinalIgnoreCase) && !kind.Equals("demo", StringComparison.OrdinalIgnoreCase) && !kind.Equals("beta", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsGame(kind)) continue;
             if (string.IsNullOrEmpty(name)) name = here.GetValueOrDefault(h.AppId, "");
             if (name.Length > 0) all.Add((h, name));   // one without a name says nothing to anybody
         }

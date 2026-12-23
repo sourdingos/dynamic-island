@@ -165,14 +165,15 @@ public partial class MainWindow
         double seenFrom = sameOrder ? _shelfScroll?.VerticalOffset ?? 0 : 0;
         _shelfHost.Children.Clear();
         string filter = _funFilter[GamesOpen ? "games" : "manga"];
-        var all = GamesOpen ? Games.Show(filter, _funWords).ConvertAll(OnShelfOf) : Mangas.Show(filter, _funWords).ConvertAll(OnShelfOf);
+        // only those that are seen are made (a title that is seen may bring its cover from the internet)
+        List<(string Id, Func<OnShelf> Make)> all = GamesOpen ? Games.Show(filter, _funWords).ConvertAll(g => (g.Id, (Func<OnShelf>)(() => OnShelfOf(g)))) : Mangas.Show(filter, _funWords).ConvertAll(m => (m.Id, (Func<OnShelf>)(() => OnShelfOf(m))));
         if (sameOrder) all = [.. all.OrderBy(c => _shelfOrder.IndexOf(c.Id) is >= 0 and var at ? at : int.MaxValue)];
         _shelfOrder = all.ConvertAll(c => c.Id);
         _shelfHost.Children.Add(ShelfFilters(filter));
         if (all.Count == 0) { _shelfHost.Children.Add(EmptyShelf(filter)); Remeasure(); return; }
         int most = _funRows * ShelfColumns;
         var rows = new WrapPanel { Margin = new Thickness(0, 0, -8, 0) };
-        foreach (var c in all.Take(most)) rows.Children.Add(ShelfCover(c));
+        foreach (var c in all.Take(most)) rows.Children.Add(ShelfCover(c.Make()));
         var inside = new StackPanel { Children = { rows } };
         if (all.Count > most)
             inside.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8), Child = NoteLink(L.F("Показать ещё ({0})", all.Count - most), () => { _funRows += ShelfRows * 2; FillShelf(sameOrder: true); }) });

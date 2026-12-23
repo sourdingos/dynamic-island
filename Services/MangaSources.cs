@@ -116,13 +116,16 @@ public sealed class MangaSources : IDisposable
     public sealed record Answer(List<MangaFound> Found, List<string> Silent);
 
     /// <summary>All the catalogues at once. A few seconds at the most: who is late is left out.</summary>
-    public async Task<Answer> SearchAsync(string words, CancellationToken stop)
+    public async Task<Answer> SearchAsync(string words, CancellationToken asked)
     {
         var silent = new List<string>();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(asked);
+        limit.CancelAfter(TimeSpan.FromSeconds(9));
+        var stop = limit.Token;
         async Task<List<MangaFound>> Try(string name, Func<Task<List<MangaFound>>> ask)
         {
             try { return await ask(); }
-            catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException || !asked.IsCancellationRequested)
             {
                 Log.Write($"manga: search: {name}: {ex.GetType().Name}: {ex.Message}");
                 lock (silent) silent.Add(name);

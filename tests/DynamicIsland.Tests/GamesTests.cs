@@ -139,6 +139,25 @@ public class GamesTests
         Assert.Empty(Vdf.AppNames(new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8]), new HashSet<string> { "1" }));
     }
 
+    [Fact]
+    public void A_whole_Steam_folder()
+    {
+        var root = Tmp();
+        string Put(string path, string text) { var f = Path.Combine(root, path); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); return f; }
+        string App(string id, string name) => $$"""  "AppState" { "appid" "{{id}}" "name" "{{name}}" "installdir" "{{name}}" }  """;
+        Put("steamapps/appmanifest_9001.acf", App("9001", "Real Game")); Put("steamapps/appmanifest_9002.acf", App("9002", "Paint Program")); Put("steamapps/appmanifest_9003.acf", App("9003", "Unheard Of"));
+        Directory.CreateDirectory(Path.Combine(root, "appcache"));
+        File.WriteAllBytes(Path.Combine(root, "appcache", "appinfo.vdf"), AppInfo(0x07564429, (9001, "Real Game", "game"), (9002, "Paint Program", "Application"), (9004, "Not Installed", "Game")));
+        Put("userdata/77/config/localconfig.vdf", """  "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" { "9001" { "Playtime" "60" } "9002" { "Playtime" "500" } "9003" { "Playtime" "5" } "9004" { "Playtime" "90" } "9005" { "Playtime" "7" } } } } } }  """);
+        Assert.Equal(["Real Game", "Unheard Of"], SteamFiles.Games(root).Select(g => g.Name).Order());
+        // with hours: the one that isn't installed too, by the name in Steam's list; one without a name at all is left out
+        Assert.Equal(["Not Installed 90", "Real Game 60", "Unheard Of 5"], SteamFiles.PlayedGames(root)!.Select(p => $"{p.Name} {p.Played.Minutes}").Order());
+        Put("appcache/librarycache/9001/abc/library_600x900.jpg", "x"); Put("appcache/librarycache/9003_library_600x900.jpg", "x"); Put("userdata/77/config/grid/9004p.png", "x");
+        Assert.Equal(["library_600x900.jpg", "9003_library_600x900.jpg", "9004p.png"], new[] { "9001", "9003", "9004" }.Select(id => Path.GetFileName(SteamFiles.Cover(root, id))));
+        Assert.Null(SteamFiles.Cover(root, "9005"));
+        Assert.Null(SteamFiles.PlayedGames(Tmp()));
+    }
+
     // ================================================================ other shops
 
     [Fact]
