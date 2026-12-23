@@ -58,6 +58,9 @@ public partial class MainWindow
         Island.IsHitTestVisible = true;
         NoClickOutside = true;
         _pinnedOpen = false;
+        // the camera comes near: letters are drawn as they are designed, not fitted to the points of a small size
+        TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Ideal);
+        TextOptions.SetTextHintingMode(Root, TextHintingMode.Animated);
         PlayMade("", "", "");
         SetMode(Mode.Compact);
         PlaceHand(new Point(0, 420));
@@ -165,6 +168,7 @@ public partial class MainWindow
     private async Task Tap(double after = 0.12)
     {
         _clickedAt = FilmClock.Now;
+        Log.Write($"film: click at {_reel!.Frames / (double)FilmReel.Fps:0.00}");   // heard in the film, softly
         Native.MouseClick();
         await Roll(after);
     }
@@ -188,7 +192,11 @@ public partial class MainWindow
         if (_under?.Content is Visual program) _reel!.Draw(program, On(_under.Left - middle, _under.Top));
         _reel!.Draw(Root, On(-Root.ActualWidth / 2, Top));
         foreach (var card in Application.Current.Windows.OfType<SideToast>())
-            if (card.IsVisible && card.Opacity > 0) _reel.Draw(card, On(card.Left - middle, card.Top));
+        {
+            if (!card.IsVisible || card.Opacity <= 0) continue;
+            TextOptions.SetTextHintingMode(card, TextHintingMode.Animated);
+            _reel.Draw(card, On(card.Left - middle, card.Top));
+        }
         if (_handSeen.Now <= 0.01) return;
         var hand = HandAt;
         double size = 2.3 * FilmReel.K, since = FilmClock.Now - _clickedAt;
