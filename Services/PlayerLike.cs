@@ -169,8 +169,8 @@ public sealed class PlayerLike
         }
         Forget();
         var clock = Stopwatch.StartNew();
-        // Firefox makes its tree of a page seconds after the first question
-        int enough = windows.Any(w => Native.ClassName(w) == Firefox) ? 6500 : 3500;
+        // Firefox makes its tree of a page after the first question, bit by bit: seconds go by
+        int enough = windows.Any(w => Native.ClassName(w) == Firefox) ? 12000 : 3500;
         for (bool woken = false; ; woken = true)
         {
             foreach (var w in windows)

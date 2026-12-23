@@ -13,12 +13,13 @@ public static class YandexLike
 {
     // ---------------------------------------------------------------- the island's own player: the page itself
 
-    // the player's bar at the bottom of the page; the names are the site's own marks for its tests, the label is what a screen reader says
+    // the player's bar at the bottom of the page; the names are the site's own marks for its tests, the label is what a screen
+    // reader says. Without the marks: the last such button with a player's buttons round it, never one of a list's row
     private const string Find = """
-        const bar = document.querySelector('[data-test-id^="PLAYERBAR"]') || document;
         const names = ['Нравится', 'Like'];
-        const like = bar.querySelector('[data-test-id="LIKE_BUTTON"]') || document.querySelector('[data-test-id="LIKE_BUTTON"]')
-          || [...document.querySelectorAll('button[aria-pressed]')].filter(b => names.includes((b.getAttribute('aria-label') || '').trim())).pop();
+        const likes = part => [...part.querySelectorAll('button')].filter(b => b.dataset.testId === 'LIKE_BUTTON' || b.hasAttribute('aria-pressed') && names.includes((b.getAttribute('aria-label') || '').trim()));
+        const player = b => { for (let p = b.parentElement; p && likes(p).length === 1; p = p.parentElement) if (p.querySelectorAll('button').length >= 5) return true; return false; };
+        const like = [...document.querySelectorAll('[data-test-id^="PLAYERBAR"]')].flatMap(likes).pop() || likes(document).filter(player).pop();
         const on = b => (b.getAttribute('aria-pressed') ?? b.getAttribute('aria-checked')) === 'true';
         """;
 

@@ -1,5 +1,7 @@
 # What the things that move cost while the island is folded and left alone (check.yml, "cost"): the processor time of the
 # program and of Windows' own composition (dwm), each in its turn. A machine without a graphics card: there dwm draws by the processor.
+# -part rest: what the island at rest costs without this or that of its own.
+param([string]$part = '')
 $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
 New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
 dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo
@@ -16,6 +18,16 @@ function Cost($name, $more, $lite = 'false') {
   Start-Sleep 4
 }
 $circles = ',"Parts":{"Left":[{"Id":"cpu","Look":"ring"},{"Id":"ram"},{"Id":"net","Look":"graph"},{"Id":"dial"},{"Id":"mic"}],"Right":[{"Id":"volume"},{"Id":"wifi"},{"Id":"date"},{"Id":"timer"},{"Id":"sound"}],"InLeft":[],"InRight":[{"Id":"cputemp"}]}'
+if ($part -eq 'rest') {
+  Cost 'nothing' ''
+  Cost 'no shimmer' ',"Aura":"none"'
+  Cost 'no glass' ',"Glass":false'
+  Cost 'no shimmer, no glass' ',"Aura":"none","Glass":false'
+  Cost 'no shimmer, synth' ',"Aura":"none","Backdrop":"synth"'
+  Cost 'synth' ',"Backdrop":"synth"'
+  Cost 'no shimmer, flow' ',"Aura":"none","Backdrop":"flow"'
+  exit
+}
 Cost 'nothing, light graphics' '' 'true'
 Cost 'nothing' ''
 Cost 'ten circles' $circles

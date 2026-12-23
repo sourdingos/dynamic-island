@@ -46,7 +46,7 @@ public sealed partial class SeasonView
     public double Pace { get; set; } = 1;
 
     /// <summary>Everything in it drifts: ten pictures a second in the folded pill, twenty in the open island are as smooth as thirty.</summary>
-    public bool Slow => _kind is "flow" or "aurora" or "space" or "deep" or "lava" or "forest" or "clouds" && Pace <= 1.3;
+    public bool Slow => _kind is "flow" or "aurora" or "space" or "deep" or "synth" or "lava" or "forest" or "clouds" && Pace <= 1.3;
 
     private double _level;   // …eased: a wave doesn't jump
 

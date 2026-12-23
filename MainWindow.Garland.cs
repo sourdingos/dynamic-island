@@ -76,7 +76,7 @@ public partial class MainWindow
         if (!AtItsSize) { _garlandTimer.Interval = TimeSpan.FromMilliseconds(60); return; }   // back soon after it has got there
         var size = new Size(_w.Target, _h.Target);
         bool anew = size != _garlandSize;
-        KeepSharp(Garland);
+        if (Garland.CacheMode is BitmapCache kept && kept.RenderAtScale != Dpi) kept.RenderAtScale = Dpi;   // on another screen now
         if (anew) { _garlandSize = size; Garland.Corner = RestRadius(size.Height); Garland.Round(size); StretchGarland(); }
         if (!_garlandShown)
         {
@@ -90,12 +90,6 @@ public partial class MainWindow
         _garlandTimer.Interval = TimeSpan.FromMilliseconds(Garland.GlowElsewhere ? 200 : Garland.Moves ? 40 : 100);
         if (Garland.GlowElsewhere) ShowGlows();
         else if (!Garland.Still) Garland.Step(dt * GarlandPace);
-    }
-
-    /// <summary>What is kept as a ready picture is made for the scale of the screen the island is on now.</summary>
-    private void KeepSharp(UIElement e)
-    {
-        if (e.CacheMode is BitmapCache kept && kept.RenderAtScale != Dpi) kept.RenderAtScale = Dpi;
     }
 
     /// <summary>How fast it lives: 0 stands still (light graphics, or chosen so), 1 as it was made. The New Year's garlands know only these two.</summary>

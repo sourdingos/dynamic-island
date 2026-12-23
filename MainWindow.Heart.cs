@@ -99,9 +99,9 @@ public partial class MainWindow
     /// <summary>Away from the island's thread, and given up after a while: another program answers in its own time, or never.</summary>
     private static async Task<PlayerLike.Answer> Aside(Func<CancellationToken, PlayerLike.Answer> ask)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(13));
         var asked = Task.Run(() => ask(stop.Token));
-        return await Task.WhenAny(asked, Task.Delay(9000)) == asked ? await asked : PlayerLike.Answer.NoButton;
+        return await Task.WhenAny(asked, Task.Delay(14000)) == asked ? await asked : PlayerLike.Answer.NoButton;
     }
 
     private async Task<PlayerLike.Answer> LikeInYandexAsync(MediaSnapshot m, bool on)

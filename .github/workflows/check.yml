@@ -11,7 +11,7 @@ on:
         options: [look, speed, sound, part, cost]
         default: look
       part:
-        description: 'which part ("time", "home", "sides"…): see OwnTestAsync'
+        description: 'which part ("time", "home", "sides"…): see OwnTestAsync; for cost: "rest"'
         default: ''
 
 jobs:
@@ -44,4 +44,4 @@ jobs:
       - name: Cost
         if: inputs.what == 'cost'
         shell: pwsh
-        run: ./.github/cost.ps1
+        run: ./.github/cost.ps1 -part "${{ inputs.part }}"
