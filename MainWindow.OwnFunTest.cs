@@ -90,6 +90,16 @@ public partial class MainWindow
         RenderFun();
         await Shot("fun-games");
         check($"a shelf of covers, six in a row ({FindAll<Image>(FunPage).Count(i => i.Source != null)} pictures there)", FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == made.Length);
+        // a long shelf: as after taking all of Steam
+        var many = Enumerable.Range(0, 400).Select(i => new Game { Name = "Игра номер " + i, Shop = "steam", Before = 60 + i, Last = today.AddDays(-30 - i), Cover = _games.Games[i % 3 == 0 ? 0 : 1].Cover }).ToList();
+        _games.Games.AddRange(many);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        RenderFun();
+        FunPage.UpdateLayout();
+        long took = watch.ElapsedMilliseconds;
+        check($"a shelf of {_games.Games.Count} is there in {took} ms, {FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string)} covers of it at first", took < 600 && FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == ShelfRows * ShelfColumns);
+        _games.Games.RemoveAll(many.Contains);
+        RenderFun();
         var filters = FindAll<RadioButton>(_shelfHost!).ToList();
         filters[2].IsChecked = true;
         await Task.Delay(400);

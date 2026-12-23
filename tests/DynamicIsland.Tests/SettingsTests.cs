@@ -26,6 +26,22 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheNewDefaultsAreHandedToAnOlderFileOnce()
+    {
+        File.WriteAllText(Settings.FilePath, """{ "Version": 3, "City": "Казань", "ExpandOnHover": true, "YieldToCursor": true }""");
+        var s = Settings.Load();
+        Assert.Equal(("Казань", false, false), (s.City, s.ExpandOnHover, s.YieldToCursor));
+        // chosen again after that, it stays chosen
+        s.ExpandOnHover = s.YieldToCursor = true;
+        s.Save();
+        s = Settings.Load();
+        Assert.True(s.ExpandOnHover && s.YieldToCursor);
+        File.Delete(Settings.FilePath);
+        s = Settings.Load();
+        Assert.False(s.ExpandOnHover || s.YieldToCursor);
+    }
+
+    [Fact]
     public void AFileHeldAtStartIsNeverWrittenOverWithDefaults()
     {
         var mine = new Settings { City = "Одесса" };

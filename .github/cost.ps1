@@ -1,6 +1,7 @@
 # What the things that move cost while the island is folded and left alone (check.yml, "cost"): the processor time of the
 # program and of Windows' own composition (dwm), each in its turn. A machine without a graphics card: there dwm draws by the processor.
 # -part rest: what the island at rest costs without this or that of its own.
+# -part games: each of the five whole looks in the mood of games.
 param([string]$part = '')
 $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
 New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
@@ -26,6 +27,12 @@ if ($part -eq 'rest') {
   Cost 'synth' ',"Backdrop":"synth"'
   Cost 'flow' ',"Backdrop":"flow"'
   Cost 'the New Year: a garland, snow, flakes over the screen' ',"NewYearMode":"on"'
+  exit
+}
+if ($part -eq 'games') {
+  Cost 'nothing' ''
+  foreach ($l in @('arena', 'runes'), @('dungeon', 'chains'), @('tabletop', 'dice'), @('cellar', 'rats'), @('fairywood', 'mushrooms')) { Cost "the look: $($l[0]), $($l[1])" ",`"Backdrop`":`"$($l[0])`",`"Decor`":`"$($l[1])`"" }
+  Cost 'nothing, once more' ''
   exit
 }
 Cost 'nothing, light graphics' '' 'true'

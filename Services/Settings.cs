@@ -333,6 +333,8 @@ public sealed class Settings
     /// <summary>Header: "hover" = page dots that turn into icons under the cursor, "always" = icons.</summary>
     public string TabIcons { get; set; } = "hover";
     public int Version { get; set; }
+    /// <summary>(own) The build of ours whose defaults have been handed to this file (see Load).</summary>
+    public int OwnVersion { get; set; }
 
     /// <summary>«Итоги дня»: the time in each program is counted (names only, kept on this PC).</summary>
     public bool TrackUsage { get; set; } = true;
@@ -615,7 +617,7 @@ public sealed class Settings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DynamicIsland", "settings.json");
 
-    private const int CurrentVersion = 3;
+    private const int CurrentVersion = 3, CurrentOwn = 6;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
@@ -664,6 +666,14 @@ public sealed class Settings
             s.GlassOpacity = 1;
             s.LiquidWaves = false;
             s.Version = CurrentVersion;
+        }
+        if (s.OwnVersion < CurrentOwn)
+        {
+            // own.6: the island minds its own business until it is clicked. An older file holds the old defaults as if they had been
+            // chosen, so they are changed in it once; what is chosen after that stays.
+            s.ExpandOnHover = false;
+            s.YieldToCursor = false;
+            s.OwnVersion = CurrentOwn;
         }
         return s;
     }
