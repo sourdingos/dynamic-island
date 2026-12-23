@@ -14,6 +14,7 @@ public partial class MainWindow
     private async Task OwnDecorMovesAsync(string folder, Action<string, bool> check)
     {
         _settings.NewYearMode = "off"; _settings.NewYearHats = false; _settings.DecorPace = "";
+        var graphics = _settings.LiteGraphics;
         _settings.LiteGraphics = false;
         _pinnedOpen = false; SetMode(Mode.Compact);
         PlayMade("", "", "");
@@ -94,7 +95,7 @@ public partial class MainWindow
             check($"carried across the screen: the lights are seen all the way {seen}, behind the pill by {lag:0.0} at most", seen && lag < 6);
         }
         wall.Close();
-        _settings.Decor = _settings.DecorPace = ""; _settings.LiteGraphics = null; ApplyGarland();
+        _settings.Decor = _settings.DecorPace = ""; _settings.LiteGraphics = graphics; ApplyGarland();
     }
 
     /// <summary>The screen round the folded pill.</summary>

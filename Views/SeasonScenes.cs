@@ -470,23 +470,27 @@ public sealed partial class SeasonView
     {
         dc.DrawRectangle(Sky(Color.FromArgb(0x50, 0x3C, 0x0A, 0x3C), Color.FromArgb(0x80, 0x5A, 0x14, 0x1E)), null, new Rect(0, 0, w, h));
         int n = Lava.Length;
-        var drops = new (double X, double Y, double R, Color C)[n];
+        // (plain numbers side by side: this is worked out for some twenty thousand points)
+        Span<double> atX = stackalloc double[n], atY = stackalloc double[n], reach = stackalloc double[n], far = stackalloc double[n], red = stackalloc double[n], green = stackalloc double[n], blue = stackalloc double[n];
         for (int i = 0; i < n; i++)
         {
             double p = _t * (0.17 + 0.03 * i) + i * 2.4, r = (Compact ? h * 0.40 : Math.Min(w * 0.085, 48)) * (0.8 + 0.25 * Math.Sin(p * 1.7 + i));
-            drops[i] = (w * (0.08 + 0.84 * (i + 0.5) / n) + r * 0.9 * Math.Sin(p * 0.8), h * (0.5 - 0.52 * Math.Sin(p)), r, Lava[i]);
+            (atX[i], atY[i], reach[i]) = (w * (0.08 + 0.84 * (i + 0.5) / n) + r * 0.9 * Math.Sin(p * 0.8), h * (0.5 - 0.52 * Math.Sin(p)), r * r);
+            (red[i], green[i], blue[i]) = (Lava[i].R, Lava[i].G, Lava[i].B);
         }
         var (pw, ph) = Small(w, h, Compact ? 2.2 : 4);
         double dx = w / (pw - 1), dy = h / (ph - 1);
         for (int y = 0; y < ph; y++)
+        {
+            for (int i = 0; i < n; i++) far[i] = (y * dy - atY[i]) * (y * dy - atY[i]) + 1;
             for (int x = 0; x < pw; x++)
             {
                 double near = 0, all = 0, r = 0, g = 0, b = 0;
-                foreach (var d in drops)
+                for (int i = 0; i < n; i++)
                 {
-                    double ax = x * dx - d.X, ay = y * dy - d.Y, f = d.R * d.R / (ax * ax + ay * ay + 1), k = f * f;
+                    double ax = x * dx - atX[i], f = reach[i] / (ax * ax + far[i]), k = f * f;
                     near += f; all += k;
-                    r += d.C.R * k; g += d.C.G * k; b += d.C.B * k;
+                    r += red[i] * k; g += green[i] * k; b += blue[i] * k;
                 }
                 if (near < 0.42) continue;
                 // the drop itself from 1 on; round it a glow that fades out
@@ -494,6 +498,7 @@ public sealed partial class SeasonView
                 double R = r / all, G = g / all, B = b / all;
                 Add(y * pw + x, R + (255 - R) * lit, G + (255 - G) * lit, B + (255 - B) * lit, a);
             }
+        }
         DrawSmall(dc, w, h);
     }
 

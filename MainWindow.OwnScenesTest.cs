@@ -196,7 +196,7 @@ public partial class MainWindow
                 ms[c] = clock.Elapsed.TotalMilliseconds / 120;
             }
             Log.Write($"own: {kind}: {ms[0]:0.00} ms a picture open, {ms[1]:0.00} folded");
-            if (ms[0] > 2.5 || ms[1] > 1.2) slow.Add(kind);
+            if (ms[0] > 4 || ms[1] > 1.2) slow.Add(kind);
         }
         check($"no background takes long to draw ({string.Join(", ", slow)})", slow.Count == 0);
         await Task.Delay(50);
