@@ -1,6 +1,8 @@
 # Where the processor's time goes (check.yml, "profile"): Windows' own recording of the program's threads, ten seconds each, folded
-# and left alone, behind a full-screen window, with a moving background. The parts of Windows and .NET it was spent in, with what called them.
+# and left alone, after it was opened, behind a full-screen window, with a moving background. The parts of Windows and .NET it was
+# spent in, with what called them.
 param([string]$part = '')
+. "$PSScriptRoot/check.ps1" -only $true 2>$null   # the hand
 $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
 New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
 dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo
@@ -14,37 +16,41 @@ New-Item -ItemType Directory -Force $tool | Out-Null
 using Microsoft.Diagnostics.Tracing.Etlx;
 using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using var log = new TraceLog(TraceLog.CreateFromEventTraceLogFile(args[0]));
-double wall = log.SessionDuration.TotalMilliseconds;
+double wall = log.SessionDuration.TotalMilliseconds;   // (a sample each millisecond)
 foreach (var name in new[] { "DynamicIsland", "dwm" })
 {
     var p = log.Processes.Where(x => x.Name == name).OrderByDescending(x => x.CPUMSec).FirstOrDefault();
     if (p == null) { Console.WriteLine($"  {name}: not there"); continue; }
     Console.WriteLine($"  {name}: {p.CPUMSec / wall * 100:0.0} % of a core");
-    var own = new Dictionary<string, int>(); var under = new Dictionary<string, int>(); var threads = new Dictionary<int, int>();
+    var own = new Dictionary<string, int>(); var under = new Dictionary<string, int>(); var threads = new Dictionary<int, (int N, Dictionary<string, int> In)>();
     int all = 0;
     foreach (var e in p.EventsInProcess)
     {
         if (e is not SampledProfileTraceData s) continue;
         all++;
-        threads[s.ThreadID] = threads.GetValueOrDefault(s.ThreadID) + 1;
+        string at = s.IntructionPointerCodeAddress()?.ModuleName ?? "";
+        if (at.Length == 0) at = "(compiled as it ran)";
+        own[at] = own.GetValueOrDefault(at) + 1;
+        var t = threads.TryGetValue(s.ThreadID, out var had) ? had : (0, new Dictionary<string, int>());
+        t.In[at] = t.In.GetValueOrDefault(at) + 1;
+        threads[s.ThreadID] = (t.N + 1, t.In);
         var seen = new HashSet<string>();
-        bool first = true;
         for (var f = s.CallStack(); f != null; f = f.Caller)
-        {
-            string m = f.CodeAddress.ModuleName;
-            if (m.Length == 0) m = "(compiled as it ran)";
-            if (first) { own[m] = own.GetValueOrDefault(m) + 1; first = false; }
-            if (seen.Add(m)) under[m] = under.GetValueOrDefault(m) + 1;
-        }
+            if (f.CodeAddress.ModuleName is { Length: > 0 } m && seen.Add(m)) under[m] = under.GetValueOrDefault(m) + 1;
     }
     if (all == 0) continue;
-    string Top(Dictionary<string, int> d, int n) => string.Join(", ", d.OrderByDescending(x => x.Value).Take(n).Select(x => $"{x.Key} {x.Value * 100.0 / all:0}%"));
-    Console.WriteLine($"    spent in: {Top(own, 12)}");
-    Console.WriteLine($"    called from: {Top(under, 18)}");
-    Console.WriteLine($"    threads: {string.Join(", ", threads.OrderByDescending(x => x.Value).Take(7).Select(x => $"#{x.Key} {x.Value * 100.0 / all:0}%"))}");
+    string Top(Dictionary<string, int> d, int n, double of) => string.Join(", ", d.OrderByDescending(x => x.Value).Take(n).Select(x => $"{x.Key} {x.Value * 100.0 / of:0}%"));
+    Console.WriteLine($"    spent in: {Top(own, 12, all)}");
+    Console.WriteLine($"    called from: {Top(under, 14, all)}");
+    foreach (var (id, t) in threads.OrderByDescending(x => x.Value.N).Take(6))
+    {
+        var th = p.Threads.FirstOrDefault(x => x.ThreadID == id);
+        Console.WriteLine($"    thread {id} {th?.ThreadInfo} {t.N / wall * 100:0.0} % of a core: {Top(t.In, 5, t.N)}");
+    }
 }
 '@ | Set-Content "$tool\Program.cs"
 dotnet build $tool -c Release -o "$tool\out" -v q -nologo
+$cx = [int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)
 function Record($what) {
   wpr -start CPU -filemode | Out-Null
   Start-Sleep 10
@@ -58,7 +64,14 @@ function Run($name, $more, $lite, [scriptblock]$then) {
   $p = Start-Process "$pwd\ahead\DynamicIsland.exe" -PassThru
   Start-Sleep 45
   Record $name
-  if ($then) { & $then }
+  if ($then) {
+    # opened under the cursor, left again
+    [Hand]::Move($cx, 400); [Hand]::Move($cx, 24, 30); Start-Sleep 4; [Hand]::Move($cx, 740); Start-Sleep 3
+    Record 'opened and folded, three seconds later'
+    Start-Sleep 15
+    Record '…and half a minute later'
+    & $then
+  }
   if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
   Start-Sleep 4
 }
