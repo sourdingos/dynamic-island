@@ -2,7 +2,8 @@
 # and left alone, after it was opened, behind a full-screen window, with a moving background. The parts of Windows and .NET it was
 # spent in, with what called them.
 param([string]$part = '')
-. "$PSScriptRoot/check.ps1" -only $true 2>$null   # the hand
+$ErrorActionPreference = 'Continue'
+. "$PSScriptRoot/check.ps1" -only $true 2>$null   # the hand (its program isn't built here)
 $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
 New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
 dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo
