@@ -87,7 +87,9 @@ public partial class MainWindow
     /// <summary>The cards where they belong now: the island opened, folded, moved, was put away; one of them went.</summary>
     private void PlaceCards(bool slide = false)
     {
-        if (_cards.Count == 0 || _cards.Any(c => c.IsMouseOver)) return;   // not away from under the pointer
+        if (_cards.Count == 0) return;
+        // not away from under the pointer; but an open island that grows over them sends them on (one had slid under the pointer by itself)
+        if ((slide || _mode != Mode.Expanded) && _cards.Any(c => c.IsMouseOver)) return;
         var at = AlarmCardPlace();
         var screen = SideToast.ScreenOf(at);
         double tall = _cards.Sum(c => c.Step);

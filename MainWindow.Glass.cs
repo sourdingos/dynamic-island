@@ -576,7 +576,7 @@ public partial class MainWindow
         // their difference every frame the island moves (a sum on the render thread, each frame)
         var outside = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new Rect(-200, -200, width + 400, Island.Height + 400)), g } };
         outside.Freeze();
-        ShadowHost.Clip = outside;
+        IslandShadowPath.Clip = outside;   // (inside the ready picture: laid over that, it was cut out again for each redraw of the island)
         FrostHost.Clip = g;
         PhotoHost.Clip = g;
         Season.Clip = g;
@@ -643,10 +643,10 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Endless animations make WPF redraw the whole window at 60 fps for as long as they run. A soft,
-    /// blurred glow looks the same at 15 frames a second for a quarter of the work.
+    /// Endless animations make WPF redraw the whole window at 60 fps for as long as they run. A soft glow that
+    /// goes over a few points of the screen between two of them looks the same at 8 frames a second.
     /// </summary>
-    private static T Slow<T>(T timeline, int fps = 12) where T : Timeline
+    private static T Slow<T>(T timeline, int fps = 8) where T : Timeline
     {
         Timeline.SetDesiredFrameRate(timeline, fps);
         return timeline;

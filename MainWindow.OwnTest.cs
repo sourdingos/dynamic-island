@@ -26,6 +26,7 @@ public partial class MainWindow
         _settings.ExpandOnHover = false;
         _settings.NewYearMode = "off";
         _settings.Character = "eyes";
+        _settings.AtelierTipShown = true;   // it comes by itself after a while
         // whatever the settings file holds, it starts from how the program comes
         _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
         BuildHome();
@@ -33,6 +34,16 @@ public partial class MainWindow
         _pinnedOpen = true;
         int bad = 0;
         void Check(string what, bool ok) { if (!ok) bad++; Log.Write($"own: {what} -> {(ok ? "ok" : "FAIL")}"); }
+        // a notice nobody asked for changes what a check sees of the capsule: the log tells of each
+        string told = "";
+        var notices = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        notices.Tick += (_, _) =>
+        {
+            string now = _mode == Mode.Toast ? ToastTitle.Text + " / " + ToastText.Text : "";
+            if (now != told && now.Length > 0) Log.Write("own: a notice on the island: " + now);
+            told = now;
+        };
+        notices.Start();
         if (only is "" or "opening") await OwnOpeningAsync(folder, Check);
         if (only is "" or "home" or "homes") await OwnHomeAsync(folder, Check, sheets: only == "homes");
         if (only is "" or "time") await OwnTimeAsync(folder, Check);

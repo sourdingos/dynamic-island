@@ -147,7 +147,9 @@ public partial class MainWindow
             foreach (var w in list ?? Array.Empty<object>())
                 if ((w as WeakReference)?.Target is System.Windows.Media.Animation.Clock c && c.CurrentState == System.Windows.Media.Animation.ClockState.Active)
                     clocks.Add($"{c.Timeline.GetType().Name} {c.Timeline.Duration} repeat {c.Timeline.RepeatBehavior}" + (c.Timeline is System.Windows.Media.Animation.DoubleAnimation a ? $" {a.From} to {a.To}" : ""));
-            return $"hooks: {string.Join(", ", hooks)}; animations: {string.Join(", ", clocks.GroupBy(c => c).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key))}";
+            object? Of(string field) => mc.GetField(field, any)?.GetValue(me);
+            string pace = $"the screen's rate as WPF has it: {Of("_animationRenderRate")}, it waits: {Of("_interlockState")}, a frame not handed over: {Of("_needToCommitChannel")}";
+            return $"{pace}; hooks: {string.Join(", ", hooks)}; animations: {string.Join(", ", clocks.GroupBy(c => c).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key))}";
         }
         catch (Exception e) { return "who draws: " + e.GetType().Name + " " + e.Message; }
     }

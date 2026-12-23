@@ -23,9 +23,9 @@ if ($part -eq 'rest') {
   Cost 'no shimmer' ',"Aura":"none"'
   Cost 'no glass' ',"Glass":false'
   Cost 'no shimmer, no glass' ',"Aura":"none","Glass":false'
-  Cost 'no shimmer, synth' ',"Aura":"none","Backdrop":"synth"'
   Cost 'synth' ',"Backdrop":"synth"'
-  Cost 'no shimmer, flow' ',"Aura":"none","Backdrop":"flow"'
+  Cost 'flow' ',"Backdrop":"flow"'
+  Cost 'the New Year: a garland, snow, flakes over the screen' ',"NewYearMode":"on"'
   exit
 }
 Cost 'nothing, light graphics' '' 'true'
