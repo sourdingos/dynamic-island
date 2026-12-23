@@ -10,13 +10,13 @@ import music
 from words import WORDS, ROW
 
 FPS, OVER = 30, 8
-SCENES = [('home', 10.8), ('tabs', 7.2), ('sides', 6.0), ('like', 4.8), ('files', 4.8), ('timer', 9.6), ('reminder', 6.0), ('looks', 9.6), ('ghost', 7.2), ('end', 3.6)]
+SCENES = [('home', 10.8), ('tabs', 7.2), ('sides', 6.0), ('like', 4.8), ('files', 4.8), ('timer', 9.6), ('reminder', 6.0), ('looks', 10.8), ('ghost', 7.2), ('end', 3.6)]
 STARTS = dict(zip([s for s, _ in SCENES], np.cumsum([0] + [n for _, n in SCENES]).round(3).tolist()))
 LENGTH = round(sum(n for _, n in SCENES), 3)
 # which words, in which scene, from and to which second of it
 SAID = [('home', 'intro', 0.7, 3.25), ('home', 'home', 4.5, 10.6), ('tabs', 'tabs', 0.25, 6.2), ('sides', 'sides', 0.5, 5.8), ('like', 'like', 0.45, 4.6),
         ('files', 'files', 0.45, 4.6), ('timer', 'timer', 1.0, 3.55), ('timer', 'counts', 4.3, 6.3), ('timer', 'rings', 6.75, 9.35), ('reminder', 'reminder', 0.3, 5.8),
-        ('looks', 'behind', 0.3, 4.4), ('looks', 'decor', 5.3, 9.35), ('ghost', 'ghost', 0.35, 4.0), ('ghost', 'opens', 4.75, 6.95), ('end', 'end', 0.35, 9)]
+        ('looks', 'behind', 0.3, 4.4), ('looks', 'decor', 5.3, 10.55), ('ghost', 'ghost', 0.35, 4.0), ('ghost', 'opens', 4.75, 6.95), ('end', 'end', 0.35, 9)]
 TURNS = [round(STARTS['tabs'] + 0.6 * i, 2) for i in range(1, 9)]   # Tab is pressed
 RINGS = STARTS['timer'] + 6.6
 
@@ -102,7 +102,7 @@ def film(folder, words_folder, out, stills=()):
                 u = ease((t - a - 0.12 * i_) / 0.5)
                 if u > 0: part.on(f, top + (1 - u) * 22 * k, u * (1 - gone))
         f = cv2.subtract(cv2.add(f, lighter), darker)
-        dark = min(1, (i + 1) / (0.3 * FPS)) * min(1, max(0, (LENGTH - t - 1 / FPS) / 0.7))
+        dark = min(1, max(0, (LENGTH - t - 1 / FPS) / 0.7))
         if dark < 1: f = cv2.convertScaleAbs(f, alpha=dark)
         if stills: cv2.imwrite(str(out.with_name(f'still-{t:05.2f}.png')), f)
         else: enc.stdin.write(f.tobytes())

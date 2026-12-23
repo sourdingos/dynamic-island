@@ -72,7 +72,6 @@ public partial class MainWindow
         await Wait(1.5);
         using (_reel = new FilmReel(Path.Combine(folder, "film-" + scene)))
         {
-            var took = Environment.TickCount64;
             switch (scene)
             {
                 case "home": await FilmHome(); break;
@@ -89,6 +88,7 @@ public partial class MainWindow
             }
             Log.Write($"film: {scene}: {_reel.Frames} frames, {_reel.Frames / (double)FilmReel.Fps:0.00} s");
         }
+        System.Diagnostics.Process.GetCurrentProcess().Kill();   // closing by itself it would wait for a time that stands
     }
 
     // ---------------------------------------------------------------- a scene's own words
@@ -545,14 +545,15 @@ public partial class MainWindow
         _settings.Backdrop = ""; ApplyScene();
         _pinnedOpen = false; SetMode(Mode.Compact);
         CameraOnCapsule(0.8);
-        t = 4.8;
-        foreach (var decor in new[] { "neon", "sakura", "lanterns", "leaves" })
+        _settings.Decor = "neon"; ApplyGarland();   // it comes when the capsule is there
+        t = 6.6;
+        foreach (var decor in new[] { "sakura", "lanterns", "leaves" })
         {
             await Until(t);
             _settings.Decor = decor; ApplyGarland();
-            t += 1.2;
+            t += 1.4;
         }
-        await Until(9.6 + Over);
+        await Until(10.8 + Over);
     }
 
     /// <summary>In the way of a program's tabs: under the pointer it nearly disappears, and the click goes to the tab. A double one opens it.</summary>
@@ -578,10 +579,11 @@ public partial class MainWindow
         await Tap(0.1);
         await Until(2.6);
         Hand(new Point(-120, 130), 0.6);
-        await Until(3.5);
+        await Until(3.4);
         Hand(new Point(-20, 26), 0.5);
-        await Until(4.2);
+        await Until(3.95);
         CameraOnIsland(0.8);
+        await Until(4.2);
         await Tap(0.1);
         await Tap(0.1);
         await Until(4.6);

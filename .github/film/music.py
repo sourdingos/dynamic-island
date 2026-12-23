@@ -66,7 +66,7 @@ def bass(n, seconds):
 
 def kick():
     t = times(0.34)
-    return np.sin(6.28318 * (46 * t + 74 / 34 * (1 - np.exp(-34 * t)))) * np.exp(-11 * t) * np.minimum(1, t / 0.002)
+    return np.sin(6.28318 * (46 * t + 74 / 34 * (1 - np.exp(-34 * t)))) * np.exp(-11 * t) * np.minimum(1, t / 0.002) * np.minimum(1, (0.34 - t) / 0.05)
 
 
 def snap():
