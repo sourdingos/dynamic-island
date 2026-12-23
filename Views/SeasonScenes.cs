@@ -431,6 +431,8 @@ public sealed partial class SeasonView
 
     private static readonly Brush Sun = Sky(C(0xFF, 0xE0, 0x5A), C(0xFF, 0x3C, 0xA0));
     private static readonly Brush SunBand = B(0xFF, 0x3A, 0x0C, 0x50);
+    private Geometry? _fan;
+    private (double, double, double) _fanFor;
 
     private void DrawSynth(DrawingContext dc, double w, double h)
     {
@@ -453,11 +455,22 @@ public sealed partial class SeasonView
         for (int i = 0; i < 9; i++)
         {
             double u = (i + go) / 9, y = horizon + deep * u * u;
-            dc.DrawLine(Line(C(0xFF, 0x3C, 0xC8), 0.25 + 0.65 * u, 1), new Point(0, y), new Point(w, y));
+            dc.DrawRectangle(Tone(C(0xFF, 0x3C, 0xC8), 0.25 + 0.65 * u), null, new Rect(0, y - 0.5, w, 1));
         }
-        var eye = new Point(w * 0.5, horizon);
-        for (int i = -11; i <= 11; i++)
-            dc.DrawLine(Line(C(0x50, 0xC8, 0xFF), 0.45, 1), new Point(eye.X + i * w * 0.028, horizon), new Point(eye.X + i * w * 0.15, h + 2));
+        // the lines that run to the horizon stand still: one shape, made once for this size
+        if (_fan == null || _fanFor != (w, h, horizon))
+        {
+            var fan = new StreamGeometry();
+            using (var c = fan.Open())
+                for (int i = -11; i <= 11; i++)
+                {
+                    c.BeginFigure(new Point(w * (0.5 + i * 0.028), horizon), false, false);
+                    c.LineTo(new Point(w * (0.5 + i * 0.15), h + 2), true, false);
+                }
+            fan.Freeze();
+            (_fan, _fanFor) = (fan, (w, h, horizon));
+        }
+        dc.DrawGeometry(null, Line(C(0x50, 0xC8, 0xFF), 0.45, 1), _fan);
         dc.DrawLine(Line(C(0xFF, 0x8C, 0xE6), 0.95, 1.2), new Point(0, horizon), new Point(w, horizon));
     }
 
