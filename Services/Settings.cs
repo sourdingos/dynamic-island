@@ -458,8 +458,14 @@ public sealed class Settings
     public bool HomeApps { get; set; } = true;
     /// <summary>The order the user put tiles in, by Ctrl + drag (the panel's name → its tiles' names).</summary>
     public Dictionary<string, List<string>> TileOrder { get; set; } = [];
-    /// <summary>The widgets on Home and their shapes ("notes" → "M"); where they stand is in TileOrder's "homegrid", as "w:notes".</summary>
+    /// <summary>The widgets on Home and their shapes ("notes" → "M"). In what order everything on Home is read: TileOrder's "homegrid" ("w:notes", "HomeMusic"…).</summary>
     public Dictionary<string, string> HomeWidgets { get; set; } = [];
+    /// <summary>Own: where a tile of Home stands: column, row, and columns and rows it takes, if its size is the user's own.</summary>
+    public Dictionary<string, int[]> HomePlaces { get; set; } = [];
+    /// <summary>Own: the buttons of the widget «Питание»: lock, sleep, restart, shutdown, signout.</summary>
+    public List<string> PowerButtons { get; set; } = ["lock", "sleep", "restart", "shutdown"];
+    /// <summary>Own: small parts (as in the circles beside the capsule) that stand on Home as tiles, and their looks ("cpu" → "ring").</summary>
+    public Dictionary<string, string> HomeMinis { get; set; } = [];
     /// <summary>The Atelier's looks: element.property → value ("clock.font" → "Georgia", "pill.stroke" → "1.5"…).</summary>
     public Dictionary<string, string> Atelier { get; set; } = [];
     /// <summary>The one-time notice about the Atelier (Alt+click a part of the island) was shown.</summary>

@@ -13,12 +13,15 @@ namespace DynamicIsland;
 /// <summary>
 /// Own: Home as a phone's home screen. Beside the blocks it always had (quick actions, music, weather, apps) it holds
 /// widgets — the same ones as on the desktop: a note to write in, the to-do list, a timer, the calendar… — each in the
-/// shape the user picked. They stand on a grid (<see cref="HomeLayout"/>), in one order with the blocks. A click opens
-/// the tab a widget is about, or the widget itself, larger, in Home's place. How Home is changed: MainWindow.HomeEdit.cs.
+/// size the user gave it. Everything stands where it was put (<see cref="HomeBoard"/>). A click opens the tab a widget
+/// is about, or the widget itself, larger, in Home's place. How Home is changed: MainWindow.HomeEdit.cs.
 /// </summary>
 public partial class MainWindow
 {
-    private sealed record HomeWidget(Border Tile, FrameworkElement View, Border Wash, Action Update, WidgetSize Shape);
+    private sealed record HomeWidget(Border Tile, FrameworkElement View, Border Wash, Action Update, (int Cols, int Rows) Cells);
+
+    /// <summary>What stands where on Home now.</summary>
+    private HomeBoard _homeBoard = new();
 
     private readonly Dictionary<string, HomeWidget> _homeWidgets = [];
     private readonly DispatcherTimer _homeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -80,25 +83,62 @@ public partial class MainWindow
         HomeMusic.Visibility = music ? Visibility.Visible : Visibility.Collapsed;
         HomeWeather.Visibility = weather ? Visibility.Visible : Visibility.Collapsed;
         HomeApps.Visibility = _settings.HomeApps ? Visibility.Visible : Visibility.Collapsed;
-        // side by side; alone in its row either takes the whole of it
-        HomeGrid.SetCells(HomeMusic, 5, 1); HomeGrid.SetFills(HomeMusic, true);
-        HomeGrid.SetCells(HomeWeather, 3, 1); HomeGrid.SetFills(HomeWeather, true);
 
-        var wanted = _settings.HomeWidgets.Where(p => HomeKinds.Any(k => k.Id == p.Key)).ToDictionary(p => p.Key, p => HomeShape(p.Key, p.Value));
-        foreach (var (id, w) in _homeWidgets.ToList())
-            if (!wanted.TryGetValue(id, out var shape) || shape != w.Shape) { HomeTiles.Children.Remove(w.Tile); _homeWidgets.Remove(id); }
-        foreach (var (id, shape) in wanted)
-            if (!_homeWidgets.ContainsKey(id) && MakeHomeWidget(id, shape) is { } made) { _homeWidgets[id] = made; HomeTiles.Children.Add(made.Tile); }
-
-        SyncHomeButtons();
-        TileReorder.Apply(HomeTiles, HomeLayout.Order(_settings.TileOrder.GetValueOrDefault(HomeKey), _settings.TileOrder.GetValueOrDefault("home"), _settings.HomeWeatherFirst, _homeWidgets.Keys.Select(TileKey).Concat(_homeButtons.Keys.Select(ButtonKey))));
+        var own = _settings.HomeWidgets.Keys.Where(id => HomeKinds.Any(k => k.Id == id)).Select(TileKey)
+            .Concat(_settings.HomeButtons.Keys.Where(id => AllActions.Any(a => a.Id == id)).Select(ButtonKey)).Concat(_settings.HomeMinis.Keys.Select(MiniKey)).ToList();
+        var order = HomeLayout.Order(_settings.TileOrder.GetValueOrDefault(HomeKey), _settings.TileOrder.GetValueOrDefault("home"), _settings.HomeWeatherFirst, own)
+            .Where(k => k switch { "ActionsGrid" => actions, "HomeMusic" => music, "HomeWeather" => weather, "HomeApps" => _settings.HomeApps, _ => true });
+        ShowBoard(HomeBoard.Of(order, KindOnHome, HomeCellsOf, _settings.HomePlaces, k => k is "HomeMusic" or "HomeWeather"));
         if (HomePage.IsVisible) TickHome();
         Remeasure();
     }
 
-    private void KeepHomeOrder()
+    /// <summary>What stands across Home as high as it needs to be, what comes there by itself, and the tiles.</summary>
+    private static HomeBoard.Kind KindOnHome(string key) => key switch
     {
-        _settings.TileOrder[HomeKey] = TileReorder.Order(HomeTiles);
+        "ActionsGrid" or "HomeApps" => HomeBoard.Kind.Across, "HomeMissed" or "ClaudePlanTile" => HomeBoard.Kind.Guest, _ => HomeBoard.Kind.Tile,
+    };
+
+    /// <summary>The size a tile comes in: the music and the weather share a row, a widget has its first shape.</summary>
+    private (int Cols, int Rows) HomeCellsOf(string key) => key switch
+    {
+        "HomeMusic" => (5, 1), "HomeWeather" => (3, 1),
+        _ when IsButton(key) => (_settings.HomeButtons.GetValueOrDefault(key[2..]) == "wide" ? 2 : 1, 1),
+        _ when IsMini(key) => (1, 1),
+        _ => HomeCells(HomeShape(key[2..], _settings.HomeWidgets.GetValueOrDefault(key[2..], ""))),
+    };
+
+    /// <summary>The board as it is to be seen: a tile with another size is made anew, one that is gone is taken away.</summary>
+    private void ShowBoard(HomeBoard board)
+    {
+        _homeBoard = board;
+        var cells = board.Bands.SelectMany(b => b.Tiles).ToDictionary(t => t.Key, t => (t.Cols, t.Rows));
+        SyncTiles(_homeWidgets, TileKey, w => w.Tile, w => w.Cells, MakeHomeWidget);
+        SyncTiles(_homeButtons, ButtonKey, b => b.Tile, b => b.Cells, MakeHomeButton);
+        SyncTiles(_homeMinis, MiniKey, m => m.Tile, m => m.Cells, MakeHomeMini);
+        HomeTiles.Board = board;
+
+        void SyncTiles<T>(Dictionary<string, T> there, Func<string, string> key, Func<T, UIElement> tile, Func<T, (int, int)> size, Func<string, (int Cols, int Rows), T?> make) where T : class
+        {
+            string mark = key("");
+            foreach (var (id, t) in there.ToList())
+                if (!cells.TryGetValue(key(id), out var c) || c != size(t)) { HomeTiles.Children.Remove(tile(t)); there.Remove(id); }
+            foreach (var (k, c) in cells)
+                if (k.StartsWith(mark, StringComparison.Ordinal) && k[mark.Length..] is var id && !there.ContainsKey(id) && make(id, c) is { } made) { there[id] = made; HomeTiles.Children.Add(tile(made)); }
+        }
+    }
+
+    /// <summary>Where everything stands now is kept. (Until something is moved nothing is: what is new finds its place by itself.)</summary>
+    private void KeepHome()
+    {
+        _settings.TileOrder[HomeKey] = _homeBoard.Order();
+        _settings.HomePlaces = _homeBoard.Places();
+        foreach (var (key, at) in _settings.HomePlaces)
+        {
+            // for a version from before the free sizes: the shape nearest to it
+            if (key.StartsWith("w:", StringComparison.Ordinal) && at.Length == 4 && _settings.HomeWidgets.ContainsKey(key[2..]))
+                _settings.HomeWidgets[key[2..]] = HomeKinds.First(k => TileKey(k.Id) == key).Shapes.MinBy(s => HomeCells(FromLetter(s)) is var (c, r) ? Math.Abs(c - at[2]) + Math.Abs(r - at[3]) : 99).ToString();
+        }
         _settings.Save();
     }
 
@@ -108,28 +148,59 @@ public partial class MainWindow
         return FromLetter(letter is { Length: 1 } && shapes.Contains(letter[0]) ? letter[0] : shapes[0]);
     }
 
-    /// <summary>A desktop widget in a tile of the island: drawn at its own size, a little smaller, in the island's colours.</summary>
-    private HomeWidget? MakeHomeWidget(string id, WidgetSize shape)
+    /// <summary>They lay themselves out for any room there is.</summary>
+    private static readonly HashSet<string> FreeWidgets = ["power"];
+
+    /// <summary>
+    /// The design a widget is drawn from in so much room, and how much smaller or larger. One that shows a single thing is drawn to
+    /// fill the room; the others take the largest design whose words can still be read, and stretch: more rows, longer names.
+    /// </summary>
+    private static (WidgetSize Design, double Scale) HomeDesign(string id, double w, double h)
     {
-        var (cols, rows) = HomeCells(shape);
-        var (w, h) = SizeOf(shape);
-        double k = Math.Min(HomeGrid.Across(cols) / w, HomeGrid.Down(rows) / h);   // never less room than it was drawn for
-        var (view, content, wash, build) = ShapedView(id, shape);
-        view.Width = HomeGrid.Across(cols) / k;
-        view.Height = HomeGrid.Down(rows) / k;
+        if (FreeWidgets.Contains(id)) return (w < HomeGrid.Across(3) + 1 ? WidgetSize.Small : WidgetSize.Medium, 0.79);
+        bool one = ZoomWidgets.Contains(id);
+        var ways = (one ? NativeSizes(id) : HomeKinds.First(k => k.Id == id).Shapes).Select(FromLetter)
+            .Select(s => (Shape: s, Size: SizeOf(s))).Select(s => (s.Shape, K: Math.Min(w / s.Size.W, h / s.Size.H), Area: s.Size.W * s.Size.H)).ToList();
+        if (one) { var best = ways.MaxBy(x => x.Area * x.K * x.K); return (best.Shape, best.K); }
+        var easy = ways.Where(x => x.K >= 0.7).ToList();
+        var most = easy.Count > 0 ? easy.MaxBy(x => x.Area) : ways.MaxBy(x => x.K);
+        return (most.Shape, Math.Min(most.K, 0.95));
+    }
+
+    /// <summary>The room Home gives the widget being built, in the widget's own measure (null: as much as it was drawn for).</summary>
+    private Size? _buildRoom;
+
+    /// <summary>So many rows, each so high, are drawn for this design: more where Home gives it more height.</summary>
+    private int MoreRows(int drawn, double each) => _buildRoom is { } room ? drawn + Math.Max(0, (int)Math.Floor((room.Height - SizeOf(_buildShape).H) / each + 0.25)) : drawn;
+
+    /// <summary>A desktop widget in a tile of the island, as large as its cells, in the island's colours.</summary>
+    private HomeWidget? MakeHomeWidget(string id, (int Cols, int Rows) cells)
+    {
+        double across = HomeGrid.Across(cells.Cols), down = HomeGrid.Down(cells.Rows);
+        var (design, k) = HomeDesign(id, across, down);
+        var (view, content, wash) = NewWidgetView();
+        view.Width = across / k; view.Height = down / k;
         view.LayoutTransform = new ScaleTransform(k, k);
         view.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "WFg");
-        _buildSize = LayoutOf(build); _buildShape = build; _buildAccent = null;
+        if (ZoomWidgets.Contains(id))
+        {
+            // laid out as it was drawn, in the middle
+            var (nw, nh) = SizeOf(design);
+            var m = content.Margin;
+            (content.Width, content.Height, content.Margin) = (nw - m.Left - m.Right, nh - m.Top - m.Bottom, new Thickness(0));
+            content.HorizontalAlignment = HorizontalAlignment.Center; content.VerticalAlignment = VerticalAlignment.Center;
+        }
+        _buildSize = LayoutOf(design); _buildShape = design; _buildAccent = null; _buildRoom = new Size(view.Width, view.Height);
         Action update;
         try { update = BuildWidget(id, content, wash); update(); }
         catch (Exception e) { Log.Write($"home widget {id}: {e}"); return null; }
+        finally { _buildRoom = null; }
 
         // its colour layer reaches the tile's edge: cut to the tile's own corners
         var cut = new Grid { Children = { view } };
         cut.SizeChanged += (_, _) => RoundHomeWidget(cut);
         var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = cut, Uid = TileKey(id), Background = Brushes.Transparent };
         tile.SetResourceReference(Border.BackgroundProperty, "TileBg");
-        HomeGrid.SetCells(tile, cols, rows);
         PaintHomeWidget(id, tile, view, wash);
         if (HomeKinds.First(x => x.Id == id).Opens.Length > 0) tile.Cursor = Cursors.Hand;
         // a click on the tile itself: what a button, a row or a text field takes never gets here
@@ -143,7 +214,7 @@ public partial class MainWindow
             e.Handled = true;
             OpenHomeWidget(id);
         };
-        return new(tile, view, wash, update, shape);
+        return new(tile, view, wash, update, cells);
     }
 
     private void PaintHomeWidget(string id, Border tile, FrameworkElement view, Border wash)
@@ -191,7 +262,7 @@ public partial class MainWindow
         // what the desktop's own widgets don't measure already
         if (HomeWants("net", "system") && !_widgets.ContainsKey("net") && !_widgets.ContainsKey("system")) SampleNet();
         FeedPcWidgets();
-        if ((HomeWants("cpu", "gpu", "ram", "system") || _homeWidgets.TryGetValue("net", out var net) && net.Shape != WidgetSize.Small) && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
+        if ((HomeWants("cpu", "gpu", "ram", "system") || _homeWidgets.TryGetValue("net", out var net) && net.Cells != (2, 2)) && !_statsBusy && _homeTicks % 2 == 1 && !_widgets.Keys.Any(k => k is "cpu" or "gpu" or "ram" or "system"))
         {
             _statsBusy = true;
             _ = Task.Run(() => _stats.Sample()).ContinueWith(t => Dispatcher.BeginInvoke(() =>

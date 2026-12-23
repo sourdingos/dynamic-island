@@ -97,7 +97,6 @@ public partial class MainWindow
             var ink = (Color)ColorConverter.ConvertFromString(top);
             all.Add(new(id, MiniDoes, glyph, label, top, "icon* name", () => new(glyph, label, Ink: ink)) { Press = () => _ = RunAction(id) });
         }
-        all.Add(new("sleep", MiniDoes, "\uE708", L.T("Сон"), violet, "icon* name", () => new("\uE708", L.T("Сон"))) { Press = () => { if (!Settings.ReadOnly) ControlCenter.Sleep(); } });
 
         // the player
         all.Add(new(LikePart, MiniMusic, "\uEB51", L.T("Нравится"), pink, "icon*", () => _lastMedia is { } m && LikedNow(m) ? new("\uEB52", On: true) : new("\uEB51", Dim: _lastMedia == null)) { Press = () => _ = ToggleLikeAsync(), Tip = () => _lastMedia is { } m ? LikeKey(m) : "" });

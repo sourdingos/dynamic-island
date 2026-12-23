@@ -96,6 +96,7 @@ public partial class MainWindow
         if (_sidesShown) Refresh(_sideMinis);
         if (_mode == Mode.Compact && !_hidden) Refresh(_pillMinis);
         if (second && _miniEditor?.IsVisible == true) foreach (var m in _editorMinis) m.Update();
+        if (_homeMinis.Count > 0 && HomePage.IsVisible) foreach (var m in _homeMinis.Values) if (second || m.Part.Kind.Group != MiniValues) { m.Part.Update(); TellMini(m); }
 
         void Refresh(List<Mini> all)
         {
@@ -107,6 +108,7 @@ public partial class MainWindow
     private bool MiniWants(params string[] ids)
     {
         if (_miniEditor?.IsVisible == true && Any(_editorMinis)) return true;
+        if (_homeMinis.Count > 0 && HomePage.IsVisible && _homeMinis.Values.Any(m => Array.IndexOf(ids, m.Part.Kind.Id) >= 0)) return true;
         return !_hidden && !_fullscreenHidden && (_sidesShown && Any(_sideMinis) || _mode == Mode.Compact && Any(_pillMinis));
         bool Any(List<Mini> all) => all.Exists(m => m.View.Visibility == Visibility.Visible && Array.IndexOf(ids, m.Kind.Id) >= 0);
     }

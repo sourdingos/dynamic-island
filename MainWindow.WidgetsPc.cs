@@ -134,7 +134,7 @@ public partial class MainWindow
         {
             var root = new DockPanel();
             var power = new UniformGrid { Columns = 4, Height = 58, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var p in PowerWays) power.Children.Add(new Grid { Children = { PowerKey(p, 46) } });
+            foreach (var id in PowerActions.Where(id => id != "signout")) power.Children.Add(new Grid { Children = { PowerKey(id, 46) } });
             DockPanel.SetDock(power, Dock.Bottom);
             root.Children.Add(power); root.Children.Add(grid);
             body.Children.Add(root);
@@ -153,34 +153,48 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- power
 
-    private sealed record PowerWay(string Glyph, string Name, Color Color, Action Do);
+    /// <summary>The buttons of the widget: those the user chose, in their order.</summary>
+    private List<string> PowerChosen => _settings.PowerButtons.Where(PowerActions.Contains).Distinct().ToList() is { Count: > 0 } own ? own : ["lock", "sleep", "restart", "shutdown"];
 
-    private PowerWay[] PowerWays =>
-    [
-        new("\uE72E", L.T("Блокировка"), Color.FromRgb(0x0A, 0x84, 0xFF), () => Native.LockWorkStation()),
-        new("\uE708", L.T("Сон"), Color.FromRgb(0x5E, 0x5C, 0xE6), ControlCenter.Sleep),
-        new("\uE777", L.T("Перезагрузка"), Color.FromRgb(0xFF, 0x9F, 0x0A), () => { if (ConfirmPower(L.T("Перезагрузить компьютер?"))) ControlCenter.Restart(); }),
-        new("\uE7E8", L.T("Выключение"), Color.FromRgb(0xFF, 0x45, 0x3A), () => { if (ConfirmPower(L.T("Выключить компьютер?"))) ControlCenter.ShutDown(); }),
-    ];
-
-    private Border PowerKey(PowerWay p, double size)
+    private Border PowerKey(string id, double size)
     {
-        var key = WKey(Glyph(p.Glyph, size * 0.38, new SolidColorBrush(p.Color)), new SolidColorBrush(Color.FromArgb(0x34, p.Color.R, p.Color.G, p.Color.B)), null,
-            () => { if (!Settings.ReadOnly) p.Do(); }, size, size, name: p.Name);
+        var (glyph, name, _) = ActionFace(id);
+        var ink = (Color)ColorConverter.ConvertFromString(ActionColors[id].Top);
+        var key = WKey(Glyph(glyph, size * 0.38, new SolidColorBrush(ink)), new SolidColorBrush(Color.FromArgb(0x34, ink.R, ink.G, ink.B)), null, () => RunSwitch(id), size, size, name: name);
         key.HorizontalAlignment = HorizontalAlignment.Center; key.VerticalAlignment = VerticalAlignment.Center;
         return key;
     }
 
+    /// <summary>As many buttons as were chosen, laid out so that they are as large as the room lets them; with names, if there is a place under them.</summary>
     private Action PowerWidget(Grid body)
     {
-        bool wide = _buildSize != WidgetSize.Small;
-        var grid = new UniformGrid { Columns = wide ? 4 : 2, Rows = wide ? 1 : 2 };
-        foreach (var p in PowerWays)
+        var ids = PowerChosen;
+        var (w, h) = _buildRoom is { } room ? (room.Width, room.Height) : SizeOf(_buildShape);
+        if (h < 110) body.Margin = new Thickness(8, 4, 8, 4);
+        w -= body.Margin.Left + body.Margin.Right; h -= body.Margin.Top + body.Margin.Bottom;
+        const double under = 22;
+        (int Cols, double Size, bool Named) best = default;
+        for (int cols = 1; cols <= ids.Count; cols++)
         {
-            var key = PowerKey(p, wide ? 56 : 54);
-            if (!wide) { grid.Children.Add(new Grid { Children = { key } }); continue; }
-            var name = W(p.Name, 10.5, FontWeights.SemiBold); name.HorizontalAlignment = HorizontalAlignment.Center; name.Margin = new Thickness(0, 8, 0, 0);
-            grid.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { key, name } });
+            double cw = w / cols, ch = h / Math.Ceiling(ids.Count / (double)cols);
+            foreach (bool named in new[] { true, false })
+            {
+                double size = Math.Min(Math.Min(cw - 8, ch - (named ? under + 6 : 6)), 64);
+                if (named && cw < 74 || size < 26) continue;
+                if (size > best.Size + (best.Named && !named ? 12 : 0.5)) best = (cols, size, named);
+            }
+        }
+        if (best.Cols == 0) best = (ids.Count, Math.Max(18, Math.Min(w / ids.Count - 4, h)), false);
+        var grid = new UniformGrid { Columns = best.Cols };
+        foreach (var id in ids)
+        {
+            var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { PowerKey(id, best.Size) } };
+            if (best.Named)
+            {
+                var name = W(ActionFace(id).Label, 10.5, FontWeights.SemiBold); name.HorizontalAlignment = HorizontalAlignment.Center; name.Margin = new Thickness(0, 7, 0, 0);
+                cell.Children.Add(name);
+            }
+            grid.Children.Add(cell);
         }
         body.Children.Add(grid);
         return () => { };

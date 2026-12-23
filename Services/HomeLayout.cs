@@ -1,71 +1,10 @@
 namespace DynamicIsland.Services;
 
-/// <summary>
-/// Home as a grid of eight columns, as on a phone's home screen: each tile takes the first free place it fits in, in the
-/// order the user put them. A tile as wide as the page and as high as it needs to be (the quick actions, the
-/// notifications, the apps) stands across it: what comes after it goes below.
-/// </summary>
+/// <summary>The order of what is on Home: the blocks it always had, the widgets and buttons of the user's among them. Where each stands: <see cref="HomeBoard"/>.</summary>
 public static class HomeLayout
 {
-    public const int Columns = 8;
-
     /// <summary>The blocks Home always had, by their names, in the order they come in at first.</summary>
     public static readonly string[] Blocks = ["ActionsGrid", "HomeMusic", "HomeWeather", "ClaudePlanTile", "HomeMissed", "HomeApps"];
-
-    /// <summary>A tile's place: its band (a run of tiles between two that stand across) and the cells within it.</summary>
-    public readonly record struct Slot(int Band, int Col, int Row, int Cols, int Rows);
-
-    /// <summary>
-    /// Places tiles, in order; a tile with no rows stands across the page. fills: a strip that also takes the cells left
-    /// free to its right once all have their places.
-    /// </summary>
-    public static List<Slot> Pack(IReadOnlyList<(int Cols, int Rows)> tiles, Func<int, bool>? fills = null)
-    {
-        var slots = new List<Slot>(tiles.Count);
-        var taken = new HashSet<(int, int)>();
-        int band = 0, first = 0;   // the band's first tile
-        bool open = false;   // tiles stand in this band already
-        foreach (var (w, h) in tiles)
-        {
-            if (h <= 0)
-            {
-                Fill();
-                if (open) band++;
-                slots.Add(new Slot(band++, 0, 0, Columns, 0));
-                taken.Clear();
-                open = false;
-                first = slots.Count;
-                continue;
-            }
-            int cols = Math.Clamp(w, 1, Columns), row = 0, col = 0;
-            while (!Free(col, row, cols, h)) if (++col + cols > Columns) { col = 0; row++; }
-            for (int x = col; x < col + cols; x++) for (int y = row; y < row + h; y++) taken.Add((x, y));
-            slots.Add(new Slot(band, col, row, cols, h));
-            open = true;
-        }
-        Fill();
-        return slots;
-
-        void Fill()
-        {
-            if (fills == null) return;
-            for (int i = first; i < slots.Count; i++)
-            {
-                if (!fills(i)) continue;
-                var s = slots[i];
-                int more = 0;
-                while (s.Col + s.Cols + more < Columns && Free(s.Col + s.Cols + more, s.Row, 1, s.Rows)) more++;
-                for (int x = 0; x < more; x++) for (int y = s.Row; y < s.Row + s.Rows; y++) taken.Add((s.Col + s.Cols + x, y));
-                slots[i] = s with { Cols = s.Cols + more };
-            }
-        }
-
-        bool Free(int col, int row, int cols, int rows)
-        {
-            for (int x = col; x < col + cols; x++) for (int y = row; y < row + rows; y++) if (taken.Contains((x, y))) return false;
-            return true;
-        }
-    }
 
     /// <summary>
     /// The order of everything on Home. kept: as it was saved, or null; before: the order from before there were widgets

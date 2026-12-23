@@ -188,11 +188,24 @@ public static class ControlCenter
 
     // ------------------------------------------------------------------ power
 
-    public static void Sleep() => System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false);
+    /// <summary>Tests: what was asked for last. In a test run nothing of it is done.</summary>
+    public static string PowerAsked { get; private set; } = "";
 
-    public static void Restart() => Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { UseShellExecute = false, CreateNoWindow = true });
-
-    public static void ShutDown() => Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { UseShellExecute = false, CreateNoWindow = true });
+    /// <summary>"lock", "sleep", "restart", "shutdown" or "signout", at once and without force: a program with something unsaved can still hold Windows back.</summary>
+    public static void Power(string way)
+    {
+        PowerAsked = way;
+        if (Settings.ReadOnly) return;
+        switch (way)
+        {
+            case "lock": Native.LockWorkStation(); break;
+            case "sleep": System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); break;
+            case "restart": Run("/r /t 0"); break;
+            case "shutdown": Run("/s /t 0"); break;
+            case "signout": Run("/l"); break;
+        }
+        static void Run(string words) => Process.Start(new ProcessStartInfo("shutdown.exe", words) { UseShellExecute = false, CreateNoWindow = true });
+    }
 
     /// <summary>Battery percent and charging, or null on a desktop PC.</summary>
     public static (int Percent, bool Charging)? Battery()

@@ -41,10 +41,7 @@ public partial class MainWindow
         });
         AddToggle("out", "", L.T("Вывод звука"), Color.FromRgb(0x0A, 0x84, 0xFF), SwitchOutput);
 
-        AddPower("", L.T("Блокировка"), () => Native.LockWorkStation());
-        AddPower("", L.T("Сон"), ControlCenter.Sleep);
-        AddPower("", L.T("Перезагрузка"), () => { if (ConfirmPower(L.T("Перезагрузить компьютер?"))) ControlCenter.Restart(); });
-        AddPower("", L.T("Выключение"), () => { if (ConfirmPower(L.T("Выключить компьютер?"))) ControlCenter.ShutDown(); });
+        foreach (var id in PowerActions.Where(id => id != "signout")) AddPower(ActionFace(id).Glyph, ActionFace(id).Label, () => RunSwitch(id));
 
         _controlTimer.Tick += async (_, _) => await Measure("control", RefreshControlsAsync);
         IsVisibleChanged += (_, _) => UpdateControlTimer();
@@ -58,9 +55,6 @@ public partial class MainWindow
         if (SystemPage.IsVisible) { _controlTimer.Start(); _ = RefreshControlsAsync(); }
         else _controlTimer.Stop();
     }
-
-    private bool ConfirmPower(string question) =>
-        MessageBox.Show(this, question, "Atoll", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void AddToggle(string id, string glyph, string label, Color on, Func<Task> click)
     {
@@ -111,7 +105,7 @@ public partial class MainWindow
         content.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 12, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
         content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
         b.Content = content;
-        b.Click += (_, _) => { if (!Settings.ReadOnly) click(); };
+        b.Click += (_, _) => click();
         PowerButtons.Children.Add(b);
     }
 

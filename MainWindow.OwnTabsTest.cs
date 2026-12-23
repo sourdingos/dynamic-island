@@ -128,7 +128,7 @@ public partial class MainWindow
                     t.IsChecked = true;
                     await Task.Delay(900);
                     one.Dispose();
-                    if (one.Long.Any(l => l.Ms > 40)) Log.Write($"own: busy, {name}, round {round}, {t.Name}: {one.Report()}");
+                    if (one.Long.Any(l => l.Ms > 14)) Log.Write($"own: busy, {name}, round {round}, {t.Name}: {one.Report()}");
                 }
                 w.Dispose();
                 Log.Write($"own: busy, {name}, all the tabs, round {round}: {w.Report()}");

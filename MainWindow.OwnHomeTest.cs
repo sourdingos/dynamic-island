@@ -14,7 +14,7 @@ public partial class MainWindow
     /// <summary>Home: the blocks and widgets, changing it on the spot, every widget in every shape it is offered in, on made-up data.</summary>
     private async Task OwnHomeAsync(string folder, Action<string, bool> check, bool sheets)
     {
-        string Order() => string.Join(" ", TileReorder.Order(HomeTiles).Where(k => HomeTiles.Children.OfType<UIElement>().First(t => TileReorder.KeyOf(t) == k).Visibility == Visibility.Visible));
+        string Order() => string.Join(" ", _homeBoard.Order().Where(k => Tile(k).Visibility == Visibility.Visible && Tile(k).ActualHeight > 1));
         static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         FrameworkElement Tile(string key) => HomeTiles.Children.OfType<FrameworkElement>().First(t => TileReorder.KeyOf(t) == key);
 
@@ -42,22 +42,24 @@ public partial class MainWindow
             if (g == GPc) { await Task.Delay(500); Snap(folder, "home-add-pc"); }
         }
         check($"the list offers {chips.Count(c => c.StartsWith("w:"))} widgets and {chips.Count(c => c.StartsWith("a:"))} buttons, nothing that is there already",
-            chips.Count(c => c.StartsWith("w:")) >= 33 && chips.Count(c => c.StartsWith("a:")) == AllActions.Length && chips.All(c => c[1] == ':') && chips.Distinct().Count() == chips.Count);
+            chips.Count(c => c.StartsWith("m:")) > 15 && chips.Count(c => c.StartsWith("w:")) >= 33 && chips.Count(c => c.StartsWith("a:")) == AllActions.Length && chips.All(c => c[1] == ':') && chips.Distinct().Count() == chips.Count);
         foreach (var (key, g) in new[] { ("w:notes", GDo), ("w:calendar", GMain), ("w:clock", GMain) }) { _homeGroup = g; RenderHomeBar(); await Task.Delay(60); Click(FindAll<Button>(HomeEditBar).First(b => b.Uid == key)); await Task.Delay(500); }
         check($"added, after the weather ({Order()})", Order() == "ActionsGrid HomeMusic HomeWeather w:notes w:calendar w:clock HomeApps" && _homeChosen == "w:clock");
         Snap(folder, "home-added");
 
+        check("what is new takes a free place: nothing that was there has moved", _settings.HomePlaces["HomeMusic"] is [0, 0] && _settings.HomePlaces["HomeWeather"] is [5, 0] && _settings.HomePlaces["w:clock"] is [6, 1, 2, 2]);
         // carried to another place
         var clock = (FrameworkElement)Tile("w:clock");
         var from = HomeTiles.SlotOf(clock);
-        _homeHeld = clock; _homeMoved = false; _homePress = new Point(from.X + 20, from.Y + 20); _homeGrab = new Point(20, 20); _homeSwapped = new Point(double.NaN, double.NaN);
+        _homeHeld = "w:clock"; _homeMoved = false; _homePress = new Point(from.X + 20, from.Y + 20); _homeGrab = new Point(20, 20);
         var to = HomeTiles.SlotOf(Tile("HomeMusic"));
-        for (int i = 1; i <= 8; i++) { CarryTile(_homePress + (new Point(to.X + 60, to.Y + 30) - _homePress) * (i / 8.0)); await Task.Delay(40); }
+        for (int i = 1; i <= 8; i++) { CarryTile(_homePress + (new Point(to.X + 20, to.Y + 20) - _homePress) * (i / 8.0)); await Task.Delay(40); }
         await Task.Delay(300);
         Snap(folder, "home-carried");
-        LetGoOfTile(); KeepHomeOrder();
+        LetGoOfTile();
         await Task.Delay(500);
-        check($"the clock was carried to the music's place ({Order()})", Order() == "ActionsGrid w:clock HomeMusic HomeWeather w:notes w:calendar HomeApps");
+        check($"the clock was carried to the music's place, the music gave way, the rest stayed ({Order()}, music at {string.Join(",", _settings.HomePlaces["HomeMusic"])})",
+            HomeTiles.SlotOf(Tile("w:clock")).TopLeft == new Point(0, to.Y) && _settings.HomePlaces["w:clock"] is [0, 0, 2, 2] && _settings.HomePlaces["HomeWeather"] is [5, 0] && _settings.HomePlaces["w:notes"] is [0, _, 4, 2]);
         Snap(folder, "home-moved");
 
         // another size, then done
@@ -67,7 +69,20 @@ public partial class MainWindow
         await Task.Delay(700);
         check("the note is large now", _settings.HomeWidgets["notes"] == "L" && HomeTiles.SlotOf(Tile("w:notes")).Height == HomeGrid.Down(4));
         Snap(folder, "home-notes-large");
-        ReshapeHome("notes", 'M');
+        check("only what it came upon has moved", _settings.HomePlaces["w:clock"] is [0, 0, 2, 2] && _settings.HomePlaces["HomeWeather"] is [5, 0]);
+        UndoHome();
+        await Task.Delay(600);
+        check($"taken back: as before ({_settings.HomeWidgets["notes"]}, {string.Join(",", _settings.HomePlaces["w:notes"])})", _settings.HomePlaces["w:notes"] is [0, _, 4, 2] && _homeWidgets["notes"].Cells == (4, 2));
+        // any size at all, by its corner; and what stands nowhere near it stays
+        foreach (var (key, cols, rows) in new[] { ("w:notes", 3, 3), ("w:calendar", 4, 3), ("w:clock", 3, 2) })
+        {
+            ReshapeHome(key, (cols, rows));
+            await Task.Delay(450);
+            check($"{key} takes {cols} × {rows} ({string.Join(",", _settings.HomePlaces[key])})", _homeWidgets[key[2..]].Cells == (cols, rows) && Math.Abs(HomeTiles.SlotOf(Tile(key)).Width - HomeGrid.Across(cols)) < 1);
+        }
+        Snap(folder, "home-any-size");
+        for (int i = 0; i < 3; i++) UndoHome();
+        await Task.Delay(500);
         _homeChosen = "ActionsGrid"; RenderHomeBar(); PlaceHomeFrames();
         await Task.Delay(1500);
         Snap(folder, "home-buttons");
@@ -75,11 +90,11 @@ public partial class MainWindow
         check($"every tile has its frame ({_homeFrames.Count}, all sized: {_homeFrames.Values.All(f => f.ActualWidth > 20)}); the island fits what is on it ({Island.Height:0} of {want:0}: bar {HomeEditBar.ActualHeight:0}, seen {HomeScroll.ActualHeight:0} of at most {HomeScroll.Limit:0})",
             _homeFrames.Count == 7 && _homeFrames.Values.All(f => f.ActualWidth > 20) && Math.Abs(Island.Height - want) < 3 && want <= 707);
         // the block of buttons: a cross on each, all round, taken apart, put together
-        var crosses = _homeFrames[ActionsGrid].Children.OfType<Canvas>().First();
+        var crosses = _homeFrames["ActionsGrid"].Children.OfType<Canvas>().First();
         check($"a cross on every button ({crosses.Children.Count})", crosses.Children.Count == _settings.Actions.Count);
         TakeActionAway("command");
         await Task.Delay(500);
-        check("one button taken away, the rest stay", !_settings.Actions.Contains("command") && _settings.Actions.Count == 7 && crosses.Children.Count == 7 && _homeFrames[ActionsGrid].Children.OfType<Canvas>().Count() == 1);
+        check("one button taken away, the rest stay", !_settings.Actions.Contains("command") && _settings.Actions.Count == 7 && crosses.Children.Count == 7 && _homeFrames["ActionsGrid"].Children.OfType<Canvas>().Count() == 1);
         _settings.ActionsRound = true; HomeChanged("ActionsGrid");
         await Task.Delay(700);
         Snap(folder, "home-buttons-round");
@@ -91,13 +106,13 @@ public partial class MainWindow
         _homeChosen = "a:region"; RenderHomeBar(); PlaceHomeFrames();
         await Task.Delay(500);
         Snap(folder, "home-split");
-        _settings.HomeButtons["qr"] = "wide"; HomeChanged("a:qr");
+        ReshapeHome("a:qr", (2, 1));
         AddToHome("a:mic");
         await Task.Delay(500);
         RemoveFromHome("a:full");
         await Task.Delay(700);
         Snap(folder, "home-split-own");
-        check($"one wider, one more, one less ({Order()})", _homeButtons["qr"].Wide && _homeButtons.ContainsKey("mic") && !_homeButtons.ContainsKey("full"));
+        check($"one wider, one more, one less ({Order()})", _homeButtons["qr"].Cells == (2, 1) && _homeButtons.ContainsKey("mic") && !_homeButtons.ContainsKey("full"));
         EditHome(false);
         await Task.Delay(900);
         _pinnedOpen = true;
@@ -161,6 +176,43 @@ public partial class MainWindow
         Snap(folder, "home-scrolled");
         check($"the wheel scrolls it ({HomeScroll.Thumb.At:0.00})", HomeScroll.Thumb.At > 0.1);
 
+        // the power buttons: any room, any of them, and each by itself; nothing is asked
+        _settings.HomeWidgets.Clear(); _settings.HomePlaces.Clear(); _settings.TileOrder.Remove(HomeKey); _settings.HomeActions = _settings.HomeApps = false;
+        _settings.HomeWidgets["power"] = "M"; _settings.PowerButtons = [.. PowerActions]; BuildHome();
+        EditHome(true); _homeChosen = "w:power"; RenderHomeBar();
+        foreach (var (cols, rows) in new[] { (8, 1), (3, 1), (2, 2), (1, 4), (4, 2) })
+        {
+            ReshapeHome("w:power", (cols, rows));
+            await Task.Delay(500);
+            var tile = Tile("w:power");
+            var keys = FindAll<Border>(tile).Where(b => PowerActions.Any(id => System.Windows.Automation.AutomationProperties.GetName(b) == ActionFace(id).Label)).ToList();
+            var all = new Rect(0, 0, tile.ActualWidth + 0.5, tile.ActualHeight + 0.5);
+            check($"power in {cols} × {rows}: {keys.Count} buttons, all of them inside, {keys.Min(k => k.ActualWidth):0} px in its own measure", keys.Count == 5 && keys.All(k => all.Contains(k.TransformToAncestor(tile).TransformBounds(new Rect(k.RenderSize)))));
+            Snap(folder, $"home-power-{cols}x{rows}");
+        }
+        SplitPower();
+        await Task.Delay(500);
+        check($"each by itself ({Order()})", PowerActions.All(id => _homeButtons.ContainsKey(id)) && !_homeWidgets.ContainsKey("power"));
+        EditHome(false); _pinnedOpen = true;
+        await Task.Delay(500);
+        foreach (var id in PowerActions)
+        {
+            var tile = _homeButtons[id].Tile;
+            foreach (var what in new[] { UIElement.MouseLeftButtonDownEvent, UIElement.MouseLeftButtonUpEvent }) tile.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = what });
+            check($"pressed: {id} at once", ControlCenter.PowerAsked == id && Application.Current.Windows.OfType<Window>().Count(w => w.IsVisible && w.Title == "Atoll" && w != this) == 0);
+        }
+        check("and in the circles", PowerActions.All(id => MiniKinds.Any(k => k.Id == id)) && MiniKinds.Select(k => k.Id).Distinct().Count() == MiniKinds.Count);
+        // small parts as tiles
+        _settings.HomeButtons.Clear(); _settings.HomePlaces.Clear();
+        foreach (var id in new[] { "cpu", "ram", "battery", "volume", "timer", "play", "wifi", "date", "dial", "game", "manga" }) _settings.HomeMinis[id] = "";
+        BuildHome();
+        await Task.Delay(500);
+        _homeBoard = _homeBoard.Resize("m:cpu", 2, 1).Resize("m:volume", 3, 1).Resize("m:timer", 2, 2).Resize("m:game", 2, 1); KeepHome(); BuildHome();
+        await Task.Delay(1300);
+        Snap(folder, "home-minis");
+        check($"small parts are tiles too ({_homeMinis.Count})", _homeMinis.Count == 11 && _homeMinis["cpu"].Says?.Text.EndsWith('%') == true && MiniWants("cpu"));
+        _settings.HomeMinis.Clear(); _settings.HomePlaces.Clear(); _settings.HomeActions = _settings.HomeApps = true;
+
         // a site beside the programs
         AddApps(["https://music.yandex.ru/", "https://www.youtube.com/", "https://mail.google.com/mail"]);
         _settings.HomeWidgets.Clear(); BuildHome();
@@ -185,7 +237,7 @@ public partial class MainWindow
             for (int page = 0; page * per < ids.Count; page++)
             {
                 _settings.HomeWidgets = ids.Skip(page * per).Take(per).ToDictionary(id => id, _ => shape.ToString());
-                _settings.TileOrder.Remove(HomeKey);
+                _settings.TileOrder.Remove(HomeKey); _settings.HomePlaces.Clear();
                 BuildHome();
                 await Task.Delay(1600);
                 TickHome();

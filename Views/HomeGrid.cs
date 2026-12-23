@@ -7,8 +7,8 @@ using DynamicIsland.Services;
 namespace DynamicIsland.Views;
 
 /// <summary>
-/// Home's tiles on their grid (<see cref="HomeLayout"/>). A tile with no cells given is as wide as the page and as high
-/// as it wants. While Home is being changed the tiles slide to their new places.
+/// Home's tiles where their board has them (<see cref="HomeBoard"/>). A block that stands across the page is as high as it wants;
+/// a tile is as large as its cells. While Home is being changed the tiles slide to their new places.
 /// </summary>
 public sealed class HomeGrid : Panel
 {
@@ -17,16 +17,8 @@ public sealed class HomeGrid : Panel
     public static double Across(int cols) => cols * Cell + (cols - 1) * Gap;
     public static double Down(int rows) => rows * Row + (rows - 1) * Gap;
 
-    /// <summary>How many cells a tile takes, across and down; (0, 0): the whole width, its own height.</summary>
-    public static readonly DependencyProperty CellsProperty = DependencyProperty.RegisterAttached("Cells", typeof(Size), typeof(HomeGrid),
-        new FrameworkPropertyMetadata(new Size(0, 0), FrameworkPropertyMetadataOptions.AffectsParentMeasure | FrameworkPropertyMetadataOptions.AffectsParentArrange));
-    public static void SetCells(UIElement e, int cols, int rows) => e.SetValue(CellsProperty, new Size(cols, rows));
-    private static (int Cols, int Rows) CellsOf(UIElement e) => e.GetValue(CellsProperty) is Size s ? ((int)s.Width, (int)s.Height) : (0, 0);
-
-    /// <summary>A strip (the music, the weather): it takes the free cells to its right too.</summary>
-    public static readonly DependencyProperty FillsProperty = DependencyProperty.RegisterAttached("Fills", typeof(bool), typeof(HomeGrid),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure | FrameworkPropertyMetadataOptions.AffectsParentArrange));
-    public static void SetFills(UIElement e, bool on) => e.SetValue(FillsProperty, on);
+    private HomeBoard _board = new();
+    public HomeBoard Board { get => _board; set { _board = value; InvalidateMeasure(); InvalidateArrange(); } }
 
     /// <summary>The tiles slide to their new places (all but <see cref="Held"/>).</summary>
     public bool Glide { get; set; }
@@ -36,19 +28,55 @@ public sealed class HomeGrid : Panel
     public event Action? Arranged;
 
     private readonly Dictionary<UIElement, Rect> _slots = [];
+    private readonly List<(double Top, double[] Rows, double Bottom)> _bands = [];
 
     /// <summary>Where a tile stands (without its sliding or being carried).</summary>
     public Rect SlotOf(UIElement tile) => _slots.GetValueOrDefault(tile);
 
-    private List<UIElement> Shown => InternalChildren.Cast<UIElement>().Where(c => c.Visibility != Visibility.Collapsed).ToList();
+    /// <summary>Which band and which of its rows are nearest to this height: for a tile whose upper edge is there.</summary>
+    public (int Band, int Row) RowAt(double y) => RowsNow()(y);
+
+    /// <summary>The same, of the rows as they are now, whatever becomes of them.</summary>
+    public Func<double, (int Band, int Row)> RowsNow()
+    {
+        var bands = _bands.ToList();
+        return y => Nearest(bands, y);
+    }
+
+    private static (int Band, int Row) Nearest(List<(double Top, double[] Rows, double Bottom)> bands, double y)
+    {
+        (int, int) best = (0, 0);
+        double least = double.MaxValue;
+        for (int b = 0; b < bands.Count; b++)
+        {
+            var (_, rows, bottom) = bands[b];
+            for (int r = 0; r <= rows.Length; r++)
+            {
+                double far = Math.Abs((r < rows.Length ? rows[r] : bottom) - y);
+                if (far < least) (least, best) = (far, (b, r));
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The place of these cells on the page: where a tile that is carried would land.</summary>
+    public Rect PlaceOf(int band, HomeBoard.Tile t)
+    {
+        if (band >= _bands.Count) return Rect.Empty;
+        var (_, rows, bottom) = _bands[band];
+        double At(int row) => row < rows.Length ? rows[row] : bottom + (row - rows.Length) * (Row + Gap);
+        double top = At(t.Row);
+        return new Rect(t.Col * (Cell + Gap), top, Across(t.Cols), At(t.Bottom - 1) + Row - top);
+    }
 
     protected override Size MeasureOverride(Size avail)
     {
-        double width = double.IsInfinity(avail.Width) ? Across(HomeLayout.Columns) : avail.Width;
+        double width = double.IsInfinity(avail.Width) ? Across(HomeBoard.Columns) : avail.Width;
         // those that stand across tell their own height; the cells of the others are known without asking them
-        foreach (var c in Shown) if (CellsOf(c).Rows == 0) c.Measure(new Size(width, double.PositiveInfinity));
+        var tiles = _board.Bands.SelectMany(b => b.Tiles).Select(t => t.Key).ToHashSet();
+        foreach (UIElement c in InternalChildren) if (!tiles.Contains(TileReorder.KeyOf(c))) c.Measure(new Size(width, double.PositiveInfinity));
         var (slots, height) = Places(width);
-        foreach (var (c, slot) in slots) if (CellsOf(c).Rows != 0) c.Measure(slot.Size);
+        foreach (var (c, slot) in slots) if (tiles.Contains(TileReorder.KeyOf(c))) c.Measure(slot.Size);
         return new Size(width, height);
     }
 
@@ -68,21 +96,37 @@ public sealed class HomeGrid : Panel
 
     private (Dictionary<UIElement, Rect> Slots, double Height) Places(double width)
     {
-        var tiles = Shown;
-        var packed = HomeLayout.Pack(tiles.Select(CellsOf).ToList(), i => tiles[i].GetValue(FillsProperty) is true);
+        var there = new Dictionary<string, UIElement>();
+        foreach (UIElement c in InternalChildren) if (c.Visibility != Visibility.Collapsed) there[TileReorder.KeyOf(c)] = c;
         var slots = new Dictionary<UIElement, Rect>();
-        double top = 0, below = 0;
-        int band = 0;
-        for (int i = 0; i < tiles.Count; i++)
+        _bands.Clear();
+        double y = 0;
+        // a block across the page: nothing of it is seen, no room for it
+        void Stand(string key)
         {
-            var s = packed[i];
-            if (s.Band != band) { band = s.Band; if (below > top) top = below + Gap; }
-            var r = s.Rows == 0 ? new Rect(0, top, width, tiles[i].DesiredSize.Height)
-                                : new Rect(s.Col * (Cell + Gap), top + s.Row * (Row + Gap), Across(s.Cols), Down(s.Rows));
-            slots[tiles[i]] = r;
-            below = Math.Max(below, r.Bottom);
+            if (!there.TryGetValue(key, out var c) || c.DesiredSize.Height < 0.5) return;
+            slots[c] = new Rect(0, y, width, c.DesiredSize.Height);
+            y += c.DesiredSize.Height + Gap;
         }
-        return (slots, below);
+        foreach (var band in _board.Bands)
+        {
+            if (band.Head.Length > 0) Stand(band.Head);
+            double top = y;
+            var shown = band.Shown();
+            int rows = shown.Count == 0 ? 0 : shown.Max(t => t.Bottom);
+            var at = new double[rows];
+            for (int r = 0; r <= rows; r++)
+            {
+                foreach (var g in band.Guests) if (g.Before == r) Stand(g.Key);
+                if (r == rows) break;
+                at[r] = y;
+                y += Row + Gap;
+            }
+            foreach (var t in shown)
+                if (there.TryGetValue(t.Key, out var c)) slots[c] = new Rect(t.Col * (Cell + Gap), at[t.Row], Across(t.Cols), at[t.Bottom - 1] + Row - at[t.Row]);
+            _bands.Add((top, at, y));
+        }
+        return (slots, Math.Max(0, y - Gap));
     }
 
     private static void SlideFrom(UIElement tile, Rect was, Rect now)

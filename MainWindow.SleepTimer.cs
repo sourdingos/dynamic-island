@@ -149,8 +149,8 @@ public partial class MainWindow
         try
         {
             if (_lastMedia?.IsPlaying == true) await _media.PauseCurrent();
-            if (action == "sleep") ControlCenter.Sleep();
-            else if (action == "shutdown") ControlCenter.ShutDown();
+            if (action == "sleep") ControlCenter.Power("sleep");
+            else if (action == "shutdown") ControlCenter.Power("shutdown");
             else ShowToast("", L.T("Таймер сна"), L.T("Музыка на паузе"), badge: _sleepBrush, ms: 4000);
         }
         catch (Exception e) { Log.Write("sleep timer: " + action + ": " + e.GetType().Name + ": " + e.Message); }

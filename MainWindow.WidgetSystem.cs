@@ -39,7 +39,7 @@ public partial class MainWindow
 
     private long _cpuTopAt, _recordedAt;
     /// <summary>(own) The large one is on the desktop, or on Home: there it waited for the programs for ever.</summary>
-    private bool WantsTop => _widgets.ContainsKey("system") && _buildSizeOf("system") == WidgetSize.Large || _homeWidgets.TryGetValue("system", out var h) && h.Shape == WidgetSize.Large || _homeOpen?.Id == "system";
+    private bool WantsTop => _widgets.ContainsKey("system") && _buildSizeOf("system") == WidgetSize.Large || _homeWidgets.TryGetValue("system", out var h) && h.Cells is { Cols: >= 4, Rows: >= 4 } || _homeOpen?.Id == "system";
 
     private WidgetSize _buildSizeOf(string id) => _settings.WidgetSizeOf.TryGetValue(id, out var s) && s.Length == 1 ? LayoutOf(FromLetter(s[0])) : WidgetSize.Medium;
 

@@ -53,7 +53,7 @@ public partial class MainWindow
     /// clipboard, cities…) stretch instead: a bigger card shows more of them.
     /// </summary>
     private static readonly HashSet<string> ZoomWidgets =
-        ["clock", "calendar", "sun", "countdown", "timer", "stopwatch", "focus", "cpu", "gpu", "ram", "net", "battery", "water", "moon", "tree", "calc", "month", "power", "discord", "privacy", "temps"];
+        ["clock", "calendar", "sun", "countdown", "timer", "stopwatch", "focus", "cpu", "gpu", "ram", "net", "battery", "water", "moon", "tree", "calc", "month", "discord", "privacy", "temps"];
 
     /// <summary>The design a widget is drawn from, larger or smaller, in this shape (null: built for the shape itself).</summary>
     private static WidgetSize? ZoomFrom(string id, WidgetSize shape)

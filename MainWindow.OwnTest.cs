@@ -29,7 +29,7 @@ public partial class MainWindow
         _settings.AtelierTipShown = true;   // it comes by itself after a while
         _settings.LiteGraphics = Lite;       // so do light graphics, with a notice, where the frames are late
         // whatever the settings file holds, it starts from how the program comes
-        _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
+        _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.HomeButtons.Clear(); _settings.HomeMinis.Clear(); _settings.HomePlaces.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
         BuildHome();
         if (only is not ("" or "homes") && Environment.GetCommandLineArgs().Contains("--light")) ToggleTheme();
         _pinnedOpen = true;

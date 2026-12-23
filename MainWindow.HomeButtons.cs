@@ -8,7 +8,7 @@ using DynamicIsland.Views;
 namespace DynamicIsland;
 
 /// <summary>
-/// Own: a quick action as a tile of its own on Home's grid, beside the widgets: an icon in one cell, or with its name in two.
+/// Own: a quick action as a tile of its own on Home, beside the widgets: an icon in one cell, with its name in more.
 /// The block they come in can be taken apart into such tiles and put together again; while Home is changed every button in it
 /// has a cross of its own.
 /// </summary>
@@ -19,7 +19,8 @@ public partial class MainWindow
         public required Border Tile, Circle;
         public required TextBlock Icon;
         public TextBlock? Name;
-        public bool Wide, On;
+        public required (int Cols, int Rows) Cells;
+        public bool On;
     }
 
     private readonly Dictionary<string, HomeButton> _homeButtons = [];
@@ -28,33 +29,33 @@ public partial class MainWindow
     private static string ButtonKey(string action) => "a:" + action;
     private static bool IsButton(string key) => key.StartsWith("a:", StringComparison.Ordinal);
 
-    /// <summary>The tiles as the settings have them (from ArrangeHome).</summary>
-    private void SyncHomeButtons()
+    private HomeButton MakeHomeButton(string id, (int Cols, int Rows) cells)
     {
-        var wanted = _settings.HomeButtons.Where(p => AllActions.Any(a => a.Id == p.Key)).ToDictionary(p => p.Key, p => p.Value == "wide");
-        foreach (var (id, b) in _homeButtons.ToList())
-            if (!wanted.TryGetValue(id, out bool wide) || wide != b.Wide) { HomeTiles.Children.Remove(b.Tile); _homeButtons.Remove(id); }
-        foreach (var (id, wide) in wanted)
-            if (!_homeButtons.ContainsKey(id)) { var made = MakeHomeButton(id, wide); _homeButtons[id] = made; HomeTiles.Children.Add(made.Tile); }
-    }
-
-    private HomeButton MakeHomeButton(string id, bool wide)
-    {
-        var icon = new TextBlock { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var circle = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Child = icon, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        // one cell: the icon; lower than it is wide: the name beside it; else the name under it
+        bool tall = cells.Rows > 1;
+        double round = tall ? Math.Min(38 + 26 * (Math.Min(cells.Rows, cells.Cols + 1) - 1), 92) : 38;
+        var icon = new TextBlock { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = round * 0.42, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var circle = new Border { Width = round, Height = round, CornerRadius = new CornerRadius(round / 2), Child = icon, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         TextBlock? name = null;
         UIElement inside = circle;
-        if (wide)
+        if (cells != (1, 1))
         {
-            name = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 36, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 2, 0) };
+            name = new TextBlock
+            {
+                FontSize = 12.5, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 36,
+                VerticalAlignment = VerticalAlignment.Center, TextAlignment = tall ? TextAlignment.Center : TextAlignment.Left, Margin = tall ? new Thickness(4, 8, 4, 0) : new Thickness(9, 0, 0, 0),
+            };
             name.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-            var row = new DockPanel { Margin = new Thickness(11, 0, 6, 0) };
-            DockPanel.SetDock(circle, Dock.Left);
-            row.Children.Add(circle); row.Children.Add(name);
-            inside = row;
+            if (tall) inside = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { circle, name } };
+            else
+            {
+                var row = new DockPanel { Margin = new Thickness(11, 0, 6, 0) };
+                DockPanel.SetDock(circle, Dock.Left);
+                row.Children.Add(circle); row.Children.Add(name);
+                inside = row;
+            }
         }
         var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = inside, Uid = ButtonKey(id), Cursor = Cursors.Hand };
-        HomeGrid.SetCells(tile, wide ? 2 : 1, 1);
         tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BackgroundProperty, "TileBgHover");
         bool pressed = false;
         tile.MouseLeave += (_, _) => { pressed = false; tile.SetResourceReference(Border.BackgroundProperty, "TileBg"); };
@@ -67,7 +68,7 @@ public partial class MainWindow
             Squeeze(circle);
             _ = RunAction(id);
         };
-        var made = new HomeButton { Tile = tile, Circle = circle, Icon = icon, Name = name, Wide = wide };
+        var made = new HomeButton { Tile = tile, Circle = circle, Icon = icon, Name = name, Cells = cells };
         PaintHomeButton(id, made);
         return made;
     }
@@ -81,7 +82,7 @@ public partial class MainWindow
         b.Icon.Foreground = on ? Brushes.White : TintText(top);
         b.Circle.Background = on ? TintBrush(id == "dnd" ? bottom : "#FF453A", 0xFF) : TintBrush(top, 0x2A);
         if (b.Name != null) b.Name.Text = label;
-        b.Tile.ToolTip = b.Wide ? null : label;
+        b.Tile.ToolTip = b.Name != null ? null : label;
         System.Windows.Automation.AutomationProperties.SetName(b.Tile, label);
     }
 
@@ -90,29 +91,21 @@ public partial class MainWindow
     /// <summary>Every button of the block becomes a tile, where the block stood: the large ones with their names.</summary>
     private void SplitActions()
     {
-        var ids = _settings.Actions.Where(id => AllActions.Any(a => a.Id == id)).Distinct().ToList();
-        var order = TileReorder.Order(HomeTiles);
-        int at = Math.Max(0, order.IndexOf("ActionsGrid"));
-        foreach (var id in ids) { _settings.HomeButtons.TryAdd(id, WideActions.Contains(id) ? "wide" : "icon"); order.Remove(ButtonKey(id)); }
-        order.InsertRange(Math.Min(at, order.Count), ids.Select(ButtonKey));
-        _settings.TileOrder[HomeKey] = order;
+        var ids = _settings.Actions.Where(id => AllActions.Any(a => a.Id == id)).Distinct().Where(id => !_settings.HomeButtons.ContainsKey(id)).ToList();
+        foreach (var id in ids) _settings.HomeButtons[id] = WideActions.Contains(id) ? "wide" : "icon";
+        ShowBoard(_homeBoard.Split("ActionsGrid", ids.Select(id => (ButtonKey(id), WideActions.Contains(id) ? 2 : 1, 1))));
         _settings.HomeActions = false;
-        HomeChanged("");
+        HomeChanged("", _homeBoard);
     }
 
     /// <summary>All the separate buttons go (back) into the block, in the order they stand, after what is in it.</summary>
     private void GatherActions()
     {
-        var order = TileReorder.Order(HomeTiles);
-        var ids = order.Where(IsButton).Select(k => k[2..]).ToList();
-        int at = order.FindIndex(IsButton);
-        _settings.Actions = (_settings.HomeActions ? _settings.Actions : []).Concat(ids).Distinct().ToList();
+        _settings.Actions = (_settings.HomeActions ? _settings.Actions : []).Concat(_homeBoard.Order().Where(IsButton).Select(k => k[2..])).Distinct().ToList();
+        var board = _homeBoard.Gather(IsButton, "ActionsGrid");
         _settings.HomeButtons.Clear();
-        order.RemoveAll(IsButton);
-        if (!_settings.HomeActions) { order.Remove("ActionsGrid"); order.Insert(Math.Clamp(at, 0, order.Count), "ActionsGrid"); }
-        _settings.TileOrder[HomeKey] = order;
         _settings.HomeActions = true;
-        HomeChanged("ActionsGrid");
+        HomeChanged("ActionsGrid", board);
     }
 
     private void TakeActionAway(string id)

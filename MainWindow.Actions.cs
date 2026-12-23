@@ -19,6 +19,7 @@ public partial class MainWindow
         ["record"] = ("#FF6B61", "#E0352B"), ["command"] = ("#A0A0A8", "#6C6C74"),
         ["dnd"] = ("#8E8CF8", "#5E5CE6"), ["mic"] = ("#FF9F6B", "#F0702E"), ["sound"] = ("#5AC8FA", "#2BA6D6"), ["output"] = ("#6FDBFF", "#2BA6D6"),
         ["theme"] = ("#FFD60A", "#E0B400"), ["lock"] = ("#A0A0A8", "#6C6C74"), ["note"] = ("#FFD60A", "#E0B400"), ["remind"] = ("#FF9F6B", "#F0702E"), ["timer5"] = ("#FFB340", "#F08A00"), ["find"] = ("#3A9BFF", "#0A6CE0"),
+        ["sleep"] = ("#8E8CF8", "#5E5CE6"), ["restart"] = ("#FFB340", "#F08A00"), ["shutdown"] = ("#FF6B61", "#E0352B"), ["signout"] = ("#5AC8FA", "#2BA6D6"),
     };
 
     private static Brush ChipBrush(string id)
@@ -51,7 +52,14 @@ public partial class MainWindow
         ("remind", "\uEA8F", L.T("Напоминание")),
         ("timer5", "\uE916", L.T("Таймер 5 минут")),
         ("find", "\uE721", L.T("Поиск")),
+        ("sleep", "\uE708", L.T("Сон")),
+        ("restart", "\uE777", L.T("Перезагрузка")),
+        ("shutdown", "\uE7E8", L.T("Выключение")),
+        ("signout", "\uF3B1", L.T("Выйти из системы")),
     ];
+
+    /// <summary>What can be done with the computer itself. Done at once: Windows asks by itself if something isn't saved.</summary>
+    private static readonly string[] PowerActions = ["lock", "sleep", "restart", "shutdown", "signout"];
 
     private readonly ScreenRecording _recording = new();
     private bool _busy;
@@ -157,7 +165,7 @@ public partial class MainWindow
             case "sound": _audio.MasterMuted = !_audio.MasterMuted; break;
             case "output": _ = SwitchOutput(); break;
             case "theme": ToggleTheme(); break;
-            case "lock": Native.LockWorkStation(); break;
+            case "lock" or "sleep" or "restart" or "shutdown" or "signout": ControlCenter.Power(id); break;
             case "note": NewNoteFromHome(); break;
             case "remind": NewReminder(); break;
             case "timer5": StartQuickTimer(TimeSpan.FromMinutes(5)); break;
@@ -390,8 +398,14 @@ public partial class MainWindow
     /// </summary>
     private void InitTileReorder()
     {
-        // Home's own order is kept by ArrangeHome (blocks and widgets together)
-        Views.TileReorder.Attach(HomeTiles, KeepHomeOrder);
+        // Home's own: a tile goes where it is taken, as when Home is being changed
+        Views.TileReorder.Attach(HomeTiles, KeepHome, move: (held, other) =>
+        {
+            string key = Views.TileReorder.KeyOf(held), onto = Views.TileReorder.KeyOf(other);
+            if (_homeBoard.Find(key) == null) ShowBoard(_homeBoard.MoveAcross(key, HomeTiles.RowAt(HomeTiles.SlotOf(other).Top).Band, HomeTiles.RowAt(HomeTiles.SlotOf(other).Top).Row));
+            else if (_homeBoard.Find(onto) is { } to) ShowBoard(_homeBoard.Move(key, to.Band, to.Tile.Col, to.Tile.Row));
+            return true;
+        });
         void Keep(string name, Panel panel) { _settings.TileOrder[name] = Views.TileReorder.Order(panel); _settings.Save(); }
         void Reorderable(string name, Panel panel, Action? after = null)
         {
