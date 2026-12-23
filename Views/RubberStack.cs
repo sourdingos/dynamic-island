@@ -33,7 +33,7 @@ public sealed class RubberStack : StackPanel
     private ToggleButton? _chosen;
     private Rect _target;
     private bool _placed, _ticking, _pressed, _dragging;
-    private double _pressAt, _lastAt, _dir;
+    private double _pressHand, _lastHand, _dir;
     private TimeSpan _lastFrame;
     private readonly SolidColorBrush _fill = new();
     private readonly LinearGradientBrush _rim = new() { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -66,6 +66,9 @@ public sealed class RubberStack : StackPanel
     /// <summary>A button joins: its own highlight goes (the pill is the highlight), its icon gets a pop.</summary>
     private void Adopt(ToggleButton t)
     {
+        // chosen as it is pressed, not as it is let go: the row slides as the island changes its width, and by then
+        // another button may be under the cursor
+        t.ClickMode = ClickMode.Press;
         void Hook()
         {
             t.ApplyTemplate();
@@ -160,6 +163,19 @@ public sealed class RubberStack : StackPanel
 
     private double Along(MouseEventArgs e) { var p = e.GetPosition(this); return Horizontal ? p.X : p.Y; }
 
+    /// <summary>So far the hand must go for it to be a drag (a click is seldom quite still).</summary>
+    private const double DragFrom = 9;
+
+    /// <summary>
+    /// Where the hand is along the row, on the screen. Not in the row: the row itself slides under a still cursor while the
+    /// island changes its width, and that was taken for a drag.
+    /// </summary>
+    private double Hand()
+    {
+        Native.GetCursorPos(out var p);
+        return (Horizontal ? p.X : p.Y) / VisualTreeHelper.GetDpi(this).DpiScaleX;
+    }
+
     private static double Rubber(double x, double min, double max, double d = 46) =>
         x < min ? min - (1 - 1 / ((min - x) * .55 / d + 1)) * d :
         x > max ? max + (1 - 1 / ((x - max) * .55 / d + 1)) * d : x;
@@ -172,22 +188,23 @@ public sealed class RubberStack : StackPanel
     {
         base.OnPreviewMouseLeftButtonDown(e);
         _pressed = true; _dragging = false;
-        _pressAt = _lastAt = Along(e); _dir = 0;
+        _pressHand = _lastHand = Hand(); _dir = 0;
     }
 
     protected override void OnPreviewMouseMove(MouseEventArgs e)
     {
         base.OnPreviewMouseMove(e);
-        if (!_pressed || e.LeftButton != MouseButtonState.Pressed || _chosen == null) return;
-        double at = Along(e);
+        if (e.LeftButton != MouseButtonState.Pressed) { _pressed = false; if (IsMouseCaptured) ReleaseMouseCapture(); return; }   // let go somewhere we didn't hear of
+        if (!_pressed || _chosen == null) return;
+        double hand = Hand(), at = Along(e);
         if (!_dragging)
         {
-            if (Math.Abs(at - _pressAt) <= 4) return;
+            if (Math.Abs(hand - _pressHand) <= DragFrom) return;
             _dragging = true;
-            CaptureMouse();   // the button under the press gets no click: the drag decides
+            CaptureMouse();
         }
-        if (Math.Abs(at - _lastAt) > .5) _dir = Math.Sign(at - _lastAt);
-        _lastAt = at;
+        if (Math.Abs(hand - _lastHand) > .5) _dir = Math.Sign(hand - _lastHand);
+        _lastHand = hand;
         var stops = Stops();
         if (stops.Count == 0) return;
         double c = Rubber(at, stops[0].Center, stops[^1].Center), half = Length(_target) / 2;
@@ -198,20 +215,21 @@ public sealed class RubberStack : StackPanel
     {
         base.OnPreviewMouseLeftButtonUp(e);
         _pressed = false;
-        if (!_dragging) return;
-        e.Handled = true;
-        ReleaseMouseCapture();
+        if (_dragging) e.Handled = true;
+        if (IsMouseCaptured) ReleaseMouseCapture();   // whatever happened: kept, no button of the island would be pressed any more
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
-        if (!_dragging) return;
+        // the event comes up from the buttons too: as the drag begins, the one under the press loses the mouse to the row
+        if (e.OriginalSource != this || !_dragging) return;
         _dragging = false; _pressed = false;
         var stops = Stops();
         if (stops.Count == 0) return;
         // lands on the nearest button, a little further the way it was thrown
         double c = (_a.T + _b.T) / 2, step = stops.Count > 1 ? (stops[^1].Center - stops[0].Center) / (stops.Count - 1) : 1;
+        if (Math.Abs(_lastHand - _pressHand) < step * .6) { Retarget(snap: false); return; }   // a click with a shaky hand: what was pressed stays chosen
         var pick = stops.OrderBy(s => Math.Abs(s.Center - (c + _dir * .18 * step))).First().Button;
         if (pick.IsChecked == true) Retarget(snap: false); else pick.IsChecked = true;
     }

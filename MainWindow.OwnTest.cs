@@ -68,6 +68,7 @@ public partial class MainWindow
         if (only == "tones") await OwnPlateColoursAsync(folder, Check);   // a piece of "plates"
         if (only is "" or "decor") await OwnDecorAsync(folder, Check);
         if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
+        if (only == "tabs") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
         if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows
         if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
         if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
