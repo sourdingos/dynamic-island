@@ -211,7 +211,7 @@ public sealed class Settings
     public bool MenuButton { get; set; }
     /// <summary>The New Year garland round the folded pill: "", "lights", "tinsel", "bulbs" or "stars".</summary>
     public string? Garland { get; set; }
-    /// <summary>The New Year mood: "auto" (1 December to 14 January), "on" or "off".</summary>
+    /// <summary>The New Year mood: "auto" (1 December to 14 January), "on" or "off" (Own: this is how it comes).</summary>
     public string? NewYearMode { get; set; }
     public bool NewYearSnow { get; set; } = true;
     /// <summary>Snow falls over the whole screen (and lands on the island), not just a few flakes round it.</summary>
@@ -391,9 +391,10 @@ public sealed class Settings
     public bool HideInFullscreen { get; set; } = true;
     /// <summary>Attached to the top edge of the screen like a notch (true) or floating pill (false).</summary>
     public bool Docked { get; set; }
-    public bool ExpandOnHover { get; set; } = true;
+    /// <summary>The folded island opens under the cursor; else a click opens it (Own: this is how it comes).</summary>
+    public bool ExpandOnHover { get; set; }
     /// <summary>A cursor flying onto the island over another window (a game, a hand on its way to the tabs) goes through it.</summary>
-    public bool YieldToCursor { get; set; } = true;
+    public bool YieldToCursor { get; set; }
     /// <summary>Folded, the island lets every click through and nearly disappears under the cursor; the click below or the key opens it.</summary>
     public bool Ghost { get; set; }
     /// <summary>The click that opens it then: "double", "right", "rightdouble", or "none" (the key and the tray).</summary>

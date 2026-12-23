@@ -174,11 +174,13 @@ public class OwnOpeningTests
     }
 
     [Fact]
-    public void As_installed_nothing_about_the_opening_changes()
+    public void As_installed_the_cursor_over_it_changes_nothing()
     {
         var s = new Settings();
         Assert.False(s.Ghost);
-        Assert.True(s.ExpandOnHover);
+        Assert.False(s.ExpandOnHover);
+        Assert.False(s.YieldToCursor);
+        Assert.Null(s.NewYearMode);
         Assert.Equal("Ctrl+Alt+O", s.OpenHotkey);
         Assert.NotNull(Hotkeys.Parse(s.OpenHotkey));
     }

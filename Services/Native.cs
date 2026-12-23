@@ -51,6 +51,8 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll")] public static extern uint WaitForSingleObjectEx(IntPtr h, uint ms, bool alertable);
+    [DllImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW")] public static extern IntPtr CreateWaitableTimerEx(IntPtr security, IntPtr name, uint flags, uint access);
+    [DllImport("kernel32.dll")] public static extern bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr done, IntPtr arg, bool wake);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetPackageFamilyName(IntPtr process, ref uint length, StringBuilder? name);
 
     /// <summary>The package family of a Store app's process ("" for an ordinary program).</summary>

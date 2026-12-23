@@ -22,7 +22,8 @@ public class NewYearTests
         var july = new DateTime(2027, 7, 1);
         var december = new DateTime(2026, 12, 5);
         Assert.False(NewYear.On("auto", july));
-        Assert.True(NewYear.On(null, december));
+        Assert.False(NewYear.On(null, december));   // Own: nothing chosen, nothing on
+        Assert.True(NewYear.On("auto", december));
         Assert.True(NewYear.On("on", july));
         Assert.False(NewYear.On("off", december));
     }

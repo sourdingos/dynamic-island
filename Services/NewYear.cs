@@ -8,13 +8,13 @@ public static class NewYear
 {
     /// <summary>
     /// "auto": the season only — or from the day it was switched on early (<paramref name="earlyFor"/>: the
-    /// season's year, see <see cref="SeasonYear"/>) to the end of that season; "on": always; "off": never.
+    /// season's year, see <see cref="SeasonYear"/>) to the end of that season; "on": always; "off", or nothing chosen: never.
     /// </summary>
     public static bool On(string? mode, DateTime today, int earlyFor = 0) => mode switch
     {
         "on" => true,
-        "off" => false,
-        _ => InSeason(today) || earlyFor == today.Year && today.Month is 10 or 11,
+        "auto" => InSeason(today) || earlyFor == today.Year && today.Month is 10 or 11,
+        _ => false,
     };
 
     /// <summary>Asking "switch it on already?" once a year, from 15 November until December brings it anyway.</summary>

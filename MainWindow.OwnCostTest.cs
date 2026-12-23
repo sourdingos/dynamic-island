@@ -13,6 +13,8 @@ public partial class MainWindow
     {
         Motion.TestSystemReduced = Motion.TestNoTransparency = false;
         _desktopForTests = true;   // it snows whatever is open
+        _settings.LiteGraphics = false;   // Atoll chooses light graphics itself where there is no card
+        ApplyGlass();
         _settings.NewYearHats = _settings.NewYearSnow = _settings.NewYearSnowfall = _settings.NewYearFrost = _settings.NewYearFrostAlways = true;
         var me = Process.GetCurrentProcess();
         int ui = (int)Native.GetCurrentThreadId();
@@ -33,7 +35,7 @@ public partial class MainWindow
             ApplyNewYear();
         }
         _pinnedOpen = false; SetMode(Mode.Compact);
-        await Task.Delay(1500);
+        await Task.Delay(15000);   // the pages made ahead are done by then
         foreach (bool music in new[] { false, true })
         {
             if (_demoMedia != null) { _demoMedia = _demoMedia with { IsPlaying = music }; UpdateMediaUi(); }
@@ -43,8 +45,10 @@ public partial class MainWindow
                 ("the garland alone", () => Set(true, "lights", false, false, false, false)),
                 ("snow on the island alone", () => Set(true, "", true, false, false, false)),
                 ("frost and hats alone", () => Set(true, "", false, false, true, true)),
-                ("the snowfall alone", () => Set(true, "", false, true, false, false)),
-                ("all of it", () => Set(true, "lights", true, true, true, true)),
+                ("the snowfall alone, as the original draws it", () => { Views.Direct3DSnowfall.TestEveryPicture = true; Set(true, "", false, true, false, false); }),
+                ("the snowfall alone", () => { Views.Direct3DSnowfall.TestEveryPicture = false; Set(true, "", false, true, false, false); }),
+                ("all of it, as the original draws it", () => { Views.Direct3DSnowfall.TestEveryPicture = true; Set(true, "lights", true, true, true, true); }),
+                ("all of it", () => { Views.Direct3DSnowfall.TestEveryPicture = false; Set(true, "lights", true, true, true, true); }),
                 ("off again", () => Set(false, "", false, false, false, false)),
             })
             {

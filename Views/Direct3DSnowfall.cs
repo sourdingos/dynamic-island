@@ -9,8 +9,8 @@ using Windows.UI.Composition.Desktop;
 namespace DynamicIsland.Views;
 
 /// <summary>
-/// The snowfall drawn by Atoll on the graphics card with Direct3D 11, on a thread of its own, once for every frame of
-/// the screen: all the flakes in one call into one picture, which DWM only has to put on the screen. (Each flake a
+/// The snowfall drawn by Atoll on the graphics card with Direct3D 11, on a thread of its own, 30 times a second (Own; the
+/// original drew it for every frame of the screen): all the flakes in one call into one picture, which DWM only has to put on the screen. (Each flake a
 /// visual of Windows' composition moved by DWM on a path of sums, DWM worked through three hundred of them every
 /// frame: up to a whole core.) Where a flake is follows from the time alone (<see cref="SnowSky.At"/>); the island's
 /// thread only looks, 20 times a second, which flakes have reached the island.
@@ -110,7 +110,7 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _wake = new(false);
     private volatile bool _shown, _stop;
-    // times the graphics card was lost (a new driver, a reset): after three, WPF draws the snow
+    // times the graphics card was lost (a new driver, a reset): after three, no more snow on the desktop
     private static int _lost;
 
     /// <summary>The flakes as the island's thread last changed them: a copy the drawing thread reads as it is.</summary>
@@ -129,13 +129,24 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
     public bool IsVisible => _hwnd != IntPtr.Zero && Native.IsWindowVisible(_hwnd);
     public event EventHandler? Closed;
 
+    /// <summary>
+    /// Own: drawn this often, whatever the screen can show: a flake falls 1 to 2 DIP between two pictures. At the screen's own
+    /// pace, 144 or 240 times a second, each had the card clear and Windows put together the whole screen anew.
+    /// </summary>
+    private const int PicturesASecond = 30;
+    private nint _pace = Native.CreateWaitableTimerEx(0, 0, 2, 0x1F0003);   // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION: Windows' usual one is up to 16 ms late
+#if DEBUG
+    /// <summary>Measurements: every picture of the screen, as the original drew it.</summary>
+    internal static bool TestEveryPicture;
+#endif
+
     /// <summary>Only to see which flakes reached the island: 20 looks a second (a flake falls 1 to 4 DIP between them).</summary>
     public int FrameMs => 50;
 
     private Direct3DSnowfall(double k)
     {
         _k = k;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Atoll snowfall" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "Atoll snowfall", Priority = ThreadPriority.BelowNormal };
     }
 
     private static Task<(byte[] Vs, byte[] Ps)>? _prepared;
@@ -155,7 +166,7 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         return _prepared.IsCompleted;
     }
 
-    /// <summary>The snowfall drawn with Direct3D, or null where it can't be had (then WPF draws it).</summary>
+    /// <summary>The snowfall drawn with Direct3D, or null where it can't be had (then there is none on the desktop).</summary>
     public static Direct3DSnowfall? TryCreate(Rect monitor, double pixelsPerDip)
     {
         if (_lost >= 3 || Composition.Compositor is not { } c) return null;
@@ -167,7 +178,7 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         }
         catch (Exception e)
         {
-            Log.Write("snowfall: Direct3D failed (" + e.GetType().Name + ": " + e.Message + "), drawn by WPF");
+            Log.Write("snowfall: Direct3D failed (" + e.GetType().Name + ": " + e.Message + "): none on the desktop");
             made.FreeCard();
             made.Close();
             return null;
@@ -307,9 +318,24 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         Release(ref _view); Release(ref _buffer); Release(ref _blend); Release(ref _raster); Release(ref _vs); Release(ref _ps);
         Release(ref _swapChain); Release(ref _context); Release(ref _device);
         if (_waitable != 0) { Native.CloseHandle(_waitable); _waitable = 0; }
+        if (_pace != 0) { Native.CloseHandle(_pace); _pace = 0; }
     }
 
     // ---------------------------------------------------------------- the drawing thread
+
+    /// <summary>Asleep till the next picture is due (Stopwatch); one that is late is not made up for.</summary>
+    private void Rest(ref long due)
+    {
+#if DEBUG
+        if (TestEveryPicture) return;
+#endif
+        long now = Stopwatch.GetTimestamp(), step = Stopwatch.Frequency / PicturesASecond;
+        due = now - due > step ? now + step : due + step;
+        double wait = (due - now) / (double)Stopwatch.Frequency;
+        if (wait <= 0) return;
+        if (_pace != 0 && Native.SetWaitableTimer(_pace, -(long)(wait * 1e7), 0, 0, 0, false)) Native.WaitForSingleObjectEx(_pace, 200, false);
+        else Thread.Sleep((int)Math.Ceiling(wait * 1000));
+    }
 
     private void Run()
     {
@@ -317,6 +343,7 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
         try
         {
             bool empty = true;
+            long due = 0;
             while (!_stop)
             {
                 if (!_shown)
@@ -328,6 +355,7 @@ public sealed unsafe class Direct3DSnowfall : ISnowfall
                     continue;
                 }
                 empty = false;
+                Rest(ref due);
                 Native.WaitForSingleObjectEx(_waitable, 100, true);
                 long t0 = Stopwatch.GetTimestamp();
                 if (_wantW != _width || _wantH != _height) Resize();

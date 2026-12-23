@@ -3,9 +3,8 @@ using System.Windows;
 namespace DynamicIsland.Views;
 
 /// <summary>
-/// The New Year snowfall over a screen, whoever draws it (<see cref="Direct3DSnowfall"/> on the graphics card,
-/// <see cref="SnowfallWindow"/> where that can't be had). It lies just above the wallpaper, under every program's
-/// window, lets every click through and never takes the keyboard.
+/// The New Year snowfall over a screen (<see cref="Direct3DSnowfall"/> draws it on the graphics card). It lies just above the
+/// wallpaper, under every program's window, lets every click through and never takes the keyboard.
 /// </summary>
 public interface ISnowfall
 {

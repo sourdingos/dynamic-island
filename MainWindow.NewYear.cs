@@ -5,8 +5,8 @@ using DynamicIsland.Services;
 namespace DynamicIsland;
 
 /// <summary>
-/// The New Year mood (Settings > Appearance > New Year): by itself from 1 December to the Old New Year (14 January),
-/// always, or never. While it is on: the garland round the pill (fairy lights unless another is chosen), snow
+/// The New Year mood (Settings > Appearance > New Year): never unless asked for, by itself from 1 December to the Old New
+/// Year (14 January), or always. While it is on: the garland round the pill (fairy lights unless another is chosen), snow
 /// settling on it, frost in its corners when it is freezing outside, Santa hats on the characters (waving now
 /// and then in the last week of the year), fireworks at midnight, and — if asked for — sleigh bells when the
 /// island opens in December. Each can be switched off on its own.
@@ -23,7 +23,7 @@ public partial class MainWindow
     /// <summary>"Switch it on already": on now, and off by itself after the Old New Year.</summary>
     private void NewYearEarly()
     {
-        if (_settings.NewYearMode == "off") _settings.NewYearMode = "auto";
+        if (_settings.NewYearMode != "on") _settings.NewYearMode = "auto";
         if (!NewYearOn) _settings.NewYearEarlyYear = DateTime.Today.Year;
         if (!NewYearOn) _settings.NewYearMode = "on";   // far from December: just on
         _settings.Save();
@@ -67,8 +67,8 @@ public partial class MainWindow
 
     /// <summary>Snow settles on the island (its own switch).</summary>
     private bool SnowOn => _newYearOn && _settings.NewYearSnow;
-    /// <summary>Snow falls on the desktop (its own switch; light graphics: none).</summary>
-    private bool SnowfallOn => _newYearOn && _settings.NewYearSnowfall && !Lite;
+    /// <summary>Snow falls on the desktop (its own switch; light graphics: none; nor where it has proved too dear).</summary>
+    private bool SnowfallOn => _newYearOn && _settings.NewYearSnowfall && !Lite && !_fallTooDear;
 
     /// <summary>
     /// A few flakes of the island's own fall onto it while the snowfall is off (or can't reach it), and only with the
@@ -110,7 +110,8 @@ public partial class MainWindow
         _snowLast = now;
         bool seen = !_hidden && !_fullscreenHidden && !_fullscreenFront && !_gameMode && IsVisible && _hwnd != IntPtr.Zero;
         if (++_snowLook % 15 == 0 || _snowLook == 1) LookAtDesktop();
-        if (SnowfallOn && seen && _desktopSeen) ShowSnowfall(); else _snowfall?.Hide();
+        if (SnowfallOn && seen && _desktopBare && !_fallTried) ShowSnowfall(); else _snowfall?.Hide();
+        WeighSnowfall(seen);
         // "Snow settles on the island" works by itself (it used to wait for the snowfall's): with the snowfall off, the
         // island's own flakes — over the desktop only; a program comes round the island, and those in the air melt
         SnowLayer.Snow = OwnFlakes;
@@ -134,6 +135,43 @@ public partial class MainWindow
 
     private double _fallDt;
     private int _fallSkip;
+
+    // Own: what the snowfall costs is not known beforehand (a card's driver, a recorder that looks into every picture): where it
+    // keeps the processor busy it goes away by itself, with a word in the log and in Settings, till it is chosen again
+    private CostWatch _fallWatch = new();
+    private bool _fallTried, _fallTooDear;
+    private TimeSpan _fallCpu;
+    private long _fallSince;
+
+    /// <summary>Every six seconds of snow over the folded island: how busy it has kept the program.</summary>
+    private void WeighSnowfall(bool seen)
+    {
+        if (!seen || !SnowfallOn || _mode != Mode.Compact || !_fallTried && _snowfall is not { IsVisible: true }) { _fallSince = 0; _fallTried = false; return; }
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var cpu = CpuTime();
+        double s = _fallSince == 0 ? 0 : (now - _fallSince) / (double)System.Diagnostics.Stopwatch.Frequency;
+        if (_fallSince != 0 && s < 6) return;
+        double cores = _fallSince == 0 ? 0 : (cpu - _fallCpu).TotalSeconds / s;
+        _fallSince = now;
+        _fallCpu = cpu;
+        if (cores == 0) return;
+        var verdict = _fallWatch.Look(cores);
+        _fallTried = verdict == CostWatch.Verdict.TryWithout;
+        if (verdict is not (CostWatch.Verdict.TooDear or CostWatch.Verdict.NotToBlame)) return;
+        _fallTooDear = verdict == CostWatch.Verdict.TooDear;
+        Log.Write($"snowfall: with it the program kept {_fallWatch.Weighed.With * 100:0} % of a core busy, without it {_fallWatch.Weighed.Without * 100:0} %: {(_fallTooDear ? "stopped" : "not to blame, it goes on")}");
+        if (!_fallTooDear) return;
+        ApplySnow();
+        if (_layoutBuilt) BuildNewYearTile();
+    }
+
+    /// <summary>Chosen again: it is tried anew.</summary>
+    private void ForgiveSnowfall()
+    {
+        _fallTooDear = _fallTried = false;
+        _fallWatch = new();
+        _fallSince = 0;
+    }
 
     /// <summary>The snowfall is up and flakes can reach the island (the desktop, not a window, right above it).</summary>
     private bool SnowfallReaches => _snowfall is { IsVisible: true } && _snowOverDesktop;
@@ -179,8 +217,10 @@ public partial class MainWindow
         var monitor = new Rect(b.X / k, b.Y / k, b.Width / k, b.Height / k);
         if (_snowfall == null)
         {
-            // drawn with Direct3D on a thread of its own (nothing for WPF to do); by WPF where that can't be had
-            _snowfall = (Views.ISnowfall?)Views.Direct3DSnowfall.TryCreate(monitor, Dpi) ?? new Views.SnowfallWindow(monitor);
+            // drawn with Direct3D on a thread of its own (nothing for WPF to do). Where that can't be had there is none: the
+            // original had WPF draw it then, a see-through window as big as the screen copied back from the card 20 times a second
+            _snowfall = Views.Direct3DSnowfall.TryCreate(monitor, Dpi);
+            if (_snowfall == null) { _fallTooDear = true; if (_layoutBuilt) BuildNewYearTile(); return; }
             _snowfall.HideFromCapture = HideFromCapture;
             _snowfall.Density = _settings.NewYearSnowfallLight ? 0.5 : 1;
             // a flake lands on the island only when snow settles there and the desktop (not a window) is above it
@@ -203,6 +243,7 @@ public partial class MainWindow
 
     private int _snowLook;
     private bool _desktopSeen = true, _snowOverDesktop = true, _desktopAround = true;
+    private bool _desktopBare = true;   // Own: some of the wallpaper is to be seen
 #if DEBUG
     /// <summary>
     /// Tests: every window counts as the desktop (they run while the PC is in use, whatever is open), but these of
@@ -231,6 +272,7 @@ public partial class MainWindow
             return Native.ClassName(w) is "Progman" or "WorkerW" or "Shell_TrayWnd" || w == _hwnd || OwnsWindow(w) || (_snowfall != null && w == _snowfall.Handle);
         }
         _desktopSeen = desk(fg) || !(Native.IsZoomed(fg) || (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd)));
+        _desktopBare = _desktopSeen && (!SnowfallOn || WallpaperSeen(desk));
         var box = IslandOnScreen();
         if (!box.IsEmpty)
         {
@@ -246,6 +288,25 @@ public partial class MainWindow
                 && xs.All(x => at(x, box.Bottom + 30) && at(x, box.Bottom + 100));
         }
         if (_snowfall is { IsVisible: true } fall) fall.KeepOnDesktop();
+    }
+
+    /// <summary>
+    /// Own: is any of the wallpaper to be seen on the island's screen? The snow lies under every window: where they cover it all
+    /// (none of them need be maximized), it was drawn for nobody.
+    /// </summary>
+    private bool WallpaperSeen(Func<IntPtr, bool> desk)
+    {
+#if DEBUG
+        if (_desktopForTests) return true;
+#endif
+        var area = System.Windows.Forms.Screen.FromHandle(_hwnd).WorkingArea;
+        const int across = 9, down = 6;
+        for (int i = 0; i < across * down; i++)
+        {
+            var at = Native.WindowFromPoint(new Native.POINT { X = area.Left + area.Width * (2 * (i % across) + 1) / (2 * across), Y = area.Top + area.Height * (2 * (i / across) + 1) / (2 * down) });
+            if (at == IntPtr.Zero || !OwnsWindow(at) && at != _hwnd && desk(at)) return true;
+        }
+        return false;
     }
 
     private void CloseSnowfall()
@@ -279,7 +340,7 @@ public partial class MainWindow
         else if (_settings.Decor == "auto" && GarlandKind != Garland.Kind) ApplyGarland();   // the calendar's next one
         UpdateFrost();
         // from 15 November, once: "it's here already — switch it on?"
-        if (!_newYearOn && (_settings.NewYearMode ?? "auto") == "auto" && NewYear.OfferEarly(now, _settings.NewYearOffered)
+        if (!_newYearOn && _settings.NewYearMode == "auto" && NewYear.OfferEarly(now, _settings.NewYearOffered)
             && _mode == Mode.Compact && !_fullscreenFront && !_hidden && (DateTime.Now - _startedAt).TotalMinutes > 1)
         {
             _settings.NewYearOffered = now.Year;
@@ -357,6 +418,8 @@ public partial class MainWindow
             details.IsEnabled = on;
             details.Opacity = on ? 1 : 0.45;
             fallHint.Text = !_settings.NewYearSnowfall ? "" : Lite ? L.T("В облегчённой графике снегопада нет")
+                          : _fallTooDear && _fallWatch.Weighed.With > 0 ? L.F("Остановлен: здесь он занимал {0} % ядра процессора. Выберите снова, чтобы попробовать ещё раз", Math.Round(_fallWatch.Weighed.With * 100))
+                          : _fallTooDear ? L.T("Не получилось: снегопад рисует видеокарта, а она недоступна")
                           : L.T("Падает на обои, за окнами программ; не мешает кликам");
             fallHint.Visibility = fallHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             frostHint.Text = FrostNow();
@@ -384,7 +447,7 @@ public partial class MainWindow
                 () => _settings.Garland ?? "lights", v => { _settings.Garland = v; _settings.Decor = ""; ApplyGarland(); }),   // chosen here, it goes before a decoration chosen for any day
             Choice(L.T("Снегопад"), "NewYearSnowfall", [("off", L.T("Нет")), ("light", L.T("Лёгкий")), ("on", L.T("Обычный"))],
                 () => !_settings.NewYearSnowfall ? "off" : _settings.NewYearSnowfallLight ? "light" : "on",
-                v => { _settings.NewYearSnowfall = v != "off"; _settings.NewYearSnowfallLight = v == "light"; }),
+                v => { _settings.NewYearSnowfall = v != "off"; _settings.NewYearSnowfallLight = v == "light"; ForgiveSnowfall(); }),
             fallHint,
             Choice(L.T("Иней"), "NewYearFrost", [("off", L.T("Нет")), ("cold", L.T("В мороз")), ("always", L.T("Всегда"))],
                 () => !_settings.NewYearFrost ? "off" : _settings.NewYearFrostAlways ? "always" : "cold",
@@ -402,7 +465,7 @@ public partial class MainWindow
         stack.Children.Add(early);
         stack.Children.Add(Choice(L.T("Настроение"), "NewYearMode",
             [("auto", L.T("Само с 1 декабря по 14 января")), ("on", L.T("Всегда")), ("off", L.T("Выключено"))],
-            () => _settings.NewYearMode ?? "auto", v => _settings.NewYearMode = v));
+            () => _settings.NewYearMode ?? "off", v => _settings.NewYearMode = v));
         stack.Children.Add(details);
         Refresh();
         return new Border { Style = (Style)FindResource("Tile"), Margin = new Thickness(0, 0, 0, 10), Child = stack };
@@ -541,8 +604,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Test (--run snowfalltest dir, with --cover): the snowfall drawn by WPF and by Windows' composition (usual and
-    /// light) over our own calm picture, against none: what it costs (Atoll's and DWM's processor and graphics card),
+    /// Test (--run snowfalltest dir, with --cover): the snowfall (usual and light) over our own calm picture, against none: what it costs (Atoll's and DWM's processor and graphics card),
     /// that the snow shows and the picture shows through it (not black), and that clicks pass through it.
     /// </summary>
     private async Task RunSnowfallTestAsync(string dir)
@@ -569,9 +631,9 @@ public partial class MainWindow
         int fails = 0;
         var variants = new (string Name, string Kind, int Ms, double Density, double Height)[]
         {
-            ("none (the island alone)", "", 0, 0, 0), ("WPF snowfall", "wpf", -1, 1, 1),
+            ("none (the island alone)", "", 0, 0, 0),
             ("Direct3D snowfall", "direct3d", -1, 1, 1), ("Direct3D light snowfall", "direct3d", -1, 0.5, 1), ("none again", "", 0, 0, 0),
-            ("WPF snowfall again", "wpf", -1, 1, 1), ("Direct3D snowfall again", "direct3d", -1, 1, 1),
+            ("Direct3D snowfall again", "direct3d", -1, 1, 1),
         };
         int dwmPid = dwm?.Id ?? 0;
         foreach (var (name, kind, msWanted, density, height) in variants)
@@ -588,7 +650,7 @@ public partial class MainWindow
                 continue;
             }
             var area = new Rect(monitor.X, monitor.Y, monitor.Width, monitor.Height * height);
-            Views.ISnowfall? made = kind == "wpf" ? new Views.SnowfallWindow(area) : Views.Direct3DSnowfall.TryCreate(area, k);
+            Views.ISnowfall? made = Views.Direct3DSnowfall.TryCreate(area, k);
             if (made == null) { fails++; Log.Write($"snowfalltest: {name}: could not be made -> FAIL"); continue; }
             var w = made;
             w.Density = density;
