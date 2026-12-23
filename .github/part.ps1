@@ -18,5 +18,5 @@ app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height
 '@ | Set-Content "$app\resources\app\main.js"
   Get-ChildItem $app -Filter *.exe | ForEach-Object Name
 }
-Selftest 'own' $(if ($part -eq 'likepage') { 900 } else { 330 }) @("$pwd\own", $part)
+Selftest 'own' 900 @("$pwd\own", $part)
 Get-ChildItem "$pwd\own" -Filter *.png | Sort-Object Name | ForEach-Object { Show $_.FullName $_.BaseName $width }

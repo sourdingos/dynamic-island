@@ -48,7 +48,7 @@ public partial class MainWindow
     private static string SizeOfFile(string path)
     {
         try { return DownloadWatcher.FormatBytes(new FileInfo(path).Length); }
-        catch (IOException) { return Path.GetExtension(path).TrimStart('.').ToUpperInvariant(); }   // moved on already
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Path.GetExtension(path).TrimStart('.').ToUpperInvariant(); }   // moved on already
     }
 
     /// <summary>A long file name keeps its end: what kind of a file it is.</summary>

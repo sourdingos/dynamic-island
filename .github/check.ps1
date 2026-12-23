@@ -128,8 +128,9 @@ $window.Kill()
 Settings ''
 
 Selftest 'ghost' 120 @()
-Selftest 'own' 330 @("$pwd\own")
+Selftest 'own' 900 @("$pwd\own")
 foreach ($n in 'reminder-picked', 'reminder-list', 'timer', 'settings-sounds', 'todo-home', 'todo-history', 'home-add-pc', 'home-split-done', 'opening-keys', 'ghost-on') { Show "$pwd\own\$n.png" $n 760 }
 foreach ($n in 'timer-rings', 'reminder-rings', 'cards', 'cards-open', 'cards-two') { Show "$pwd\own\$n.png" $n 1024 }
+foreach ($n in 'sides-all', 'sides-notice', 'files-several', 'like-lit', 'plates-settings', 'looks-backdrops', 'looks-decors', 'looks-open-aurora', 'looks-open-synth', 'decors', 'decor-moves') { Show "$pwd\own\$n.png" $n 1024 }
 Selftest 'own' 330 @("$pwd\homes", 'homes')
 foreach ($n in 'sheet-S2', 'sheet-M3', 'sheet-M4', 'sheet-L3') { Show "$pwd\homes\$n.png" $n 760 }

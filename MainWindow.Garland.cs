@@ -348,7 +348,7 @@ public partial class MainWindow
         g.ColorStops.Add(c.CreateColorGradientStop(0, Windows.UI.Color.FromArgb((byte)(0xB0 * color.A / 255), color.R, color.G, color.B)));
         g.ColorStops.Add(c.CreateColorGradientStop(0.45f, Windows.UI.Color.FromArgb((byte)(0x40 * color.A / 255), color.R, color.G, color.B)));
         g.ColorStops.Add(c.CreateColorGradientStop(1, Windows.UI.Color.FromArgb(0, color.R, color.G, color.B)));
-        _glowBrushes[color] = g;
-        return g;
+        if (_glowBrushes.Count > 300) _glowBrushes.Clear();   // with every song's colours there are more; what is on the card keeps its own
+        return _glowBrushes[color] = g;
     }
 }
