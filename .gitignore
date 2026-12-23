@@ -20,3 +20,4 @@ Desktop.ini
 
 # machine-specific recording helpers
 tools/review2/
+__pycache__/
