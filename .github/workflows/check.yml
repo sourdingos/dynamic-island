@@ -8,7 +8,7 @@ on:
       what:
         description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks; cost: what moving things cost; profile: where the processor time goes'
         type: choice
-        options: [look, speed, sound, part, cost, profile]
+        options: [look, speed, sound, part, cost, profile, glass]
         default: look
       part:
         description: 'which part ("time", "home", "sides"…): see OwnTestAsync; for cost: "rest"'
@@ -49,3 +49,7 @@ jobs:
         if: inputs.what == 'profile'
         shell: pwsh
         run: ./.github/profile.ps1 -part "${{ inputs.part }}"
+      - name: Glass
+        if: inputs.what == 'glass'
+        shell: pwsh
+        run: ./.github/glass.ps1

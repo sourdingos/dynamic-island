@@ -122,6 +122,11 @@ public static class NoteTyping
     /// <param name="enter">Enter goes on with a list here (where Enter does something else, only Shift+Enter does).</param>
     public static void Attach(TextBox box, bool enter = true)
     {
+        // ☐ and ☑ of one face: left to Windows they come from two, and the ticked one is larger
+        box.IsVisibleChanged += (_, _) =>
+        {
+            if (box.IsVisible && Window.GetWindow(box)?.FontFamily.Source is { } face && !face.Contains("Segoe UI Symbol")) box.FontFamily = new FontFamily(face + ", Segoe UI Symbol");
+        };
         bool own = false;
         void Put(string text, int start, int length = 0)
         {

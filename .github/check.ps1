@@ -126,17 +126,6 @@ Cpu $p 'folded, eight widgets on Home'
 "running: $(-not $p.HasExited)"
 Stop $p
 Get-Content $log | Select-Object -Last 25
-
-"=== the plates' blur over glass and over a see-through island, with that window under it"
-foreach ($t in @('clear', '#7DD3FC'), @('liquid', '#B9A4FF')) {
-  foreach ($blur in 0, 85) {
-    Settings (',"LiteGraphics":false,"Glass":true,"OpenHotkey":"F8","ThemeId":"' + $t[0] + '","Scene":"' + $t[0] + '","IslandColor":"#0B0B14","AccentColor":"' + $t[1] + '","Aura":"none","Atelier":{"tiles.blur":"' + $blur + '","tiles.clear":"45"}')
-    $p = Start-Process $exe -PassThru
-    Start-Sleep 16
-    [Hand]::Move(200, 660); [Hand]::Key(0x77); Start-Sleep 4; Desktop "glass-$($t[0])-$blur"
-    Stop $p
-  }
-}
 $window.Kill()
 Settings ''
 
