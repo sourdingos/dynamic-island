@@ -22,6 +22,8 @@ public partial class MainWindow
         Season.Kind = kind;
         Season.Rim = _settings.Scene == "liquid";
         Season.Visibility = kind.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // it is cut to the island's rounded shape: drawn into a picture first, that is done once a frame and not for each of its dots and lines
+        Season.CacheMode = kind.Length > 0 && kind != "liquid" ? new BitmapCache { RenderAtScale = Dpi } : null;
         LookOfScene();
         // liquid glass: the tiles become clear glass with a bright upper rim, so the colours show through them
         ApplyTheme();
@@ -64,6 +66,7 @@ public partial class MainWindow
         var now = DateTime.UtcNow;
         double dt = (now - _seasonLast).TotalSeconds;
         _seasonLast = now;
+        KeepSharp(Season);
         bool folded = _mode is Mode.Compact or Mode.Toast or Mode.Claude;
         // nobody sees it: hidden, over a game or full-screen app — don't spend anything on it
         if (_hidden || _fullscreenHidden || _gameMode || !IsVisible) return;

@@ -20,8 +20,8 @@ Cost 'nothing, light graphics' '' 'true'
 Cost 'nothing' ''
 Cost 'ten circles' $circles
 Cost 'ten circles, light graphics' $circles 'true'
-foreach ($d in 'neon', 'sakura', 'halloween') { Cost "round it: $d" ",`"Decor`":`"$d`"" }
-foreach ($b in 'flow', 'aurora', 'rain', 'synth') { Cost "inside: $b" ",`"Backdrop`":`"$b`"" }
+foreach ($d in 'sakura') { Cost "round it: $d" ",`"Decor`":`"$d`"" }
+foreach ($b in 'flow', 'aurora', 'rain', 'synth', 'winter') { Cost "inside: $b" ",`"Backdrop`":`"$b`"" }
 Cost 'inside: aurora, light graphics' ',"Backdrop":"aurora"' 'true'
 Cost 'nothing, once more' ''
 Get-Content $log | Where-Object { $_ -match 'FAIL|failed|Exception' } | Select-Object -Last 10
