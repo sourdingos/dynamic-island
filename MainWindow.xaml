@@ -123,13 +123,9 @@
         <!-- the animated season (spring, summer, autumn, winter themes) -->
         <v:SeasonView x:Name="Season" Visibility="Collapsed" IsHitTestVisible="False"/>
         <Path x:Name="IslandShine" Fill="{DynamicResource GlassShine}" IsHitTestVisible="False"/>
-        <!-- idle shimmer: coloured light seeping into the island from its lower edge (clipped to the shape) -->
-        <Canvas x:Name="AuraHost" Visibility="Collapsed">
-          <Rectangle x:Name="AuraFill">
-            <Rectangle.Effect><BlurEffect Radius="14" RenderingBias="Performance"/></Rectangle.Effect>
-          </Rectangle>
-        </Canvas>
-        <Path x:Name="AuraLine" StrokeThickness="2" Visibility="Collapsed" Opacity="0.55"/>
+        <!-- idle shimmer: coloured light seeping into the island from its lower edge (Views/Shimmer.cs) -->
+        <Path x:Name="AuraFill" Visibility="Collapsed"/>
+        <Path x:Name="AuraLine" StrokeThickness="1" Visibility="Collapsed"/>
       </Canvas>
 
       <Grid x:Name="IslandContent">

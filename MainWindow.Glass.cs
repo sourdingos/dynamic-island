@@ -34,7 +34,9 @@ public partial class MainWindow
     private int _frostShownCount, _frostGrabCount, _frostFades;
     private double _frostFadeMs;
     private long _frostGrabTicks;
-    private LinearGradientBrush? _auraBrush;
+    private ImageBrush? _auraBrush;                         // the idle shimmer's light…
+    private readonly TranslateTransform _auraSlide = new();   // …its colours slide along with this
+    private readonly ScaleTransform _auraInside = new();      // …and its line stands just inside the outline
 
     public static readonly (string Id, string Name, string[] Colors)[] Auras =
     [
@@ -586,11 +588,12 @@ public partial class MainWindow
         PhotoImage.Height = Math.Max(1, Island.Height);
         PlaceFrost(width, Island.Height);
         CaptureFrost();
-        AuraHost.Clip = g;
-        AuraFill.Width = width;
-        AuraFill.Height = Island.Height + 12;
-        AuraLine.Data = g;
-        AuraLine.Clip = g;   // only the inner half of the edge line shows: it's part of the island
+        AuraFill.Data = AuraLine.Data = g;
+        double height = Math.Max(2, Island.Height);
+        if (_auraBrush != null) _auraBrush.Viewport = Views.Shimmer.Room(height);
+        // the line lies inside the edge: it's part of the island
+        (_auraInside.CenterX, _auraInside.CenterY) = (width / 2, height / 2);
+        (_auraInside.ScaleX, _auraInside.ScaleY) = (Math.Max(1, width - 1) / Math.Max(1, width), (height - 1) / height);
     }
 
     // ================================================================ aura
@@ -608,39 +611,14 @@ public partial class MainWindow
             return;
         }
 
-        // colours repeat so the band can slide forever without a seam
-        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(0.5, 0.5), SpreadMethod = GradientSpreadMethod.Repeat };
-        var cols = aura.Colors.Append(aura.Colors[0]).ToArray();
-        for (int i = 0; i < cols.Length; i++)
-            brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(cols[i]), (double)i / (cols.Length - 1)));
-        var shift = new TranslateTransform();
-        brush.RelativeTransform = shift;
+        var colours = Array.ConvertAll(aura.Colors, c => (Color)ColorConverter.ConvertFromString(c));
         StopAura();   // the band there was slides on otherwise
-        Endless.Run(shift, TranslateTransform.XProperty, Slow(new DoubleAnimation(0, 0.5, TimeSpan.FromSeconds(4)) { RepeatBehavior = RepeatBehavior.Forever }));
-        _auraBrush = brush;
+        Endless.Run(_auraSlide, TranslateTransform.XProperty, Slow(new DoubleAnimation(0, 0.5, TimeSpan.FromSeconds(4)) { RepeatBehavior = RepeatBehavior.Forever }));
+        AuraFill.Fill = _auraBrush = Views.Shimmer.Light(colours, PillSize(200), _auraSlide);
+        AuraLine.Stroke = Views.Shimmer.Edge(colours, _auraSlide);
+        AuraLine.RenderTransform = _auraInside;
         _auraPaused = _auraThinking = false;
-
-        // light rises from the bottom edge and dies out before the middle
-        var mask = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        mask.GradientStops.Add(new GradientStop(Colors.Transparent, 0));
-        mask.GradientStops.Add(new GradientStop(Colors.Transparent, 0.5));
-        mask.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0, 0, 0), 0.85));
-        mask.GradientStops.Add(new GradientStop(Color.FromArgb(0xB0, 0, 0, 0), 1));
-        mask.Freeze();
-        var lineMask = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-        lineMask.GradientStops.Add(new GradientStop(Colors.Transparent, 0.45));
-        lineMask.GradientStops.Add(new GradientStop(Colors.Black, 1));
-        lineMask.Freeze();
-
-        AuraFill.Fill = brush;
-        AuraFill.OpacityMask = mask;
-        AuraLine.Stroke = brush;
-        AuraLine.OpacityMask = lineMask;
-        // slow breathing
-        Endless.Run(AuraFill, OpacityProperty, Slow(new DoubleAnimation(0.45, 0.9, TimeSpan.FromSeconds(3))
-        {
-            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        }));
+        Breathe(0.45, 0.9, 3);
         UpdateAuraVisibility();
     }
 
@@ -651,10 +629,17 @@ public partial class MainWindow
     {
         if (_settings.Character is not ("claude" or "clawd") || !_settings.ClaudeGlow || thinking == _auraThinking || _auraPaused) return;
         _auraThinking = thinking;
-        Endless.Run(AuraFill, OpacityProperty, Slow(new DoubleAnimation(thinking ? 0.5 : 0.45, thinking ? 1 : 0.9, TimeSpan.FromSeconds(thinking ? 0.8 : 3))
-        {
-            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        }));
+        if (thinking) Breathe(0.5, 1, 0.8); else Breathe(0.45, 0.9, 3);
+    }
+
+    /// <summary>The light gets stronger and weaker, slowly. (The brush does, not the element: that would be drawn aside first, each time.)</summary>
+    private void Breathe(double from, double to, double seconds)
+    {
+        if (_auraBrush != null)
+            Endless.Run(_auraBrush, Brush.OpacityProperty, Slow(new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
+            {
+                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            }));
     }
 
     /// <summary>
@@ -671,8 +656,8 @@ public partial class MainWindow
 
     private void StopAura()
     {
-        Endless.Stop(AuraFill, OpacityProperty);
-        if (_auraBrush?.RelativeTransform is TranslateTransform band) Endless.Stop(band, TranslateTransform.XProperty);
+        if (_auraBrush != null) Endless.Stop(_auraBrush, Brush.OpacityProperty);
+        Endless.Stop(_auraSlide, TranslateTransform.XProperty);
     }
 
     private void UpdateAuraVisibility()
@@ -688,8 +673,8 @@ public partial class MainWindow
         }
         var v = show ? Visibility.Visible : Visibility.Collapsed;
         if (AuraLine.Visibility == v) return;
-        AuraLine.Visibility = AuraHost.Visibility = v;
-        if (show) AuraHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)));
+        AuraLine.Visibility = AuraFill.Visibility = v;
+        if (show) AuraFill.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)));
     }
 
     // ================================================================ header: page dots
