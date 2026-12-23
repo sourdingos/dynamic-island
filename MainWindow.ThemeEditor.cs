@@ -109,7 +109,7 @@ public partial class MainWindow
         ApplyTheme();
         ApplyThemeLocal();
         ApplyGlass();
-        ColorBox.Text = island;
+        _islandColour?.Refresh();
         GlassSwitch.IsChecked = _settings.Glass;
     }
 

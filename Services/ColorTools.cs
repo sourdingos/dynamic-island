@@ -53,6 +53,18 @@ public static class ColorTools
         return Color.FromRgb((byte)(c.R * 0.05), (byte)(c.G * 0.05), (byte)(c.B * 0.05));
     }
 
+    /// <summary>(own) A colour of the same hue pale enough for the light theme's near-black text on it.</summary>
+    public static Color PaleForDarkText(Color c)
+    {
+        var text = Color.FromRgb(0x1C, 0x1C, 0x1E);
+        for (double k = 0; k < 1; k += 0.05)
+        {
+            var d = Color.FromRgb((byte)(c.R + (255 - c.R) * k), (byte)(c.G + (255 - c.G) * k), (byte)(c.B + (255 - c.B) * k));
+            if (WallpaperLayout.Contrast(WallpaperLayout.Luminance(d), WallpaperLayout.Luminance(text)) >= 7) return d;
+        }
+        return Colors.White;
+    }
+
     /// <summary>(own) A colour and two relatives of it, a little to each side round the circle of colours: they flow into one another and stay one colour.</summary>
     public static Color[] Kin(Color c)
     {

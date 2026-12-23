@@ -77,17 +77,8 @@ public partial class MainWindow
     {
         BuildLanguageList();
         BuildThemeGallery();
-        foreach (var hex in Theme.Palette)
-        {
-            var b = new Button
-            {
-                Style = (Style)FindResource("Swatch"),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                ToolTip = hex,
-            };
-            b.Click += (_, _) => SetIslandColor(hex);
-            SwatchPanel.Children.Add(b);
-        }
+        _islandColour = new Views.ColorChooser(Theme.Palette.Select(hex => Views.ColorChooser.Ready(hex)), () => _settings.IslandColor, SetIslandColor);
+        IslandColorHost.Children.Add(_islandColour);
 
         BuildLayoutPage();
         ApplyTabLayout();
@@ -216,7 +207,7 @@ public partial class MainWindow
         RefreshNotifyHint();
         NotifyAllSwitch.IsChecked = _settings.MirrorAllApps;
         NotifyPhotoSwitch.IsChecked = _settings.SenderPictures;
-        ColorBox.Text = _settings.IslandColor;
+        _islandColour?.Refresh();
         HomeActionsChip.IsChecked = _settings.HomeActions;
         HomeMusicChip.IsChecked = _settings.HomeMusic;
         HomeWeatherChip.IsChecked = _settings.HomeWeather;
@@ -242,22 +233,18 @@ public partial class MainWindow
         if ((DarkSwitch.IsChecked == true) != _settings.DarkTheme) ToggleTheme();
     }
 
+    private Views.ColorChooser? _islandColour;
+
     private void SetIslandColor(string hex)
     {
-        if (Theme.Parse(hex) == null)
-        {
-            ColorBox.Text = _settings.IslandColor;
-            return;
-        }
+        if (Theme.Parse(hex) == null) return;
         _settings.IslandColor = hex;
+        bool themed = _settings.ThemeId.Length > 0;
         _settings.ThemeId = "";
-        _settings.Save();
-        ColorBox.Text = hex;
+        _settings.SaveSoon();   // asked for with every step of a dragged bar
         ApplyTheme();
-        Kick(4);
+        if (themed) BuildThemeGallery();   // no theme is the chosen one any more
     }
-
-
 
     private void Liquid_Click(object sender, RoutedEventArgs e)
     {
@@ -276,13 +263,6 @@ public partial class MainWindow
         }
     }
 
-
-    private void ColorApply_Click(object sender, RoutedEventArgs e) => SetIslandColor(NormalizeHex(ColorBox.Text));
-
-    private void ColorBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter) SetIslandColor(NormalizeHex(ColorBox.Text));
-    }
 
     private static string NormalizeHex(string s)
     {

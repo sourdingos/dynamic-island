@@ -4,6 +4,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using DynamicIsland.Services;
 
 namespace DynamicIsland.Views;
@@ -36,7 +37,7 @@ public sealed class MiniView : FrameworkElement
     /// <summary>For whoever moves it to its place.</summary>
     public TranslateTransform Slide { get; } = new();
 
-    /// <param name="look">"icon", "ring", "num", "value", "graph", "name", "text", "leaf" or "dial"</param>
+    /// <param name="look">"icon", "fill" (a picture as big as the circle), "ring", "num", "value", "graph", "name", "text", "leaf" or "dial"</param>
     public MiniView(string look, double size, bool alone, Color tint)
     {
         (_look, _d, _alone, Tint) = (look, size, alone, tint);
@@ -52,6 +53,9 @@ public sealed class MiniView : FrameworkElement
     }
 
     public Color Tint { get; }
+    /// <summary>The circle's own colour: #RRGGBB, "icon" (the main one of its picture) or "" (the capsule's).</summary>
+    public string Back { get; init; } = "";
+    private Color? BackColor => !_alone ? null : Back == "icon" ? _face.Picture is BitmapSource icon ? IconArt.Behind(IconArt.Of(icon)) : null : Theme.Parse(Back);
     /// <summary>The widest text it usually has ("100%"): room is kept for it, or the capsule would change its width with every digit.</summary>
     public string Room { get; init; } = "";
     public string Look => _look;
@@ -129,9 +133,10 @@ public sealed class MiniView : FrameworkElement
         var all = new Rect(0, 0, w, h);
         // under the cursor all of it is felt, not just the lines drawn
         dc.DrawRectangle(Brushes.Transparent, null, all);
+        var back = lit ? null : BackColor;
         if (_alone)
         {
-            dc.DrawRoundedRectangle(lit ? Solid(Tint) : Of(PlateProperty), lit ? null : new Pen(Of(RimProperty), 1), new Rect(0.5, 0.5, w - 1, h - 1), h / 2 - 0.5, h / 2 - 0.5);
+            dc.DrawRoundedRectangle(lit ? Solid(Tint) : back is { } own ? Solid(own) : Of(PlateProperty), lit ? null : new Pen(Of(RimProperty), 1), new Rect(0.5, 0.5, w - 1, h - 1), h / 2 - 0.5, h / 2 - 0.5);
             if (_over && !lit)
             {
                 dc.PushOpacity(0.10);
@@ -141,7 +146,7 @@ public sealed class MiniView : FrameworkElement
         }
         else if (lit) dc.DrawRoundedRectangle(Solid(Tint), null, all, h / 2, h / 2);
 
-        var ink = lit ? Brushes.White : _face.Dim ? Of(QuietProperty) : Of(InkProperty);
+        var ink = lit ? Brushes.White : back is { } on ? Solid(IconArt.InkOn(on)) : _face.Dim ? Of(QuietProperty) : Of(InkProperty);
         var mid = new Point(w / 2, h / 2);
         switch (_look)
         {
@@ -151,6 +156,7 @@ public sealed class MiniView : FrameworkElement
                 if (_face.Short.Length == 0) DrawIcon(dc, mid, GlyphSize * 0.85, IconInk(ink));
                 else Centre(dc, TextOf(_face.Short, _d * (_face.Short.Length > 2 ? 0.29 : 0.35), ink), mid);
                 break;
+            case "fill": Fill(dc, mid, ink); break;
             case "leaf": Leaf(dc, mid, ink); break;
             case "dial": Dial(dc, mid); break;
             case "value" or "name" or "graph" or "text": Row(dc, w, h, ink); break;
@@ -172,6 +178,29 @@ public sealed class MiniView : FrameworkElement
             return;
         }
         if (_face.Glyph.Length > 0) Centre(dc, TextOf(_face.Glyph, size, ink, icon: true), mid);
+    }
+
+    /// <summary>
+    /// The picture as big as the circle: a solid square or disc cut to it, whatever empty margin its file has; any other
+    /// (a letter, a bird) as big as fits inside, on the circle's colour.
+    /// </summary>
+    private void Fill(DrawingContext dc, Point mid, Brush ink)
+    {
+        if (_face.Picture is not BitmapSource pic) { DrawIcon(dc, mid, GlyphSize * 1.15, IconInk(ink)); return; }
+        var shape = IconArt.Of(pic);
+        // its box in the picture's own units; the picture is drawn whole, so large and so placed that the box is where it has to be
+        double ux = pic.Width / pic.PixelWidth, uy = pic.Height / pic.PixelHeight;
+        var box = new Rect(shape.Box.X * ux, shape.Box.Y * uy, shape.Box.Width * ux, shape.Box.Height * uy);
+        double side = shape.Solid ? _d : _d * 0.7, k = side / Math.Max(0.1, shape.Solid ? Math.Min(box.Width, box.Height) : Math.Max(box.Width, box.Height));
+        if (_face.Dim) dc.PushOpacity(0.5);
+        if (shape.Solid) dc.PushClip(new EllipseGeometry(mid, _d / 2, _d / 2));
+        dc.DrawImage(pic, new Rect(mid.X - (box.X + box.Width / 2) * k, mid.Y - (box.Y + box.Height / 2) * k, pic.Width * k, pic.Height * k));
+        if (shape.Solid) dc.Pop();
+        if (_face.Dim) dc.Pop();
+        if (!_over || !shape.Solid) return;
+        dc.PushOpacity(0.12);
+        dc.DrawEllipse(Brushes.White, null, mid, _d / 2, _d / 2);
+        dc.Pop();
     }
 
     private static void Centre(DrawingContext dc, FormattedText t, Point mid) => dc.DrawText(t, new Point(mid.X - t.WidthIncludingTrailingWhitespace / 2, mid.Y - t.Height / 2));

@@ -30,6 +30,8 @@ public sealed partial class CharacterView : FrameworkElement
         ("mushroom", L.T("Грибочек")), ("cactus", L.T("Кактус")), ("alien", L.T("Пришелец")), ("bat", L.T("Летучая мышь")),
         ("moon", L.T("Луна")), ("sun", L.T("Солнышко")), ("flame", L.T("Огонёк")), ("drop", L.T("Капелька")),
         ("heart", L.T("Сердечко")), ("pumpkin", L.T("Тыква")),
+        // Own (CharacterView.Own.cs)
+        ("rat", L.T("Крыса")), ("hamster", L.T("Хомяк")), ("d20", L.T("Кубик d20")),
         // the New Year
         ("santa", L.T("Дед Мороз")), ("reindeer", L.T("Олень")), ("elf", L.T("Эльф")),
         // nobody at all: the pill is just the clock (and the gap closes)
@@ -83,6 +85,7 @@ public sealed partial class CharacterView : FrameworkElement
             e = (Emotion)_rng.Next(1, 8);
         _emote = e;
         _emoteLeft = EmoteTime;
+        RollDie();
         Hop(e == Emotion.Surprised ? 1.2 : 0.6);
         _real += 0.0001;          // make sure the next tick redraws even in hand-drawn mode
         _frame = -1;
@@ -101,6 +104,7 @@ public sealed partial class CharacterView : FrameworkElement
     {
         _jump.Velocity -= 70;
         _happy = 1.3;
+        RollDie();
     }
 
     private double _real;
@@ -144,7 +148,7 @@ public sealed partial class CharacterView : FrameworkElement
         _sinceDraw += dt;
         // the pulse line has no eyes: the cursor and a blink change nothing in it
         bool eyes = _kind != "pulse";
-        bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || Mood == CharacterMood.Music || _beat > 0.02
+        bool lively = _emoteLeft > 0 || _kind == "d20" && _real - _rollAt < 3.2 || _happy > 0 || !_jump.IsSettled || Mood == CharacterMood.Music || _beat > 0.02
                       || eyes && (_blink > 0 || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015);
         double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / 15.0;
         if (_sinceDraw + 1e-6 < interval) return;

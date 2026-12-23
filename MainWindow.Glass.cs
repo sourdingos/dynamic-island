@@ -89,6 +89,7 @@ public partial class MainWindow
         SyncWidgetTint();   // the widgets' live glass takes the island's tint
         ApplyCaptureExclusion();
         FrostHost.Visibility = IslandGlass ? Visibility.Visible : Visibility.Collapsed;
+        ApplyPlateBlur();
         if (IslandGlass) CaptureFrost();
         UpdateAuraVisibility();
     }
@@ -233,7 +234,7 @@ public partial class MainWindow
     /// </summary>
     private void CaptureFrost()
     {
-        if (ClearGlass)   // no picture: what is behind shows through the island itself
+        if (ClearGlass && !ClearBlur)   // no picture: what is behind shows through the island itself
         {
             PauseFrost();
             FrostHost.BeginAnimation(OpacityProperty, null);
@@ -565,6 +566,8 @@ public partial class MainWindow
         layers[1 - _frostFront].Opacity = 0;
     }
 
+    private Geometry? _outlineNow;
+
     /// <summary>Called whenever the outline changes: keep frost and aura glued to the shape.</summary>
     private void ShapeChanged(Geometry g, double width)
     {
@@ -577,7 +580,8 @@ public partial class MainWindow
         var outside = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new Rect(-200, -200, width + 400, Island.Height + 400)), g } };
         outside.Freeze();
         IslandShadowPath.Clip = outside;   // (inside the ready picture: laid over that, it was cut out again for each redraw of the island)
-        FrostHost.Clip = g;
+        _outlineNow = g;
+        FrostHost.Clip = ClearBlur ? _platesClip : g;
         PhotoHost.Clip = g;
         Season.Clip = g;
         Season.Outline = g;

@@ -26,10 +26,12 @@ public sealed class MiniPart
     public string Look { get; set; } = "";
     /// <summary>A colour of the user's own, #RRGGBB ("": the part's).</summary>
     public string Color { get; set; } = "";
+    /// <summary>The colour of its circle, #RRGGBB ("": the capsule's; "icon": the main one of the icon in it).</summary>
+    public string Back { get; set; } = "";
     /// <summary>The words of a part made of words.</summary>
     public string Text { get; set; } = "";
 
-    public MiniPart Copy() => new() { Id = Id, Look = Look, Color = Color, Text = Text };
+    public MiniPart Copy() => new() { Id = Id, Look = Look, Color = Color, Back = Back, Text = Text };
 }
 
 /// <summary>(own) The parts by where they stand: circles left and right of the capsule, and inside it, left and right of the clock.</summary>

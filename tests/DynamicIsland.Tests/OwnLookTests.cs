@@ -80,4 +80,39 @@ public class OwnLookTests
         Assert.True(new TileLook(60).Chip(own, true).A > own.A);
         Assert.True(new TileLook(-100).Chip(own, true).A >= own.A / 2 - 1);
     }
+
+    [Fact]
+    public void A_plate_of_its_own_colour_is_that_colour_and_text_reads_on_it()
+    {
+        var text = (Dark: 1.0, Light: WallpaperLayout.Luminance(Color.FromRgb(0x1C, 0x1C, 0x1E)));
+        foreach (var hex in new[] { "#30D158", "#0A84FF", "#FFD60A", "#FFFFFF", "#000000", "#FF375F" })
+        {
+            var tone = Theme.Parse(hex)!.Value;
+            foreach (bool dark in new[] { true, false })
+            {
+                Assert.Equal(new TileLook().Plate(Ocean, dark, 0x1E / 255.0), new TileLook(0, 0, tone, 0).Plate(Ocean, dark, 0x1E / 255.0));   // none of it taken: the theme's own
+                var c = new TileLook(0, -100, tone, 100).Plate(Ocean, dark, 0x1E / 255.0);
+                Assert.Equal(255, c.A);
+                Assert.True(WallpaperLayout.Contrast(WallpaperLayout.Luminance(c), dark ? text.Dark : text.Light) >= 3.9, $"{hex} {(dark ? "dark" : "light")}: {c}");
+                var (h, s, _) = ColorTools.ToHsv(tone);
+                var (h2, s2, _) = ColorTools.ToHsv(c);
+                if (s > 0.2 && s2 > 0.05) Assert.True(Math.Abs((h - h2 + 540) % 360 - 180) < 12, $"{hex}: hue {h:0} became {h2:0}");
+            }
+        }
+    }
+
+    [Fact]
+    public void The_more_of_the_colour_the_nearer_to_it()
+    {
+        var blue = Theme.Parse("#0A84FF")!.Value;
+        double was = -1;
+        for (int tint = 0; tint <= 100; tint += 10)
+        {
+            var c = new TileLook(0, 0, blue, tint).Plate(Black, true, 0x1E / 255.0);
+            double now = Seen(c, 0) >= 0 ? (c.B - c.R) * c.A / 255.0 : 0;
+            Assert.True(now > was, $"{tint}: {now} after {was}");
+            was = now;
+        }
+        Assert.Equal(0, new TileLook(0, 100, blue, 80).Plate(Black, true, 0.1).A);   // no plates: none of any colour either
+    }
 }

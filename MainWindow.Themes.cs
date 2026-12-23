@@ -124,7 +124,7 @@ public partial class MainWindow
         ApplyGlass();
         SetupAura();
         DarkSwitch.IsChecked = _settings.DarkTheme;
-        ColorBox.Text = _settings.IslandColor;
+        _islandColour?.Refresh();
         BuildThemeGallery();
         if (ThemeStore.Children.Count > 0) _ = LoadThemeStoreAsync();
         Kick(4);

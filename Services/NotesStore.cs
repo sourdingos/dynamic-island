@@ -9,6 +9,12 @@ public sealed class Note
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Text { get; set; } = "";
     public DateTime Created { get; set; } = DateTime.Now;
+    /// <summary>Own: when its text was last changed (null: never since).</summary>
+    public DateTime? Changed { get; set; }
+    /// <summary>Own: it stands above the others.</summary>
+    public bool Pinned { get; set; }
+    /// <summary>Own: its colour, #RRGGBB ("": none).</summary>
+    public string Color { get; set; } = "";
 }
 
 /// <summary>Quick notes, kept in %APPDATA%\DynamicIsland\notes.json.</summary>

@@ -210,6 +210,100 @@ public partial class MainWindow
         SavePicture(bmp, Path.Combine(folder, name + ".png"));
     }
 
+    /// <summary>Programs' icons in circles: as big as the circle whatever their shape, on colours of the circles' own.</summary>
+    private async Task OwnCirclesAsync(string folder, Action<string, bool> check)
+    {
+        static BitmapSource Icon(Action<DrawingContext> draw)
+        {
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen()) draw(dc);
+            var b = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+            b.Render(v);
+            b.Freeze();
+            return b;
+        }
+        static Brush B(string hex) => new SolidColorBrush(Theme.Parse(hex)!.Value);
+        void Letter(DrawingContext dc, string s, double size, Brush b, Point mid) { var t = new FormattedText(s, Loc.Culture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, b, 1); dc.DrawText(t, new Point(mid.X - t.Width / 2, mid.Y - t.Height / 2)); }
+        (string Name, BitmapSource Picture, bool Solid)[] icons =
+        [
+            ("square", Icon(dc => { dc.DrawRoundedRectangle(B("#5865F2"), null, new Rect(0, 0, 64, 64), 14, 14); Letter(dc, "D", 40, Brushes.White, new(32, 32)); }), true),
+            ("square with an empty margin", Icon(dc => { dc.DrawRoundedRectangle(B("#1DB954"), null, new Rect(9, 9, 46, 46), 8, 8); Letter(dc, "S", 32, Brushes.White, new(32, 32)); }), true),
+            ("disc", Icon(dc => { dc.DrawEllipse(B("#2AABEE"), null, new Point(32, 32), 31, 31); Letter(dc, "T", 36, Brushes.White, new(32, 32)); }), true),
+            ("a letter", Icon(dc => Letter(dc, "Б", 52, B("#FF9F0A"), new(32, 32))), false),
+            ("a ribbon", Icon(dc => dc.DrawGeometry(B("#0A84FF"), null, Geometry.Parse("M 6,20 L 20,8 L 58,32 L 20,56 L 6,44 L 24,32 Z"))), false),
+        ];
+        foreach (var (name, picture, solid) in icons) check($"{name}: {IconArt.Of(picture)}", IconArt.Of(picture).Solid == solid);
+        var rows = new StackPanel { Width = 520 };
+        foreach (var (look, back) in new[] { ("icon", ""), ("fill", ""), ("fill", "icon"), ("fill", "#FFFFFF"), ("icon", "#BF5AF2") })
+            foreach (double size in new[] { 32.0, 36.0 })
+            {
+                var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+                foreach (var (_, picture, _) in icons)
+                {
+                    var v = new MiniView(look, size, true, Colors.White) { Back = back, Margin = new Thickness(6, 0, 6, 0) };
+                    v.Show(new MiniView.Face("\uE7AC", "Program", Picture: picture));
+                    row.Children.Add(v);
+                }
+                foreach (var part in new[] { "cpu", "mic", "date", "timer" })
+                {
+                    if (MakeMini(new MiniPart { Id = part, Back = back == "icon" ? "#30D158" : back }, size, alone: true) is not { } m) continue;
+                    m.View.Margin = new Thickness(6, 0, 6, 0);
+                    row.Children.Add(m.View);
+                }
+                rows.Children.Add(row);
+            }
+        ShowOnSheet(rows, new LinearGradientBrush(Color.FromRgb(0x3C, 0x55, 0x8E), Color.FromRgb(0x8A, 0x5A, 0x92), 20), Path.Combine(folder, "circles.png"));
+
+        // how full the circle is: the share of its own pixels that are the icon's
+        double Full(BitmapSource picture, string look)
+        {
+            var v = new MiniView(look, 36, true, Colors.White);
+            v.Resources["SidePlate"] = Brushes.Black; v.Resources["GlassRim"] = Brushes.Black;
+            v.Show(new MiniView.Face("", "", Picture: picture));
+            v.Measure(new Size(36, 36)); v.Arrange(new Rect(0, 0, 36, 36)); v.UpdateLayout();
+            var b = new RenderTargetBitmap(72, 72, 192, 192, PixelFormats.Pbgra32);
+            b.Render(v);
+            var px = new byte[72 * 72 * 4];
+            b.CopyPixels(px, 72 * 4, 0);
+            int all = 0, own = 0;
+            for (int y = 0; y < 72; y++)
+                for (int x = 0; x < 72; x++)
+                    if ((x - 35.5) * (x - 35.5) + (y - 35.5) * (y - 35.5) < 34 * 34) { all++; int i = (y * 72 + x) * 4; if (px[i] + px[i + 1] + px[i + 2] > 60) own++; }
+            return own / (double)all;
+        }
+        foreach (var (name, picture, solid) in icons)
+            if (solid) check($"{name}: its icon covers {Full(picture, "fill") * 100:0} % of the circle (before {Full(picture, "icon") * 100:0} %)", Full(picture, "fill") > 0.98);
+
+        // a program put beside the capsule comes like that; its settings
+        _settings.Parts = new MiniParts { Right = [new() { Id = OpenPart + "https://ya.ru" }, new() { Id = OpenPart + "https://github.com", Back = "#BF5AF2" }, new() { Id = "cpu", Look = "num" }] };
+        BuildMinis();
+        check("a site beside the capsule fills its circle by itself: " + string.Join(", ", _sideMinis.Select(m => m.View.Look)), _sideMinis.Count(m => m.View.Look == "fill") == 2);
+        TabSettings.IsChecked = true;
+        _pinnedOpen = true;
+        Expand();
+        await Task.Delay(900);
+        ShowSettingsPageOf(IslandTopHost);
+        _miniChosen = _settings.Parts.Right[0];
+        RenderMiniEditor();
+        await Task.Delay(700);
+        var colours = Within(_miniEditor!).OfType<ColorChooser>().ToList();
+        check($"it has a choice of the circle's colour ({colours.Count})", colours.Count == 1);
+        Snap(folder, "circles-editor");
+        var strip = _miniEditor!.Children[0];
+        _settings.Parts.Right[0].Back = "#FF453A";
+        MinisRepainted();
+        check("a colour being chosen repaints the capsule above, and leaves the choice in place", _miniEditor.Children[0] != strip && Within(_miniEditor).OfType<ColorChooser>().First() == colours[0]
+            && _sideMinis.Any(m => m.View.Back == "#FF453A"));
+        _miniChosen = _settings.Parts.Right[2];
+        RenderMiniEditor();
+        await Task.Delay(600);
+        Snap(folder, "circles-editor-number");
+        _miniChosen = null;
+        _settings.Parts = new MiniParts();
+        BuildMinis();
+        RenderMiniEditor();
+    }
+
     private static void SavePicture(BitmapSource bmp, string path)
     {
         var enc = new PngBitmapEncoder();

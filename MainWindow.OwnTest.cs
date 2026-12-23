@@ -58,7 +58,12 @@ public partial class MainWindow
         if (only == "likepage") await OwnLikePageAsync(folder, Check);   // needs browsers: a real Windows
         if (only is "" or "files") await OwnFilesAsync(folder, Check);
         if (only is "" or "sides") await OwnSidesAsync(folder, Check);
+        if (only is "" or "sides" or "circles") await OwnCirclesAsync(folder, Check);
+        if (only is "" or "notes") await OwnNotesAsync(folder, Check);
+        if (only is "" or "characters") await OwnCharactersAsync(folder, Check);
+        if (only is "" or "gamescenes") await OwnGameScenesAsync(folder, Check);
         if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
+        if (only == "tones") await OwnPlateColoursAsync(folder, Check);   // a piece of "plates"
         if (only is "" or "decor") await OwnDecorAsync(folder, Check);
         if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
         if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows

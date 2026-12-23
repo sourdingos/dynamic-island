@@ -36,7 +36,7 @@ public static class StickyNote
     /// <summary>The first line, for lists ("Купить хлеб"), at most <paramref name="max"/> characters.</summary>
     public static string Title(string text, int max = 60)
     {
-        var line = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        var line = NoteText.Lines(text).Select(NoteText.Plain).FirstOrDefault(l => l.Length > 0) ?? "";
         return line.Length <= max ? line : line[..(max - 1)].TrimEnd() + "…";
     }
 }

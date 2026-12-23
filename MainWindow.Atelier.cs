@@ -417,7 +417,7 @@ public partial class MainWindow
         if (!Equals(res["WideTileRadius"], wide)) res["WideTileRadius"] = wide;
         var border = new Thickness(Math.Clamp(LookNum("tiles.border", 1), 0, 3));
         if (!Equals(res["TileBorder"], border)) res["TileBorder"] = border;
-        if (Tiles != _tilesPainted) ApplyTheme();
+        if (Tiles != _tilesPainted) ApplyTheme(); else ApplyPlateBlur();
     }
 
     /// <summary>A few faint grooves and the hole in the middle: the cover becomes a little record.</summary>
@@ -807,6 +807,7 @@ public partial class MainWindow
             v => SetLookNum("tiles.border", v, 1)),
         AtelierSlider(TileLightLabel, -100, 100, 5, LookNum("tiles.light", 0), TileLightText, "tiles.light", v => SetLookNum("tiles.light", v, 0), origin: 0),
         AtelierSlider(TileClearLabel, -100, 100, 5, LookNum("tiles.clear", 0), TileClearText, "tiles.clear", v => SetLookNum("tiles.clear", v, 0), origin: 0),
+        AtelierSlider(TileBlurLabel, 0, 100, 5, LookNum("tiles.blur", 0), TileBlurText, "tiles.blur", v => SetLookNum("tiles.blur", v, 0)),
         AtelierHint(L.T("Плитки на «Главной» можно переставлять: зажмите Ctrl и тяните плитку.")));
 
     // ================================================================ the panel's controls

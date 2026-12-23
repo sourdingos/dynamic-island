@@ -118,6 +118,7 @@ public partial class MainWindow
         }
         var gallery = new PictureGallery(BackdropChoices, () => _settings.Backdrop, id => { _settings.Backdrop = id; _settings.Save(); ApplyScene(); Refresh(); },
             BackdropPicture, () => $"{_settings.DarkTheme} {_settings.IslandColor} {_settings.Scene}", () => Lite);
+        _looksChanged.Tick += (_, _) => { _looksChanged.Stop(); if (gallery.IsVisible) gallery.Refresh(); };
         var tile = SettingsTile(L.T("ЖИВОЙ ФОН"), hint, gallery, more);
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };
         Refresh();

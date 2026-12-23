@@ -24,7 +24,7 @@ public partial class MainWindow
     /// <summary>The first line of a note, short enough for a notice.</summary>
     internal static string NoteTitle(string text)
     {
-        var line = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        var line = NoteText.Lines(text).Select(NoteText.Plain).FirstOrDefault(l => l.Length > 0) ?? "";
         return line.Length <= 80 ? line : line[..79].TrimEnd() + "…";
     }
 

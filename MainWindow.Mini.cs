@@ -38,7 +38,7 @@ public partial class MainWindow
 
     private static string LookName(string look) => look switch
     {
-        "ring" => L.T("Кольцо"), "num" => L.T("Кольцо с числом"), "value" => L.T("Значок и число"), "graph" => L.T("График"),
+        "fill" => L.T("На весь круг"), "ring" => L.T("Кольцо"), "num" => L.T("Кольцо с числом"), "value" => L.T("Значок и число"), "graph" => L.T("График"),
         "name" => L.T("С названием"), "text" => L.T("Только текст"), "leaf" => L.T("Листок"), "dial" => L.T("Стрелки"), _ => L.T("Значок"),
     };
 
@@ -125,7 +125,7 @@ public partial class MainWindow
         bool site = SiteLinks.IsSite(path);
         var name = site ? SiteLinks.NameOf(path) : AppIndex.IsStoreApp(path) ? _apps.NameOf(path) ?? L.T("Программа") : Path.GetFileNameWithoutExtension(path.TrimEnd('\\'));
         var picture = site ? SiteBadge(path) : ShellIcons.Get(path, 64) ?? SmallAppIcon(path);
-        return new(p.Id, MiniOwn, site ? "\uE774" : "\uE7AC", name, "#0A84FF", "icon* name", () => new(site ? "\uE774" : "\uE7AC", Shorten(name, 18), Picture: picture))
+        return new(p.Id, MiniOwn, site ? "\uE774" : "\uE7AC", name, "#0A84FF", "fill icon* name", () => new(site ? "\uE774" : "\uE7AC", Shorten(name, 18), Picture: picture))
         { Press = () => { if (site) SafeShell.OpenUrl(path); else AppIndex.Launch(path); } };
     }
 
@@ -139,7 +139,7 @@ public partial class MainWindow
     {
         if (KindOf(p) is not { } kind) return null;
         string look = kind.AllLooks.Contains(p.Look) ? p.Look : kind.UsualLook(alone);
-        var view = new MiniView(look, size, alone, Theme.Parse(p.Color.Length > 0 ? p.Color : kind.Color) ?? Colors.White) { Room = kind.Room, Press = kind.Press, Wheel = kind.Wheel };
+        var view = new MiniView(look, size, alone, Theme.Parse(p.Color.Length > 0 ? p.Color : kind.Color) ?? Colors.White) { Back = p.Back, Room = kind.Room, Press = kind.Press, Wheel = kind.Wheel };
         System.Windows.Automation.AutomationProperties.SetName(view, kind.Name);
         if (kind.Press != null) view.Cursor = System.Windows.Input.Cursors.Hand;
         var made = new Mini(p, kind, view);

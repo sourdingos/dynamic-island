@@ -189,6 +189,17 @@ public partial class MainWindow
         RenderMiniEditor();
     }
 
+    /// <summary>The same for a colour that is still being chosen: the parts and the capsule over the editor, not what the colour is chosen with.</summary>
+    private void MinisRepainted()
+    {
+        _settings.SaveSoon();
+        BuildMinis();
+        if (_miniEditor is not { Children.Count: > 0 }) return;
+        _editorMinis.Clear();
+        _miniEditor.Children.RemoveAt(0);
+        _miniEditor.Children.Insert(0, MiniStrip());
+    }
+
     /// <summary>One step to the left or right; past the end of its place, into the next one that has room.</summary>
     private void MoveMini(MiniPart p, int way)
     {
@@ -216,6 +227,15 @@ public partial class MainWindow
     }
 
     private static readonly string[] MiniColors = ["#FF453A", "#FF9F0A", "#FFD60A", "#30D158", "#63E6E2", "#64D2FF", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF5C8A", "#FFFFFF"];
+
+    /// <summary>The circle's colours by name, for its menu: any other is chosen in Settings.</summary>
+    private static List<(string Id, string Name)> BackChoices(MiniKind kind)
+    {
+        var all = new List<(string, string)> { ("", L.T("Как капсула")) };
+        if (kind.Now().Picture != null) all.Add(("icon", L.T("По значку")));
+        all.AddRange([("#0A84FF", L.T("Синий")), ("#30D158", L.T("Зелёный")), ("#BF5AF2", L.T("Фиолетовый")), ("#FF9F0A", L.T("Оранжевый")), ("#FF453A", L.T("Красный")), ("#FFFFFF", L.T("Белый")), ("#000000", L.T("Чёрный"))]);
+        return all;
+    }
 
     private void FillMiniMenu(ContextMenu menu, MiniPart p, MiniKind kind, string look)
     {
@@ -247,6 +267,20 @@ public partial class MainWindow
                 looks.Items.Add(one);
             }
             menu.Items.Add(looks);
+        }
+        if (_settings.Parts.Left.Contains(p) || _settings.Parts.Right.Contains(p))
+        {
+            var back = Item(L.T("Цвет кружочка"), "\uE790", null);
+            foreach (var (id, text) in BackChoices(kind))
+            {
+                var one = new MenuItem { Header = text, IsCheckable = true, IsChecked = string.Equals(p.Back, id, StringComparison.OrdinalIgnoreCase) };
+                one.Click += (_, _) => { p.Back = id; MinisChanged(); };
+                back.Items.Add(one);
+            }
+            var own = new MenuItem { Header = L.T("Другой…") };
+            own.Click += (_, _) => { _miniChosen = p; RenderMiniEditor(); OpenMiniEditor(); };
+            back.Items.Add(own);
+            menu.Items.Add(back);
         }
         var places = MiniPlaces;
         bool first = places[0].Parts.FirstOrDefault() == p, last = places[^1].Parts.LastOrDefault() == p;

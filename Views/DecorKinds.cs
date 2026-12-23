@@ -12,7 +12,7 @@ namespace DynamicIsland.Views;
 public sealed partial class GarlandView
 {
     /// <summary>All that can be chosen here, as it is offered.</summary>
-    public static readonly string[] Decors = ["neon", "comet", "halo", "music", "fireflies", "bubbles", "sakura", "ivy", "leaves", "rain", "night", "hearts", "flags", "lanterns", "halloween"];
+    public static readonly string[] Decors = ["neon", "comet", "halo", "music", "fireflies", "bubbles", "sakura", "ivy", "leaves", "rain", "night", "hearts", "flags", "lanterns", "halloween", "runes", "chains", "dice", "rats", "mushrooms"];
 
     public static bool Known(string kind) => Kinds.Contains(kind) || Decors.Contains(kind);
 
@@ -148,6 +148,12 @@ public sealed partial class GarlandView
             case "flags": BuildFlags(dc, line, pill); break;
             case "lanterns": BuildLanterns(dc, line, pill); break;
             case "halloween": BuildHalloween(dc, line, pill); break;
+            // DecorKinds.Games.cs
+            case "runes": BuildRunes(dc, line, pill); break;
+            case "chains": BuildChains(dc, line, pill); break;
+            case "dice": BuildDice(dc, line, pill); break;
+            case "rats": BuildRats(dc, line, pill); break;
+            case "mushrooms": BuildMushrooms(dc, line, pill); break;
         }
     }
 

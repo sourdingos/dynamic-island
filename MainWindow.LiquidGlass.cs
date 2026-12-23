@@ -52,7 +52,7 @@ public partial class MainWindow
     {
         if (LiquidGlass && !_lensTried) { _lensTried = true; _lens = LiquidLensEffect.TryCreate(); }
         var lens = LiquidGlass ? _lens : null;
-        if (FrostBlur.Effect is BlurEffect b) b.Radius = lens != null ? 22 : LiquidGlass ? 6 : 36;
+        if (FrostBlur.Effect is BlurEffect b) b.Radius = lens != null ? 22 : LiquidGlass ? 6 : ClearBlur ? PlateBlurRadius : 36;
         if (FrostLens.Effect == lens) return;
         FrostLens.Effect = lens;
         // the lens's picture is exactly the island and a band around it; the clear box keeps that size whatever is drawn

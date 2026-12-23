@@ -13,8 +13,10 @@ namespace DynamicIsland.Views;
 /// </summary>
 public sealed partial class SeasonView
 {
+    /// <summary>Those in the mood of games (SeasonScenes.Games.cs).</summary>
+    public static readonly string[] GameScenes = ["arena", "dungeon", "tabletop", "cellar", "fairywood"];
     /// <summary>The moving backgrounds beside the seasons, as they are offered.</summary>
-    public static readonly string[] Scenes = ["flow", "waves", "aurora", "space", "rain", "deep", "embers", "synth", "lava", "forest", "clouds", "signs"];
+    public static readonly string[] Scenes = ["flow", "waves", "aurora", "space", "rain", "deep", "embers", "synth", "lava", "forest", "clouds", "signs", .. GameScenes];
 
     /// <summary>The scenes made of colour alone: theirs can be chosen (<see cref="Palette"/>).</summary>
     public static bool Tinted(string kind) => kind is "flow" or "waves";
@@ -46,7 +48,7 @@ public sealed partial class SeasonView
     public double Pace { get; set; } = 1;
 
     /// <summary>Everything in it drifts: ten pictures a second in the folded pill, twenty in the open island are as smooth as thirty.</summary>
-    public bool Slow => _kind is "flow" or "aurora" or "space" or "deep" or "synth" or "lava" or "forest" or "clouds" && Pace <= 1.3;
+    public bool Slow => _kind is "flow" or "aurora" or "space" or "deep" or "synth" or "lava" or "forest" or "clouds" or "arena" or "tabletop" or "fairywood" && Pace <= 1.3;
 
     private double _level;   // …eased: a wave doesn't jump
 
@@ -55,7 +57,7 @@ public sealed partial class SeasonView
 
     private void ResetScene()
     {
-        int n = _kind switch { "space" => 70, "rain" => 44, "deep" => 22, "embers" => 40, "signs" => 46, "forest" => 14, "clouds" => 7, "aurora" => 16, _ => 0 };
+        int n = _kind switch { "space" => 70, "rain" => 44, "deep" => 22, "embers" => 40, "signs" => 46, "forest" => 14, "clouds" => 7, "aurora" => 16, "arena" => 34, "dungeon" => 26, "tabletop" or "cellar" => 1, "fairywood" => 30, _ => 0 };
         var rnd = new Random(23);
         _motes = Enumerable.Range(0, n).Select(_ => new Mote(rnd.NextDouble(), rnd.NextDouble(), rnd.NextDouble(), 0.5 + rnd.NextDouble(), rnd.NextDouble() * Math.Tau, rnd.NextDouble())).ToArray();
     }
@@ -125,6 +127,11 @@ public sealed partial class SeasonView
             case "forest": DrawForest(dc, w, h); break;
             case "clouds": DrawClouds(dc, w, h); break;
             case "signs": DrawSigns(dc, w, h); break;
+            case "arena": DrawArena(dc, w, h); break;
+            case "dungeon": DrawDungeon(dc, w, h); break;
+            case "tabletop": DrawTabletop(dc, w, h); break;
+            case "cellar": DrawCellar(dc, w, h); break;
+            case "fairywood": DrawFairyWood(dc, w, h); break;
         }
         if (Light) dc.Pop();
     }

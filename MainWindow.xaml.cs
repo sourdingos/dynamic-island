@@ -3515,6 +3515,7 @@ public partial class MainWindow : Window
         ShutdownChat();
         ShutdownMusicPlayer();
         _usage?.Save(wait: true);
+        KeepNote();
         _settings.Save();
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
@@ -4122,6 +4123,8 @@ public partial class MainWindow : Window
         _tabIndex = Math.Max(0, index);
 
         var next = CurrentPage;
+        if (next != NotesPage) EndNoteEdit();
+        HidePlateBlur();
         HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
         Reveal(next, 0.98, slide, 0);
@@ -4745,10 +4748,37 @@ public partial class MainWindow : Window
         SyncHomeColors();
         ApplyLiquidBrushes();
         TintDecor();
+        // Own: the island's own body is painted apart from the brushes, for its glass and its outline: a colour chosen in Settings
+        // came to it only when it was next folded or opened
+        UpdateGlassFill();
+        SyncWidgetTint();
+        ApplyPlateBlur();
+        _looksChanged.Stop();
+        _looksChanged.Start();
     }
 
-    /// <summary>The plates by the two sliders (Settings → Appearance, the Atelier → Tiles): part of the Atelier's looks, so they go into outfits and can be undone.</summary>
-    private TileLook Tiles => new((int)LookNum("tiles.light", 0), (int)LookNum("tiles.clear", 0));
+    /// <summary>A moment after the last change of colours: what is drawn for them (the galleries' pictures) is drawn again.</summary>
+    private readonly DispatcherTimer _looksChanged = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
+    /// <summary>The plates as the user wants them (Settings → Appearance, the Atelier → Tiles): part of the Atelier's looks, so they go into outfits and can be undone.</summary>
+    private TileLook Tiles => ToneOfPlates is { } tone
+        ? new((int)LookNum("tiles.light", 0), (int)LookNum("tiles.clear", 0), tone, (int)LookNum("tiles.tint", TintAtFirst))
+        : new((int)LookNum("tiles.light", 0), (int)LookNum("tiles.clear", 0));
+    private const int TintAtFirst = 50;
+
+    private Color? ToneOfPlates => Look("tiles.tone") switch
+    {
+        "" => null,
+        "accent" => _accentGoal ?? Theme.Parse(_settings.AccentColor) ?? Theme.UsualAccent,
+        "cover" => _albumColor,
+        var hex => Theme.Parse(hex),
+    };
+
+    /// <summary>Another accent or cover: plates that take their colour from there take the new one.</summary>
+    private void TintPlates()
+    {
+        if (Look("tiles.tone") is "accent" or "cover" && Tiles != _tilesPainted) ApplyTheme();
+    }
     private TileLook _tilesPainted;
 
     private void ToggleTheme()

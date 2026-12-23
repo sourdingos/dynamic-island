@@ -63,6 +63,8 @@ public partial class MainWindow
             Grid.SetRow(others, 2); root.Children.Add(others);
         }
 
+        NoteTyping.Attach(box);
+
         Note? current = StickyNote.Current(NotesStore.Notes, _settings.StickyNote);
         bool editing = false, filling = false;
         var save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };

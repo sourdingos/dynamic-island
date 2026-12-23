@@ -369,20 +369,81 @@ public partial class MainWindow
     private static string TileLightText(double v) => v == 0 ? L.T("обычная") : v > 0 ? L.F("ярче на {0}%", v) : L.F("темнее на {0}%", -v);
     private static string TileClearText(double v) => v == 0 ? L.T("обычная") : v >= 100 ? L.T("плашек нет") : v <= -100 ? L.T("сплошные") : v > 0 ? L.F("прозрачнее на {0}%", v) : L.F("плотнее на {0}%", -v);
 
-    /// <summary>A slider over one of the plates' two looks, its middle the theme's own.</summary>
-    private UIElement PlateSlider(string label, string key, Func<double, string> show)
+    private static string TileBlurLabel => L.T("Размытие фона под ними");
+    private static string TileBlurText(double v) => v == 0 ? L.T("нет") : v.ToString("0", CultureInfo.CurrentCulture) + "%";
+    private static string TileTintLabel => L.T("Сила цвета");
+
+    /// <summary>A slider over one of the plates' looks (those that go both ways have the theme's own in their middle).</summary>
+    private Views.Scrubber PlateSlider(string label, string key, Func<double, string> show, double min = -100, double usual = 0)
     {
-        double Now() => Math.Clamp(LookNum(key, 0), -100, 100);
-        var slider = new Views.Scrubber { Label = label, Format = show, Minimum = -100, Maximum = 100, Step = 5, Origin = 0, Value = Now(), Margin = new Thickness(0, 0, 0, 8) };
+        double Now() => Math.Clamp(LookNum(key, usual), min, 100);
+        var slider = new Views.Scrubber { Label = label, Format = show, Minimum = min, Maximum = 100, Step = 5, Value = Now(), Margin = new Thickness(0, 0, 0, 8) };
+        if (min < 0) slider.Origin = usual;
         slider.ValueChanged += (_, e) =>
         {
             if (e.NewValue == Now()) return;
-            SetLook(key, e.NewValue == 0 ? "" : e.NewValue.ToString("0", CultureInfo.InvariantCulture));
+            SetLook(key, e.NewValue == usual ? "" : e.NewValue.ToString("0", CultureInfo.InvariantCulture));
             ApplyAtelier();
             _settings.SaveSoon();
         };
         slider.IsVisibleChanged += (_, _) => { if (slider.IsVisible) slider.Value = Now(); };   // the Atelier or an outfit may have changed it
         return slider;
+    }
+
+    /// <summary>The plates' own colour: the theme's, the accent, the cover's, or any.</summary>
+    private Views.ColorChooser PlateColours(Action<string>? chosen = null)
+    {
+        Brush Now(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        var ready = new List<(string, string, Brush)>
+        {
+            ("", L.T("Как в теме"), new LinearGradientBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 90)),
+            ("accent", L.T("Цвет акцента"), Now(AccentNow)),
+            ("cover", L.T("Цвет обложки"), new LinearGradientBrush(Color.FromRgb(0xFF, 0x5E, 0x9C), Color.FromRgb(0x5B, 0x8C, 0xFF), 45)),
+        };
+        ready.AddRange(AccentChoices.Concat(["#5E6A82", "#000000"]).Select(hex => Views.ColorChooser.Ready(hex)));
+        return new(ready, () => Look("tiles.tone"), id =>
+        {
+            SetLook("tiles.tone", id);
+            ApplyAtelier();
+            _settings.SaveSoon();
+            chosen?.Invoke(id);
+        });
+    }
+
+    /// <summary>Settings → Appearance: how light, how clear, of what colour the plates are, and how blurred what is behind them.</summary>
+    private Border PlatesTile()
+    {
+        var tint = PlateSlider(TileTintLabel, "tiles.tint", TileBlurText, min: 5, usual: TintAtFirst);
+        var reset = new Button { Style = (Style)FindResource("GhostPill"), Content = L.T("Как в теме"), Padding = new Thickness(12, 5, 12, 5), HorizontalAlignment = HorizontalAlignment.Left };
+        string[] keys = ["tiles.light", "tiles.clear", "tiles.tone", "tiles.tint", "tiles.blur"];
+        void Refresh()
+        {
+            tint.Visibility = Look("tiles.tone").Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            reset.Visibility = keys.Any(k => Look(k).Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        var light = PlateSlider(TileLightLabel, "tiles.light", TileLightText);
+        var clear = PlateSlider(TileClearLabel, "tiles.clear", TileClearText);
+        var blur = PlateSlider(TileBlurLabel, "tiles.blur", TileBlurText, min: 0);
+        var colours = PlateColours(_ => Refresh());
+        colours.Margin = new Thickness(0, 0, 0, 8);
+        foreach (var s in new[] { light, clear, blur, tint }) s.ValueChanged += (_, _) => Refresh();
+        reset.Click += (_, _) =>
+        {
+            foreach (var k in keys) SetLook(k, "");
+            ApplyAtelier();
+            _settings.SaveSoon();
+            (light.Value, clear.Value, blur.Value, tint.Value) = (0, 0, 0, TintAtFirst);
+            colours.Refresh();
+            Refresh();
+        };
+        var tile = SettingsTile(L.T("ПЛАШКИ"),
+            SettingsHint(L.T("Плашки — это подложки блоков внутри острова: на «Главной», в настройках, во всех вкладках. Двойной клик по полоске возвращает вид темы.")),
+            light, clear, blur,
+            SettingsHint(L.T("Размытие видно, когда внутри острова есть живой фон, фото или стекло и плашки не сплошные. В облегчённой графике его нет.")),
+            new TextBlock { Style = (Style)FindResource("Body"), Text = L.T("Цвет плашек"), Margin = new Thickness(0, 0, 0, 6) }, colours, tint, reset);
+        tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };
+        Refresh();
+        return tile;
     }
 
     private CheckBox SettingsSwitch(string text, Func<bool> get, Action<bool> set)
@@ -407,11 +468,9 @@ public partial class MainWindow
         DecorHost.Children.Add(BackdropTile());
         DecorHost.Children.Add(DecorTile());
         var fonts = new (string, string)[] { ("", L.T("Системный")), ("Bahnschrift", "Bahnschrift"), ("Georgia", "Georgia"), ("Cascadia Code", "Cascadia"), ("Comic Sans MS", "Comic Sans") };
+        LookHost.Children.Add(PlatesTile());
         LookHost.Children.Add(SettingsTile(L.T("ФОРМА И ВИД"),
             SettingsSlider(L.T("Скругление углов"), 0, 100, 5, () => _settings.Roundness, v => _settings.Roundness = v, v => v + "%"),
-            PlateSlider(TileLightLabel, "tiles.light", TileLightText),
-            PlateSlider(TileClearLabel, "tiles.clear", TileClearText),
-            SettingsHint(L.T("Плашки — это подложки блоков внутри острова: на «Главной», в настройках, во всех вкладках. Двойной клик по ползунку возвращает обычный вид.")),
             SettingsSlider(L.T("Прозрачность в покое"), 30, 100, 5, () => _settings.IdleOpacity, v => _settings.IdleOpacity = v, v => v >= 100 ? L.T("нет") : v + "%"),
             SettingsSwitch(L.T("Ночью тише: остров приглушён, звуки негромкие (23:00–7:00)"), () => _settings.NightDim, v => { _settings.NightDim = v; _idleDim = null; }),
             SettingsSwitch(L.T("Тень под островом"), () => _settings.ShowShadow, v => _settings.ShowShadow = v),

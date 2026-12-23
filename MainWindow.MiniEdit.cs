@@ -262,18 +262,33 @@ public partial class MainWindow
             }
             all.Children.Add(looks);
         }
+        TextBlock Of(string text) => new() { Style = (Style)FindResource("Muted"), Text = text, Margin = new Thickness(0, 4, 0, 6) };
         if (kind != null && p.Id != "text" && !p.Id.StartsWith(OpenPart, StringComparison.Ordinal))
         {
-            var dots = new WrapPanel { Margin = new Thickness(0, 2, 0, 8) };
-            foreach (var hex in new[] { "" }.Concat(MiniColors))
+            all.Children.Add(Of(L.T("Цвет значка")));
+            all.Children.Add(new ColorChooser(MiniColors.Select(hex => ColorChooser.Ready(hex)).Prepend(("", L.T("Обычный цвет"), TintText(kind.Color))),
+                () => p.Color, hex => { p.Color = hex; MinisRepainted(); }) { Margin = new Thickness(0, 0, 0, 6) });
+        }
+        if (kind != null && alone)
+        {
+            var now = kind.Now();
+            var ready = new List<(string, string, Brush)> { ("", L.T("Как капсула"), (Brush)FindResource("SidePlate")) };
+            if (now.Picture is System.Windows.Media.Imaging.BitmapSource icon) ready.Add(("icon", L.T("По значку"), TintText(IconArt.Behind(IconArt.Of(icon)).ToString())));
+            ready.AddRange(MiniColors.Append("#000000").Select(hex => ColorChooser.Ready(hex)));
+            all.Children.Add(Of(L.T("Цвет кружочка")));
+            all.Children.Add(new ColorChooser(ready, () => p.Back, id => { p.Back = id; MinisRepainted(); }) { Margin = new Thickness(0, 0, 0, 6) });
+            // one after another it would be a lot of clicks for a row of programs
+            var others = _settings.Parts.Left.Concat(_settings.Parts.Right).Where(o => o != p && o.Id.StartsWith(OpenPart, StringComparison.Ordinal) == p.Id.StartsWith(OpenPart, StringComparison.Ordinal)).ToList();
+            if (others.Count > 0)
             {
-                bool chosen = string.Equals(p.Color, hex, StringComparison.OrdinalIgnoreCase);
-                var dot = new Button { Style = (Style)FindResource("IconButton"), Width = 26, Height = 26, Margin = new Thickness(0, 0, 4, 4), ToolTip = hex.Length == 0 ? L.T("Обычный цвет") : hex,
-                    Content = new Ellipse { Width = chosen ? 20 : 16, Height = chosen ? 20 : 16, Fill = TintText(hex.Length == 0 ? kind.Color : hex), StrokeThickness = chosen ? 2 : hex.Length == 0 ? 1 : 0, Stroke = (Brush)FindResource("Fg"), StrokeDashArray = hex.Length == 0 && !chosen ? [2, 1.5] : null } };
-                dot.Click += (_, _) => { p.Color = hex; MinisChanged(); };
-                dots.Children.Add(dot);
+                var same = new Button { Style = (Style)FindResource("GhostPill"), Content = p.Id.StartsWith(OpenPart, StringComparison.Ordinal) ? L.T("Так же у всех программ") : L.T("Такой цвет у всех"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left };
+                same.Click += (_, _) =>
+                {
+                    foreach (var o in others) { o.Back = p.Back; if (KindOf(o) is { } k && k.AllLooks.Contains(p.Look) && p.Id.StartsWith(OpenPart, StringComparison.Ordinal)) o.Look = p.Look; }
+                    MinisChanged();
+                };
+                all.Children.Add(same);
             }
-            all.Children.Add(dots);
         }
 
         Button Move(string glyph, string tip, int way, bool can)
