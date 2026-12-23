@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks'
+        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks; cost: what moving things cost'
         type: choice
-        options: [look, speed, sound, part]
+        options: [look, speed, sound, part, cost]
         default: look
       part:
         description: 'which part ("time", "home", "sides"…): see OwnTestAsync'
@@ -24,7 +24,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet build DynamicIsland.csproj -c Debug -r win-x64 --self-contained false -v q -nologo
-        if: inputs.what != 'speed'
+        if: inputs.what != 'speed' && inputs.what != 'cost'
       - name: Look
         if: inputs.what == 'look'
         shell: pwsh
@@ -41,3 +41,7 @@ jobs:
         if: inputs.what == 'sound'
         shell: pwsh
         run: ./.github/sound.ps1
+      - name: Cost
+        if: inputs.what == 'cost'
+        shell: pwsh
+        run: ./.github/cost.ps1
