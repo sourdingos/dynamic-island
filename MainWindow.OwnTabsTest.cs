@@ -64,6 +64,84 @@ public partial class MainWindow
         _fakeCursor = fake;
     }
 
+    /// <summary>A shelf of games and one of manga like somebody's who has used the program for a while, half of the games with covers.</summary>
+    private void FillShelves(string folder, int games, int titles)
+    {
+        var home = System.IO.Path.Combine(folder, "busy-data");
+        System.IO.Directory.CreateDirectory(home);
+        CoverArt.Folder = System.IO.Path.Combine(home, "covers");
+        string Cover(int n) { var f = System.IO.Path.Combine(home, $"cover{n}.png"); if (!System.IO.File.Exists(f)) System.IO.File.WriteAllBytes(f, MadeUpCover(n)); return f; }
+        _games = new GameShelf(System.IO.Path.Combine(home, "games.json"));
+        _mangas = new MangaShelf(System.IO.Path.Combine(home, "manga.json"));
+        var rnd = new Random(4);
+        string[] first = ["Лунный", "Стальной", "Забытый", "Последний", "Синий", "Тихий", "Грозовой"], second = ["Дозор", "Архипелаг", "Рассвет", "Рубеж", "Сад", "Город", "Караван"];
+        for (int i = 0; i < games; i++)
+        {
+            var g = new Game { Name = $"{first[i % 7]} {second[i / 7 % 7]}{(i >= 49 ? " " + (i / 49 + 1) : "")}", Shop = i % 3 == 0 ? "steam" : i % 3 == 1 ? "epic" : "", Exe = $@"C:\demo\g{i}.exe", State = GameShelf.States[i % 4], Loved = i % 6 == 0, Cover = i % 2 == 0 ? Cover(i % 12) : "", Before = rnd.Next(4000), Last = DateTime.Now.AddHours(-i * 9) };
+            for (int d = 0; d < 20; d++) if (rnd.Next(4) == 0) g.Days[GameShelf.KeyOf(DateTime.Today.AddDays(-d))] = rnd.Next(600, 9000);
+            _games.Games.Add(g);
+        }
+        for (int i = 0; i < titles; i++)
+            _mangas.Titles.Add(new Manga { Name = $"{second[i % 7]} и {first[i / 7 % 7].ToLowerInvariant()} ветер", State = MangaShelf.States[i % 4], Read = rnd.Next(1, 200), Cover = Cover(20 + i % 9), Starred = i % 5 == 0, Loved = i % 7 == 0, News = [new MangaNews { Source = "MangaDex", Chapter = rnd.Next(1, 230), Language = "en", At = DateTime.Now }] });
+    }
+
+    /// <summary>"busy": Home full of widgets, the shelves full, a look on: what the island does at rest, opening and going through its tabs.</summary>
+    private async Task OwnBusyAsync(string folder, Action<string, bool> check)
+    {
+        _settings.LiteGraphics = false;
+        ApplyGlass();
+        FillShelves(folder, 70, 45);
+        _settings.HomeWidgets.Clear();
+        foreach (var (id, shape) in new[] { ("games", "M"), ("manga", "M"), ("clock", "S"), ("system", "M"), ("weather", "S"), ("todo", "M"), ("calendar", "S") }) _settings.HomeWidgets[id] = shape;
+        BuildHome();
+        _pinnedOpen = false;
+        SetMode(Mode.Compact);
+        await Task.Delay(9000);   // the pages made ahead are done by then
+        async Task Step(string what, int ms, Action? act = null)
+        {
+            var w = new PerfWatch(Dispatcher, frames: act != null);
+            act?.Invoke();
+            await Task.Delay(ms);
+            w.Dispose();
+            Log.Write($"own: busy, {what}: {w.Report()}");
+        }
+        foreach (var (name, set) in new (string, Action)[] { ("nothing on", () => { }), ("the dungeon on", () => PutOnLook(GameLooks.First(l => l.Id == "dungeon"))) })
+        {
+            set();
+            await Task.Delay(3000);
+            await Step(name + ", folded at rest", 6000);
+            _pinnedOpen = true;
+            for (int i = 1; i <= 2; i++)
+            {
+                TabHome.IsChecked = true;
+                await Step($"{name}, opens, time {i}", 1500, Expand);
+                await Step($"{name}, folds, time {i}", 1300, () => SetMode(Mode.Compact));
+            }
+            Expand();
+            await Task.Delay(1500);
+            foreach (int round in new[] { 1, 2 })
+            {
+                var w = new PerfWatch(Dispatcher);
+                foreach (var t in PageTabs.Where(t => t != TabChat)) { t.IsChecked = true; await Task.Delay(900); }
+                w.Dispose();
+                Log.Write($"own: busy, {name}, all the tabs, round {round}: {w.Report()}");
+            }
+            TabHome.IsChecked = true;
+            await Task.Delay(1500);
+            await Step(name + ", Home open at rest", 6000);
+            TabFun.IsChecked = true;
+            await Task.Delay(1500);
+            await Step(name + ", games open at rest", 6000);
+            ResetCosts();
+            await Task.Delay(6000);
+            Log.Write($"own: busy, {name}, by name: " + TopCosts(_costs, Stopwatch.GetTimestamp() - _costsFrom, 0).Replace(Environment.NewLine, " | "));
+            SetMode(Mode.Compact);
+            _pinnedOpen = false;
+        }
+        TakeLookOff();
+        check("measured", true);
+    }
+
     private async Task ClickThroughTabs(string name, Action<string, bool> check)
     {
         // how long a press would wait: an empty piece of work of the mouse's own urgency, asked for all the time from outside
