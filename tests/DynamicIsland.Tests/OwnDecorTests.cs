@@ -174,10 +174,10 @@ public class OwnDecorTests
     }
 
     [Theory]
-    [InlineData("\"on\"", YandexLike.Answer.On)]
-    [InlineData("\"off\"", YandexLike.Answer.Off)]
-    [InlineData("\"none\"", YandexLike.Answer.NoButton)]
-    [InlineData("null", YandexLike.Answer.NoButton)]
-    [InlineData(null, YandexLike.Answer.NoButton)]
-    public void The_players_answer_is_read(string? json, YandexLike.Answer answer) => Assert.Equal(answer, YandexLike.Read(json));
+    [InlineData("\"on\"", PlayerLike.Answer.On)]
+    [InlineData("\"off\"", PlayerLike.Answer.Off)]
+    [InlineData("\"none\"", PlayerLike.Answer.NoButton)]
+    [InlineData("null", PlayerLike.Answer.NoButton)]
+    [InlineData(null, PlayerLike.Answer.NoButton)]
+    public void The_players_answer_is_read(string? json, PlayerLike.Answer answer) => Assert.Equal(answer, YandexLike.Read(json));
 }

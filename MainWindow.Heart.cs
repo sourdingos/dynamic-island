@@ -13,7 +13,7 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     private const string LikePart = "like";
-    private readonly YandexLike _yandex = new();
+    private readonly PlayerLike _yandex = new();
     private Mini? _heart;                 // the one that comes by itself
     private string _heartSong = "";       // what is known now is known of this song:
     private MusicSources.Source? _songFrom;   // the service it plays in (a browser is asked once for a song)
@@ -81,10 +81,10 @@ public partial class MainWindow
             if (song != _heartSong || _likeBusy) return;
             // twice soon after the song has come, then seldom: it changes only when somebody presses the button there.
             // A page without a player, a window out of sight: nothing new there soon
-            bool told = said is YandexLike.Answer.On or YandexLike.Answer.Off;
+            bool told = said is PlayerLike.Answer.On or PlayerLike.Answer.Off;
             if (told) _likeAnswers++;
             _likeNext = Environment.TickCount64 + (here ? 1500 : 3000) * (!told ? 4 : _likeAnswers < 2 ? 1 : 6);
-            bool? now = said switch { YandexLike.Answer.On => true, YandexLike.Answer.Off => false, _ => null };
+            bool? now = said switch { PlayerLike.Answer.On => true, PlayerLike.Answer.Off => false, _ => null };
             if (now == _yandexLiked || now == null) return;
             _yandexLiked = now;
             RefreshMusicExtras();
@@ -93,27 +93,27 @@ public partial class MainWindow
         finally { _likeAsking = false; }
     }
 
-    private async Task<YandexLike.Answer> LookHereAsync() =>
-        _musicWeb?.CoreWebView2 is { } page && SafeShell.IsOnHost(page.Source, YandexHosts) ? YandexLike.Read(await page.ExecuteScriptAsync(YandexLike.Look)) : YandexLike.Answer.NoWindow;
+    private async Task<PlayerLike.Answer> LookHereAsync() =>
+        _musicWeb?.CoreWebView2 is { } page && SafeShell.IsOnHost(page.Source, YandexHosts) ? YandexLike.Read(await page.ExecuteScriptAsync(YandexLike.Look)) : PlayerLike.Answer.NoWindow;
 
     /// <summary>Away from the island's thread, and given up after a while: another program answers in its own time, or never.</summary>
-    private static async Task<YandexLike.Answer> Aside(Func<CancellationToken, YandexLike.Answer> ask)
+    private static async Task<PlayerLike.Answer> Aside(Func<CancellationToken, PlayerLike.Answer> ask)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
         var asked = Task.Run(() => ask(stop.Token));
-        return await Task.WhenAny(asked, Task.Delay(9000)) == asked ? await asked : YandexLike.Answer.NoButton;
+        return await Task.WhenAny(asked, Task.Delay(9000)) == asked ? await asked : PlayerLike.Answer.NoButton;
     }
 
-    private async Task<YandexLike.Answer> LikeInYandexAsync(MediaSnapshot m, bool on)
+    private async Task<PlayerLike.Answer> LikeInYandexAsync(MediaSnapshot m, bool on)
     {
 #if DEBUG
         if (TestYandex is { } made) return await made(on);
 #endif
         if (!MediaService.IsOwnWeb(m.AppId))
             return await Aside(stop => _yandex.Set(MusicSources.Find(m.AppId) != null ? YandexLike.ProgramWindows() : YandexLike.BrowserWindows(m.Title), m.Title, on, stop));
-        var want = on ? YandexLike.Answer.On : YandexLike.Answer.Off;
+        var want = on ? PlayerLike.Answer.On : PlayerLike.Answer.Off;
         var now = await LookHereAsync();
-        if (now == want || now is YandexLike.Answer.NoWindow or YandexLike.Answer.NoButton) return now;
+        if (now == want || now is PlayerLike.Answer.NoWindow or PlayerLike.Answer.NoButton) return now;
         await _musicWeb!.CoreWebView2.ExecuteScriptAsync(YandexLike.Press);
         for (int i = 0; i < 15 && now != want; i++) { await Task.Delay(100); now = await LookHereAsync(); }
         return now;
@@ -139,15 +139,15 @@ public partial class MainWindow
         }
         _likeBusy = true;
         string song = _heartSong;
-        YandexLike.Answer said;
+        PlayerLike.Answer said;
         try { said = await LikeInYandexAsync(m, want); }
-        catch (Exception e) { said = YandexLike.Answer.NoButton; Log.Write("yandex like: " + e.GetType().Name + ": " + e.Message); }
+        catch (Exception e) { said = PlayerLike.Answer.NoButton; Log.Write("yandex like: " + e.GetType().Name + ": " + e.Message); }
         finally { _likeBusy = false; }
-        bool done = said == (want ? YandexLike.Answer.On : YandexLike.Answer.Off);
+        bool done = said == (want ? PlayerLike.Answer.On : PlayerLike.Answer.Off);
         Log.Write($"yandex like: wanted {(want ? "on" : "off")}, the button says {said}");
         if (song == _heartSong)
         {
-            _yandexLiked = done ? want : said is YandexLike.Answer.On or YandexLike.Answer.Off ? !want : want ? false : null;
+            _yandexLiked = done ? want : said is PlayerLike.Answer.On or PlayerLike.Answer.Off ? !want : want ? false : null;
             RefreshMusicExtras();
             UpdateMinis(now: true);
         }
@@ -156,12 +156,12 @@ public partial class MainWindow
             if (_mode == Mode.Expanded) ShowToast(want ? "\uEB52" : "\uEB51", want ? L.T("Лайк в Яндекс Музыке") : L.T("Лайк в Яндекс Музыке снят"), LikeKey(m), null, want ? pink : null);
             return;
         }
-        ShowToast("\uEB51", want ? L.T("Яндекс Музыка не приняла лайк") : L.T("Яндекс Музыка не сняла лайк"), said == YandexLike.Answer.NoWindow
+        ShowToast("\uEB51", want ? L.T("Яндекс Музыка не приняла лайк") : L.T("Яндекс Музыка не сняла лайк"), said == PlayerLike.Answer.NoWindow
             ? L.T("Откройте её вкладку в браузере и нажмите снова") : L.T("Не нашёл в её окне кнопку «Нравится»"), ms: 5000);
     }
 
 #if DEBUG
     /// <summary>Tests: what the service's button answers.</summary>
-    private Func<bool, Task<YandexLike.Answer>>? TestYandex;
+    private Func<bool, Task<PlayerLike.Answer>>? TestYandex;
 #endif
 }

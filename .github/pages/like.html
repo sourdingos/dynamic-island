@@ -7,7 +7,7 @@
  footer{height:80px;background:#1c1c1c;display:flex;align-items:center;gap:14px;padding:0 20px}
  button[aria-pressed=true]{background:#fc0}
 </style></head><body>
-<main id="list"></main>
+<main><header class="row"><h1>Кукушка</h1><button aria-label="Слушать">&gt;</button><button aria-label="Нравится" aria-pressed="false">&#9825;</button><button aria-label="Скачать">v</button><button aria-label="Поделиться">^</button><button aria-label="Ещё">…</button></header><div id="list"></div></main>
 <section data-test-id="PLAYERBAR_DESKTOP" aria-label="Плеер"><footer>
  <button data-test-id="PREVIOUS_TRACK_BUTTON" aria-label="Предыдущая песня">|&lt;</button>
  <button data-test-id="PAUSE_BUTTON" aria-label="Пауза">||</button>
@@ -17,10 +17,11 @@
  <button data-test-id="LIKE_BUTTON" id="like" aria-label="Нравится" aria-pressed="false">&#9825;</button>
 </footer></section>
 <script>
- // two hundred songs, each with a button of the same name, some of them liked
+ // an album of the song's name, then two hundred songs, each with a button of the same name, some of them liked; every fifth is called as the ones that play
+ const songs = ['Кукушка', 'Группа крови', 'Пачка сигарет', 'Спокойная ночь'];
  document.getElementById('list').innerHTML = Array.from({length: 200}, (_, i) =>
-  `<div class="row"><span>${i + 1}</span><a href="#t${i}">Песня ${i + 1}</a><button data-test-id="LIKE_BUTTON" aria-label="Нравится" aria-pressed="${i % 3 == 0}">&#9825;</button></div>`).join('');
- const songs = ['Кукушка', 'Группа крови', 'Пачка сигарет', 'Спокойная ночь'], liked = {'Группа крови': true}, song = document.getElementById('song'), like = document.getElementById('like');
+  `<div class="row"><button aria-label="Воспроизведение">&gt;</button><a href="#t${i}">${i % 5 ? 'Песня ' + (i + 1) : songs[i / 5 % 4]}</a><button data-test-id="LIKE_BUTTON" aria-label="Нравится" aria-pressed="${i % 3 == 0}">&#9825;</button><button aria-label="Контекстное меню">…</button></div>`).join('');
+ const liked = {'Группа крови': true}, song = document.getElementById('song'), like = document.getElementById('like');
  const title = mark => document.title = mark + song.textContent + ' — Кино. Яндекс Музыка';
  for (const b of document.querySelectorAll('button[aria-pressed]')) b.addEventListener('click', () => {
   const on = b.getAttribute('aria-pressed') !== 'true';

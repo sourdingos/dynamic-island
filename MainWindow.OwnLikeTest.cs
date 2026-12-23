@@ -38,23 +38,23 @@ public partial class MainWindow
         SnapFolded(folder, "like-heart");
 
         var asked = new List<bool>();
-        YandexLike.Answer answer = YandexLike.Answer.On;
+        PlayerLike.Answer answer = PlayerLike.Answer.On;
         TestYandex = on => { asked.Add(on); return Task.FromResult(answer); };
         _heart.View.Press!(); await Task.Delay(700);
         check($"clicked: the service's button is asked for a like, the heart is lit, the song is in the favourites ({_mode})", asked is [true] && Lit() && _settings.LikedTracks is ["Кино — Кукушка"] && _settings.LikedFrom["Кино — Кукушка"] == "Яндекс Музыка" && _mode == Mode.Compact);
         SnapFolded(folder, "like-lit");
-        answer = YandexLike.Answer.Off;
+        answer = PlayerLike.Answer.Off;
         _heart.View.Press!(); await Task.Delay(700);
         check("clicked again: taken back, in both places", asked is [true, false] && !Lit() && _settings.LikedTracks.Count == 0);
 
         // the service doesn't take it
-        answer = YandexLike.Answer.NoButton;
+        answer = PlayerLike.Answer.NoButton;
         _heart.View.Press!(); await Task.Delay(900);
         check($"no button found: said so ({ToastTitle.Text} / {ToastText.Text}), the heart isn't lit, the song is kept here", _mode == Mode.Toast && !Lit() && _settings.LikedTracks.Count == 1);
         await Task.Delay(400);
         SnapFolded(folder, "like-refused");
         await Task.Delay(5500);
-        answer = YandexLike.Answer.On;
+        answer = PlayerLike.Answer.On;
         _heart.View.Press!(); await Task.Delay(700);
         check("once more: taken now", Lit() && _settings.LikedTracks.Count == 1);
 
@@ -66,7 +66,7 @@ public partial class MainWindow
 
         // the Music tab's heart is the same one
         TabMusic.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(1200);
-        answer = YandexLike.Answer.Off;
+        answer = PlayerLike.Answer.Off;
         LikeButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Task.Delay(700);
         check("the heart of the Music tab asks the service too", asked[^1] == false && _settings.LikedTracks.Count == 0 && (string)LikeButton.Content == "\uEB51");
         _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(1500);
@@ -111,7 +111,7 @@ public partial class MainWindow
             var title = await core.ExecuteScriptAsync("document.title");
             var off = await LikeInYandexAsync(m, false);
             check($"the island's own player: {first}, liked {on}, once more {kept} (not pressed twice), back {off}; the page says {title}",
-                first == YandexLike.Answer.Off && on == YandexLike.Answer.On && kept == YandexLike.Answer.On && off == YandexLike.Answer.Off && title.Contains("[liked]"));
+                first == PlayerLike.Answer.Off && on == PlayerLike.Answer.On && kept == PlayerLike.Answer.On && off == PlayerLike.Answer.Off && title.Contains("[liked]"));
         }
         else check("the island's own player opened", false);
         CloseMusicSite();
@@ -163,16 +163,16 @@ public partial class MainWindow
             return Now();
         }
 
-        var like = new YandexLike();
+        var like = new PlayerLike();
         var clock = Stopwatch.StartNew();
         var first = await Task.Run(() => like.Ask(windows, "Кукушка", default));
         long found = clock.ElapsedMilliseconds;
         clock.Restart();
         var again = await Task.Run(() => like.Ask(windows, "Кукушка", default));
         double quick = clock.Elapsed.TotalMilliseconds;
-        if (first == YandexLike.Answer.NoButton)
+        if (first == PlayerLike.Answer.NoButton)
         {
-            await Task.Run(() => YandexLike.Census(h, s => Log.Write($"own: {name}: {s}")));
+            await Task.Run(() => PlayerLike.Census(h, s => Log.Write($"own: {name}: {s}")));
             using var bmp = new System.Drawing.Bitmap(1024, 768);
             using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(0, 0, 0, 0, bmp.Size);
             bmp.Save(Path.Combine(folder, "like-" + name + ".png"));
@@ -183,10 +183,10 @@ public partial class MainWindow
         var off = await Task.Run(() => like.Set(windows, "Кукушка", false, default));
         await Task.Delay(400);
         check($"{name}: {windows.Count} window, {first} found in {found} ms, asked again in {quick:0.0} ms, liked {on} ({liked}), back {off} ({Now()})",
-            windows.Count == 1 && first == YandexLike.Answer.Off && again == first && on == YandexLike.Answer.On && liked.Liked && off == YandexLike.Answer.Off && !Now().Liked);
+            windows.Count == 1 && first == PlayerLike.Answer.Off && again == first && on == PlayerLike.Answer.On && liked.Liked && off == PlayerLike.Answer.Off && !Now().Liked);
 
         // out of sight, as a player is while one works: covered by another window, folded away, put into the tray; and the songs go on
-        if (first != YandexLike.Answer.NoButton) foreach (var where in new[] { "covered", "minimised", "hidden" })
+        if (first != PlayerLike.Answer.NoButton) foreach (var where in new[] { "covered", "minimised", "hidden" })
         {
             Window? cover = null;
             if (where == "covered") { cover = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = 0, Top = 0, Width = 1024, Height = 768, Background = System.Windows.Media.Brushes.SteelBlue, Topmost = false, ShowActivated = false }; cover.Show(); Native.KeepTopmost(new System.Windows.Interop.WindowInteropHelper(cover).Handle); }
@@ -194,7 +194,7 @@ public partial class MainWindow
             await Task.Delay(1500);
             for (int i = 0; i < 3; i++)
             {
-                await Task.Run(() => YandexLike.TestPress(h, "Следующая песня"));
+                await Task.Run(() => PlayerLike.TestPress(h, "Следующая песня"));
                 await Task.Delay(900);
                 var (song, was) = Now();
                 var said = await Task.Run(() => like.Ask([h], song, default));
@@ -205,9 +205,9 @@ public partial class MainWindow
                 var knows = await Task.Run(() => like.Ask([h], song, default));
                 var back = await Task.Run(() => like.Set([h], song, false, default));
                 var last = await Then(false);
-                bool away = where switch { "covered" => !YandexLike.OnScreen(h), "minimised" => Native.IsIconic(h), _ => !Native.IsWindowVisible(h) };
+                bool away = where switch { "covered" => !PlayerLike.OnScreen(h), "minimised" => Native.IsIconic(h), _ => !Native.IsWindowVisible(h) };
                 check($"{name}, {where}: \"{song}\", {(was ? "liked" : "not liked")} (the button: {said}); a like: {set} in {took} ms, now {(then.Liked ? "liked" : "not liked")} (the button: {knows}); taken back: {back}, now {(last.Liked ? "liked" : "not liked")}; the window is as it was: {away}",
-                    (said == YandexLike.Answer.Unsure || said == (was ? YandexLike.Answer.On : YandexLike.Answer.Off)) && set == YandexLike.Answer.On && then.Liked && knows == YandexLike.Answer.On && back == YandexLike.Answer.Off && !last.Liked && last.Song == song && away);
+                    (said == PlayerLike.Answer.Unsure || said == (was ? PlayerLike.Answer.On : PlayerLike.Answer.Off)) && set == PlayerLike.Answer.On && then.Liked && knows == PlayerLike.Answer.On && back == PlayerLike.Answer.Off && !last.Liked && last.Song == song && away);
                 if (i == 0) { await Task.Run(() => like.Set([h], song, true, default)); await Then(true); }   // one of them stays liked: met again below
             }
             cover?.Close();
@@ -215,7 +215,7 @@ public partial class MainWindow
             await Task.Delay(1500);
             var (now, is_) = Now();
             var open = await Task.Run(() => like.Ask([h], now, default));
-            check($"{name}, {where} no more: \"{now}\" {(is_ ? "liked" : "not liked")}, the button says {open}", open == (is_ ? YandexLike.Answer.On : YandexLike.Answer.Off));
+            check($"{name}, {where} no more: \"{now}\" {(is_ ? "liked" : "not liked")}, the button says {open}", open == (is_ ? PlayerLike.Answer.On : PlayerLike.Answer.Off));
         }
 
         try { p.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
