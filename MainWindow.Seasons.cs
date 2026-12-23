@@ -75,7 +75,7 @@ public partial class MainWindow
         Season.Compact = folded;
         // the folded pill is tiny: half the frame rate is plenty there
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
-        _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 66 : 33);
+        _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : (folded ? 66 : 33) * (Season.Slow ? 1.5 : 1));
         if (Season.Kind == "waves") Season.Level = Math.Min(1, (_demoMedia != null ? 0.35 : _audio.Peak) * 1.5);
         Season.Step(dt);
     }

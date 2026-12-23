@@ -34,13 +34,19 @@ public partial class MainWindow
             SettingsHint(L.T("Правый клик по детали на экране открывает её меню. У боковых краёв экрана и на панели задач кружочки не показываются.")));
     }
 
-    private void OpenMiniEditor()
+    private void OpenMiniEditor() => OpenSettingsAt(IslandTopHost);
+
+    /// <summary>The settings, at the page with this host of tiles, its first tile on top.</summary>
+    private void OpenSettingsAt(StackPanel host)
     {
         OpenTab(TabSettings);
         Dispatcher.BeginInvoke(() =>
         {
-            ShowSettingsPageOf(IslandTopHost);
-            Dispatcher.BeginInvoke(() => (TileOf(_miniEditor!) ?? (FrameworkElement)_miniEditor!).BringIntoView(), DispatcherPriority.Loaded);
+            ShowSettingsPageOf(host);
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (host.Children.Count > 0) SettingsScroll.ScrollToVerticalOffset(SettingsScroll.VerticalOffset + host.Children[0].TranslatePoint(new Point(), SettingsScroll).Y);
+            }, DispatcherPriority.Loaded);
         }, DispatcherPriority.Loaded);
     }
 

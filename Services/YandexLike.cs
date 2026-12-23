@@ -39,7 +39,7 @@ public sealed class YandexLike
     // ---------------------------------------------------------------- a window of another program
 
     private static readonly string[] Names = ["Нравится", "Like"];
-    private const int Page = 0x0F, PushButton = 0x2B, CheckButton = 0x2C, Pressed = 0x8, Checked = 0x10, Unavailable = 0x1;   // as Windows' accessibility numbers them
+    private const int Page = 0x0F, PushButton = 0x2B, CheckButton = 0x2C, Pressed = 0x8, Checked = 0x10, Unavailable = 0x1, Invisible = 0x8000, Offscreen = 0x10000;   // as Windows' accessibility numbers them
     private const uint Client = 0xFFFFFFFC;
 
     [DllImport("oleacc.dll")] private static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAccessible? found);
@@ -237,7 +237,8 @@ public sealed class YandexLike
                 (_button, _of) = (found, w);
                 return found;
             }
-            if (windows.Count == 0 || clock.ElapsedMilliseconds > 3500 || stop.WaitHandle.WaitOne(350)) return null;
+            // (Firefox makes its tree of a page seconds after the first question)
+            if (windows.Count == 0 || clock.ElapsedMilliseconds > (windows.Any(w => Native.ClassName(w) == "MozillaWindowClass") ? 6500 : 3500) || stop.WaitHandle.WaitOne(350)) return null;
         }
     }
 
@@ -263,7 +264,7 @@ public sealed class YandexLike
 
     /// <summary>
     /// From the end of the page back: the player's bar comes last in it, before that are the songs of a list, each with a
-    /// button of the same name. The one lowest in the window is the player's.
+    /// button of the same name, most of them past the window's edge. The one lowest in sight is the player's.
     /// </summary>
     private static IAccessible? SearchIn(IntPtr window, CancellationToken stop)
     {
@@ -272,7 +273,7 @@ public sealed class YandexLike
         int low = r.Bottom - Math.Max(150, (r.Bottom - r.Top) / 5);
 
         IAccessible? best = null;
-        int bestTop = int.MinValue, seen = 0;
+        int bestTop = int.MinValue, seen = 0;   // (one out of sight counts as higher than any in sight)
         var clock = Stopwatch.StartNew();
         var todo = new Stack<(IAccessible Part, int Depth)>();
         todo.Push((root, 0));
@@ -284,10 +285,11 @@ public sealed class YandexLike
             try
             {
                 int role = part.get_accRole(0) as int? ?? 0;
-                if (role is PushButton or CheckButton && NameOf(part) is { } name && Names.Contains(name) && ((part.get_accState(0) as int? ?? 0) & Unavailable) == 0)
+                if (role is PushButton or CheckButton && NameOf(part) is { } name && Names.Contains(name) && part.get_accState(0) is int state && (state & Unavailable) == 0)
                 {
                     int top = 0;
                     try { part.accLocation(out _, out top, out _, out _, 0); } catch (Exception e) when (Gone(e)) { /* a window put away has no places */ }
+                    if ((state & (Offscreen | Invisible)) != 0 || top >= r.Bottom || top < r.Top) top = int.MinValue + 1;
                     if (best == null || top > bestTop) { Free(best); (best, bestTop, keep) = (part, top, true); }
                     if (bestTop >= low) break;
                     continue;

@@ -32,6 +32,8 @@ public partial class MainWindow
         ("spring", L.T("Весна")), ("summer", L.T("Лето")), ("autumn", L.T("Осень")), ("winter", L.T("Зима")),
     ];
 
+    private void Decor_Click(object sender, RoutedEventArgs e) => OpenSettingsAt(DecorHost);
+
     // ---------------------------------------------------------------- colours
 
     /// <summary>The island's accent; while it glides to a cover's colour, the one it is going to.</summary>

@@ -12,7 +12,7 @@ namespace DynamicIsland;
 
 /// <summary>
 /// Music played by Atoll itself, in the Music tab: a service's own site inside the island (signed in by the user,
-/// nothing injected), internet radio and local files. All of them report to Windows media controls, so the island
+/// nothing injected but the two short scripts of the heart, Services/YandexLike.cs), internet radio and local files. All of them report to Windows media controls, so the island
 /// drives them like any other player. What has not played for five minutes is closed and its memory freed.
 /// </summary>
 public partial class MainWindow

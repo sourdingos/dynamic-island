@@ -45,6 +45,9 @@ public sealed partial class SeasonView
     /// <summary>How fast it goes, 1 being usual.</summary>
     public double Pace { get; set; } = 1;
 
+    /// <summary>Everything in it drifts: ten pictures a second in the folded pill, twenty in the open island are as smooth as thirty.</summary>
+    public bool Slow => _kind is "flow" or "aurora" or "space" or "deep" or "lava" or "forest" or "clouds" && Pace <= 1.3;
+
     private double _level;   // …eased: a wave doesn't jump
 
     private readonly record struct Mote(double X, double Y, double Size, double Pace, double Phase, double Hue);
@@ -131,13 +134,13 @@ public sealed partial class SeasonView
     private void DrawFlow(DrawingContext dc, double w, double h)
     {
         double reach = Math.Max(h * 0.9, Math.Min(w * 0.55, 330));
-        for (int i = 0; i < 5; i++)
+        var spots = new Spot[5];
+        for (int i = 0; i < spots.Length; i++)
         {
-            var c = _shown[i % _shown.Length];
             double a = _t * (0.16 + 0.05 * i) * (i % 2 == 0 ? 1 : -1) + i * 1.7;
-            var at = new Point(w * (0.5 + 0.46 * Math.Sin(a)), h * (0.5 + 0.5 * Math.Cos(a * 1.3 + i)));
-            dc.DrawEllipse(SoftLight(c, Compact ? 0.62 : 0.42), null, at, reach * (0.8 + 0.2 * Math.Sin(a * 0.7)), reach * (Compact ? 1.1 : 0.7));
+            spots[i] = new(_shown[i % _shown.Length], Compact ? 0.72 : 0.46, w * (0.5 + 0.46 * Math.Sin(a)), h * (0.5 + 0.5 * Math.Cos(a * 1.3 + i)), reach * (0.8 + 0.2 * Math.Sin(a * 0.7)), reach * (Compact ? 1.1 : 0.7));
         }
+        DrawSpots(dc, w, h, Compact ? 5 : 9, spots);
     }
 
     // ---------------------------------------------------------------- waves that swell with the sound
@@ -165,37 +168,96 @@ public sealed partial class SeasonView
     // ---------------------------------------------------------------- the northern lights
 
     private static readonly Color[] Lights = [C(0x4C, 0xFF, 0xA8), C(0x4C, 0xD2, 0xFF), C(0xB4, 0x7C, 0xFF)];
-    private const int RaySteps = 10;
-    /// <summary>A ray of each colour in ten strengths: green at its foot, turning to the colour above it, and gone at the top.</summary>
-    private static readonly Brush[][] Rays = Lights.Select(c => Enumerable.Range(1, RaySteps).Select(i =>
-    {
-        double k = i / (double)RaySteps;
-        var foot = Lights[0];
-        Color A(Color of, double a) => Color.FromArgb((byte)(a * k * 255), of.R, of.G, of.B);
-        var g = new LinearGradientBrush([new GradientStop(A(c, 0), 0), new GradientStop(A(c, 0.30), 0.45), new GradientStop(A(Between(c, foot, 0.5), 0.62), 0.82), new GradientStop(A(foot, 0.80), 0.93), new GradientStop(A(foot, 0), 1)], 90);
-        g.Freeze();
-        return (Brush)g;
-    }).ToArray()).ToArray();
 
     private void DrawAurora(DrawingContext dc, double w, double h)
     {
         dc.DrawRectangle(Sky(Color.FromArgb(0x60, 0x06, 0x1A, 0x2E), Color.FromArgb(0x90, 0x04, 0x10, 0x1C)), null, new Rect(0, 0, w, h));
         foreach (var s in _motes)
             dc.DrawEllipse(Tone(Colors.White, 0.2 + 0.6 * Wave(_t * s.Pace + s.Phase)), null, new Point(s.X * w, s.Y * h * 0.7), 0.7, 0.7);
-        double tall = Compact ? h * 1.25 : Math.Min(h * 0.62, 300), wide = Compact ? 5 : 7, across = Math.Max(w, 200);
+        double tall = Compact ? h * 1.25 : Math.Min(h * 0.62, 300), across = Math.Max(w, 200), grain = Compact ? 3 : 4.5;
+        var (pw, ph) = Small(w, h, grain);
+        double dx = w / (pw - 1), dy = h / (ph - 1);
         for (int i = 2; i >= 1; i--)
         {
-            // a curtain hangs in folds: rays side by side, their foot on a waving line, their light running along it
-            for (double x = 0; x < w; x += wide)
+            // a curtain hangs in folds: rays side by side, their foot on a waving line, their light running along it;
+            // green at the foot, turning to the curtain's colour above it, and gone at the top
+            var (above, foot0) = (Lights[i], Lights[0]);
+            for (int x = 0; x < pw; x++)
             {
-                double u = x / across, foot = h * (Compact ? 0.98 : i == 2 ? 0.52 : 0.72) + tall * (0.13 * Math.Sin(u * 5.2 + _t * (0.30 + 0.06 * i) + i * 2) + 0.05 * Math.Sin(u * 13 - _t * 0.45 + i));
-                double glow = Wave(u * 6 - _t * 0.35 + i * 2.2) * (0.55 + 0.45 * Math.Sin(u * 41 + _t * 1.1 + i)) * (0.7 + 0.3 * Math.Sin(u * 97 - _t * 0.8));
-                int step = (int)Math.Round(Math.Clamp(0.18 + 0.82 * glow, 0, 1) * RaySteps);
-                if (step == 0) continue;
-                double up = tall * (0.55 + 0.45 * Wave(u * 9 + _t * 0.5 + i));
-                dc.DrawRectangle(Rays[i][step - 1], null, new Rect(x, foot - up, wide + 0.6, up));
+                double u = x * dx / across, foot = h * (Compact ? 0.90 : i == 2 ? 0.52 : 0.72) + tall * (0.13 * Math.Sin(u * 5.2 + _t * (0.30 + 0.06 * i) + i * 2) + 0.05 * Math.Sin(u * 13 - _t * 0.45 + i));
+                double glow = Wave(u * 6 - _t * 0.35 + i * 2.2) * (0.62 + 0.38 * Math.Sin(u * 41 + _t * 1.1 + i)) * (0.78 + 0.22 * Math.Sin(u * 97 - _t * 0.8)) * (0.88 + 0.12 * Math.Sin(u * 233 + _t * 0.6));
+                double up = tall * (0.55 + 0.45 * Wave(u * 9 + _t * 0.5 + i)), strength = 0.16 + 0.80 * Math.Max(0, glow);
+                for (int y = Math.Max(0, (int)((foot - up) / dy)); y < ph; y++)
+                {
+                    double v = (y * dy - (foot - up)) / up;
+                    if (v <= 0) continue;
+                    double a = v < 1 ? strength * v * v * (0.55 + 0.45 * v) : strength * Math.Exp((1 - v) * up / (tall * 0.035));
+                    if (a < 0.008) { if (v > 1) break; continue; }
+                    double k = Math.Clamp((v - 0.25) / 0.65, 0, 1);
+                    Add(y * pw + x, above.R + (foot0.R - above.R) * k, above.G + (foot0.G - above.G) * k, above.B + (foot0.B - above.B) * k, a);
+                }
             }
         }
+        DrawSmall(dc, w, h);
+    }
+
+    // ---------------------------------------------------------------- soft light, worked out point by point
+
+    /// <summary>A soft spot of light: its colour, how strong its middle is, where it is and how far it reaches.</summary>
+    private readonly record struct Spot(Color Color, double Strength, double X, double Y, double Rx, double Ry);
+
+    // Light flowing into light is worked out in a picture many times smaller and stretched over the island: smooth by itself, and
+    // far less to draw than the same in ellipses as large as the island, one see-through over another
+    private WriteableBitmap? _small;
+    private int[] _smallPoints = [];
+
+    /// <summary>The small picture, empty, for an island of this size: so many points across and down.</summary>
+    private (int W, int H) Small(double w, double h, double grain)
+    {
+        int pw = Math.Max(2, (int)Math.Ceiling(w / grain) + 1), ph = Math.Max(2, (int)Math.Ceiling(h / grain) + 1);
+        if (_small == null || _small.PixelWidth != pw || _small.PixelHeight != ph)
+        {
+            _small = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32, null);
+            _smallPoints = new int[pw * ph];
+        }
+        else Array.Clear(_smallPoints);
+        return (pw, ph);
+    }
+
+    /// <summary>Light of this colour, so strong (0…1), over what the point has already.</summary>
+    private void Add(int point, double r, double g, double b, double a)
+    {
+        int was = _smallPoints[point];
+        a = Math.Clamp(a, 0, 1);
+        double left = 1 - a;
+        _smallPoints[point] = (int)(255 * a + (was >>> 24) * left + 0.5) << 24 | (int)(r * a + (was >> 16 & 255) * left + 0.5) << 16 | (int)(g * a + (was >> 8 & 255) * left + 0.5) << 8 | (int)(b * a + (was & 255) * left + 0.5);
+    }
+
+    private void DrawSmall(DrawingContext dc, double w, double h)
+    {
+        int pw = _small!.PixelWidth, ph = _small.PixelHeight;
+        _small.WritePixels(new Int32Rect(0, 0, pw, ph), _smallPoints, pw * 4, 0);
+        // the middles of its outer points on the island's edges
+        double dx = w / (pw - 1), dy = h / (ph - 1);
+        dc.DrawImage(_small, new Rect(-dx / 2, -dy / 2, w + dx, h + dy));
+    }
+
+    private void DrawSpots(DrawingContext dc, double w, double h, double grain, params Spot[] spots)
+    {
+        var (pw, ph) = Small(w, h, grain);
+        double dx = w / (pw - 1), dy = h / (ph - 1);
+        foreach (var s in spots)
+            for (int y = 0; y < ph; y++)
+            {
+                double v = (y * dy - s.Y) / s.Ry, vv = v * v;
+                if (vv >= 1) continue;
+                for (int x = 0; x < pw; x++)
+                {
+                    double u = (x * dx - s.X) / s.Rx, d = 1 - vv - u * u;
+                    if (d > 0) Add(y * pw + x, s.Color.R, s.Color.G, s.Color.B, s.Strength * d * d);
+                }
+            }
+        DrawSmall(dc, w, h);
     }
 
     // ---------------------------------------------------------------- space
@@ -211,8 +273,8 @@ public sealed partial class SeasonView
     private void DrawSpace(DrawingContext dc, double w, double h)
     {
         // far clouds of light, drifting
-        foreach (var (c, x, y, a) in new[] { (C(0x6A, 0x3C, 0xFF), 0.2, 0.3, 0.30), (C(0x1E, 0x7C, 0xFF), 0.75, 0.75, 0.26), (C(0xFF, 0x3C, 0x9C), 0.55, 0.15, 0.16) })
-            dc.DrawEllipse(SoftLight(c, a), null, new Point(w * (x + 0.06 * Math.Sin(_t * 0.07 + x * 9)), h * (y + 0.08 * Math.Cos(_t * 0.06 + y * 7))), Math.Max(w * 0.42, 120), Math.Max(h * 0.5, 40));
+        Spot Cloud(Color c, double x, double y, double a) => new(c, a, w * (x + 0.06 * Math.Sin(_t * 0.07 + x * 9)), h * (y + 0.08 * Math.Cos(_t * 0.06 + y * 7)), Math.Max(w * 0.46, 120), Math.Max(h * 0.55, 40));
+        DrawSpots(dc, w, h, Compact ? 7 : 16, Cloud(C(0x6A, 0x3C, 0xFF), 0.2, 0.3, 0.34), Cloud(C(0x1E, 0x7C, 0xFF), 0.75, 0.75, 0.30), Cloud(C(0xFF, 0x3C, 0x9C), 0.55, 0.15, 0.19));
         foreach (var s in _motes)
         {
             // three depths: the near ones larger, quicker and brighter
@@ -403,18 +465,36 @@ public sealed partial class SeasonView
 
     private static readonly Color[] Lava = [C(0xFF, 0x4C, 0x78), C(0xFF, 0x8C, 0x32), C(0xB4, 0x3C, 0xFF), C(0xFF, 0x5A, 0xB4), C(0xFF, 0xC8, 0x3C), C(0x78, 0x50, 0xFF)];
 
+    /// <summary>Drops of warm wax that rise, sink, touch and flow together: at each point, how near they all are makes its colour and its edge.</summary>
     private void DrawLava(DrawingContext dc, double w, double h)
     {
         dc.DrawRectangle(Sky(Color.FromArgb(0x50, 0x3C, 0x0A, 0x3C), Color.FromArgb(0x80, 0x5A, 0x14, 0x1E)), null, new Rect(0, 0, w, h));
-        for (int i = 0; i < Lava.Length; i++)
+        int n = Lava.Length;
+        var drops = new (double X, double Y, double R, Color C)[n];
+        for (int i = 0; i < n; i++)
         {
-            double p = _t * (0.17 + 0.03 * i) + i * 2.4, rise = 0.5 + 0.55 * Math.Sin(p), r = (Compact ? h * 0.75 : Math.Min(w * 0.17, 90)) * (0.8 + 0.25 * Math.Sin(p * 1.7 + i));
-            var at = new Point(w * (0.08 + 0.84 * (i + 0.5) / Lava.Length) + r * 0.25 * Math.Sin(p * 0.8), h * (1 - rise));
-            // stretched as it goes, round where it turns
-            double fast = Math.Abs(Math.Cos(p));
-            dc.DrawEllipse(SoftLight(Lava[i], 0.62), null, at, r * (1.05 - 0.22 * fast), r * (0.95 + 0.35 * fast) * (Compact ? 0.8 : 1));
-            dc.DrawEllipse(SoftLight(Between(Lava[i], Colors.White, 0.5), 0.25), null, new Point(at.X - r * 0.12, at.Y - r * 0.2), r * 0.45, r * 0.4);
+            double p = _t * (0.17 + 0.03 * i) + i * 2.4, r = (Compact ? h * 0.40 : Math.Min(w * 0.085, 48)) * (0.8 + 0.25 * Math.Sin(p * 1.7 + i));
+            drops[i] = (w * (0.08 + 0.84 * (i + 0.5) / n) + r * 0.9 * Math.Sin(p * 0.8), h * (0.5 - 0.52 * Math.Sin(p)), r, Lava[i]);
         }
+        var (pw, ph) = Small(w, h, Compact ? 2.2 : 4);
+        double dx = w / (pw - 1), dy = h / (ph - 1);
+        for (int y = 0; y < ph; y++)
+            for (int x = 0; x < pw; x++)
+            {
+                double near = 0, all = 0, r = 0, g = 0, b = 0;
+                foreach (var d in drops)
+                {
+                    double ax = x * dx - d.X, ay = y * dy - d.Y, f = d.R * d.R / (ax * ax + ay * ay + 1), k = f * f;
+                    near += f; all += k;
+                    r += d.C.R * k; g += d.C.G * k; b += d.C.B * k;
+                }
+                if (near < 0.42) continue;
+                // the drop itself from 1 on; round it a glow that fades out
+                double edge = Math.Clamp((near - 0.76) / 0.46, 0, 1), a = 0.20 * Math.Clamp((near - 0.42) / 0.6, 0, 1) + 0.52 * edge * edge * (3 - 2 * edge), lit = near < 1 ? 0 : 0.34 * (1 - Math.Exp(-(near - 1) * 0.3));
+                double R = r / all, G = g / all, B = b / all;
+                Add(y * pw + x, R + (255 - R) * lit, G + (255 - G) * lit, B + (255 - B) * lit, a);
+            }
+        DrawSmall(dc, w, h);
     }
 
     // ---------------------------------------------------------------- a wood at night

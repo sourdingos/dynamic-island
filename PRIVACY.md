@@ -27,6 +27,8 @@ A shortcut for Tab is asked of Windows only while the cursor is on the open isla
 What you tick off the to-do list is kept, with its dates, in `%APPDATA%\DynamicIsland\todo-history.json` (the last thousand); you can clear it in the list.
 The charge of Bluetooth devices is read from Windows on this computer.
 Sites pinned on Home are only addresses in your settings: nothing is downloaded for them, a click opens your browser.
+The heart beside the capsule presses the "Нравится" button of Yandex Music's own player, only when you click it. In the player inside the island that is two short scripts, "is it pressed?" and "press it". In Yandex Music's program and in a browser the island looks for the button as a screen reader does, by the names of the buttons and the song beside them; while a heart is seen, the program (never a browser) is also asked now and then whether the button is pressed. If its window is out of sight and the song has changed, it is shown for a moment before the press. Nothing of this is kept or sent, and your sign-in is not touched.
+Finished downloads are noticed by the names of the files in your Downloads folder; their contents are not read.
 Uninstalling Atoll removes the app; you can delete the folders above to remove your settings too.
 
 Questions: open an issue at https://github.com/Fuwni/dynamic-island-windows/issues
@@ -60,6 +62,8 @@ Atoll выходит в интернет только для функций, к�
 Сделанное из списка дел хранится с датами в `%APPDATA%\DynamicIsland\todo-history.json` (последняя тысяча), очищается в самом списке.
 Заряд устройств Bluetooth читается у Windows на этом же компьютере.
 Сайты, закреплённые на главной, — это только адреса в ваших настройках: для них ничего не скачивается, нажатие открывает ваш браузер.
+Сердечко рядом с капсулой нажимает кнопку «Нравится» в плеере самой Яндекс Музыки, и только когда вы на него нажали. В плеере острова это два коротких скрипта: «нажата ли она» и «нажми». В приложении Яндекс Музыки и в браузере остров ищет кнопку так, как это делают программы для незрячих: по названиям кнопок и песне рядом с ними. Пока сердечко видно, приложение (но не браузер) время от времени спрашивается, нажата ли кнопка. Если его окна не видно, а песня сменилась, перед нажатием оно показывается на мгновение. Ничего из этого не хранится и не отправляется, вход в аккаунт не затрагивается.
+Готовые загрузки замечаются по именам файлов в папке «Загрузки», содержимое файлов не читается.
 Удаление Atoll удаляет программу; чтобы удалить и настройки, удалите папки выше.
 
 Вопросы: создайте issue на https://github.com/Fuwni/dynamic-island-windows/issues

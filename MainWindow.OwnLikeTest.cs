@@ -156,6 +156,13 @@ public partial class MainWindow
             return (t[from..].Split(" — ")[0].Trim(), t.StartsWith("[liked]"));
         }
 
+        // (a page out of sight does what it was asked, but its own clocks go once a second there)
+        async Task<(string Song, bool Liked)> Then(bool liked)
+        {
+            for (int i = 0; i < 30 && Now().Liked != liked; i++) await Task.Delay(100);
+            return Now();
+        }
+
         var like = new YandexLike();
         var clock = Stopwatch.StartNew();
         var first = await Task.Run(() => like.Ask(windows, "Кукушка", default));
@@ -194,16 +201,14 @@ public partial class MainWindow
                 clock.Restart();
                 var set = await Task.Run(() => like.Set([h], song, true, default));
                 long took = clock.ElapsedMilliseconds;
-                await Task.Delay(400);
-                var then = Now();
+                var then = await Then(true);
                 var knows = await Task.Run(() => like.Ask([h], song, default));
                 var back = await Task.Run(() => like.Set([h], song, false, default));
-                await Task.Delay(400);
-                var last = Now();
+                var last = await Then(false);
                 bool away = where switch { "covered" => !YandexLike.OnScreen(h), "minimised" => Native.IsIconic(h), _ => !Native.IsWindowVisible(h) };
                 check($"{name}, {where}: \"{song}\", {(was ? "liked" : "not liked")} (the button: {said}); a like: {set} in {took} ms, now {(then.Liked ? "liked" : "not liked")} (the button: {knows}); taken back: {back}, now {(last.Liked ? "liked" : "not liked")}; the window is as it was: {away}",
                     (said == YandexLike.Answer.Unsure || said == (was ? YandexLike.Answer.On : YandexLike.Answer.Off)) && set == YandexLike.Answer.On && then.Liked && knows == YandexLike.Answer.On && back == YandexLike.Answer.Off && !last.Liked && last.Song == song && away);
-                if (i == 0) { await Task.Run(() => like.Set([h], song, true, default)); await Task.Delay(400); }   // one of them stays liked: met again below
+                if (i == 0) { await Task.Run(() => like.Set([h], song, true, default)); await Then(true); }   // one of them stays liked: met again below
             }
             cover?.Close();
             if (where != "covered") Native.ShowWindow(h, where == "hidden" ? 8 : 4);
