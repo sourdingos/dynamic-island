@@ -124,9 +124,9 @@ public partial class MainWindow
     private async Task OwnDecorAsync(string folder, Action<string, bool> check)
     {
         _settings.NewYearMode = "on"; _settings.NewYearSnow = false; _settings.NewYearFrost = false; _settings.NewYearSnowfall = false; _settings.NewYearHats = false;
-        foreach (var kind in Views.GarlandView.Kinds)
+        foreach (var kind in Views.GarlandView.Kinds.Concat(["neon", "halo", "halloween"]))
         {
-            _settings.Garland = kind;
+            if (Views.GarlandView.Kinds.Contains(kind)) _settings.Garland = kind; else _settings.Decor = kind;
             ApplyNewYear();
             _pinnedOpen = false;
             SetMode(Mode.Compact);
@@ -157,6 +157,8 @@ public partial class MainWindow
             check($"{kind}: folding, nothing shines further than round the capsule (folded {Of(folded)}, open {Of(open)}, on the way {Of(lit)}), and it is back", !folded.IsEmpty && open.IsEmpty && room.Contains(lit) && room.Contains(back) && Garland.Opacity > 0.9);
             check($"{kind}: opening and folding it was built {Garland.Builds - built} times", Garland.Builds - built <= 2);
         }
+        _settings.Decor = "";
+        ApplyNewYear();
         // a line of text makes the pill longer: the garland goes along, and is made for the new length once
         _settings.PillClock = "custom"; SetLook("clock.format", "HH:mm"); await Task.Delay(2500);
         var before = Shining();

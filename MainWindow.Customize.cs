@@ -350,6 +350,12 @@ public partial class MainWindow
         return row;
     }
 
+    /// <summary>None of a row's choices is the one now: something else was chosen beside it.</summary>
+    private static void ChooseNone(UIElement choice)
+    {
+        foreach (RadioButton chip in ((Panel)((Panel)choice).Children[1]).Children) chip.IsChecked = false;
+    }
+
     private UIElement SettingsSlider(string label, int min, int max, int step, Func<int> get, Action<int> set, Func<int, string> show)
     {
         var slider = new Views.Scrubber { Label = label, Format = v => show((int)Math.Round(v)), Minimum = min, Maximum = max, Step = step, Value = Math.Clamp(get(), min, max), Margin = new Thickness(0, 0, 0, 8) };

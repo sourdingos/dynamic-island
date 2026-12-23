@@ -1,9 +1,6 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using DynamicIsland.Services;
 using DynamicIsland.Views;
 
@@ -11,7 +8,7 @@ namespace DynamicIsland;
 
 /// <summary>
 /// Own: Settings → Appearance: what hangs round the folded pill on any day of the year, and what moves inside the island whatever
-/// its theme. A gallery each: its cards are pictures drawn once, and only the one under the pointer is alive.
+/// its theme. A gallery each (<see cref="PictureGallery"/>).
 /// </summary>
 public partial class MainWindow
 {
@@ -65,18 +62,16 @@ public partial class MainWindow
     {
         var hint = SettingsHint("");
         var colours = new StackPanel();
+        PictureGallery gallery = null!;
+        void Colour(string id) { _settings.DecorColor = id; ApplyGarland(); gallery.Refresh(); }
         var pace = SettingsChoice(L.T("Движение"), "DecorPace", [("none", L.T("Нет")), ("calm", L.T("Спокойное")), ("", L.T("Обычное")), ("lively", L.T("Живое"))], () => _settings.DecorPace, v => { _settings.DecorPace = v; ApplyGarland(); });
-        colours.Children.Add(SettingsChoice(L.T("Цвет"), "DecorColor",
-            [("", L.T("Свой")), ("accent", L.T("Акцент")), ("cover", L.T("Обложка")), ("rainbow", L.T("Радуга"))], () => _settings.DecorColor, v => { _settings.DecorColor = v; ApplyGarland(); }));
+        var named = SettingsChoice(L.T("Цвет"), "DecorColor", [("", L.T("Свой")), ("accent", L.T("Акцент")), ("cover", L.T("Обложка")), ("rainbow", L.T("Радуга"))], () => _settings.DecorColor, Colour);
+        colours.Children.Add(named);
         var dots = new WrapPanel { Margin = new Thickness(92, 0, 0, 8) };
         foreach (var hex in AccentChoices)
         {
             var dot = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 8, 4), Cursor = System.Windows.Input.Cursors.Hand, Background = new SolidColorBrush(Theme.Parse(hex) ?? Colors.White), ToolTip = hex };
-            dot.MouseLeftButtonUp += (_, _) =>
-            {
-                _settings.DecorColor = hex; _settings.Save(); ApplyGarland();
-                foreach (var chip in ((colours.Children[0] as DockPanel)!.Children[1] as WrapPanel)!.Children.OfType<RadioButton>()) chip.IsChecked = false;
-            };
+            dot.MouseLeftButtonUp += (_, _) => { Colour(hex); _settings.Save(); ChooseNone(named); };
             dots.Children.Add(dot);
         }
         colours.Children.Add(dots);
@@ -92,13 +87,13 @@ public partial class MainWindow
                 : now == "music" ? L.T("Столбики двигаются, пока играет музыка.")
                 : L.T("Видно вокруг свёрнутого острова. Наведите на картинку, чтобы посмотреть её в движении.");
         }
-        var gallery = Gallery(DecorChoices, () => _settings.Decor.Length > 0 ? _settings.Decor : GarlandKind is { Length: > 0 } hung ? hung : "none", id =>
+        gallery = new PictureGallery(DecorChoices, () => _settings.Decor.Length > 0 ? _settings.Decor : GarlandKind is { Length: > 0 } hung ? hung : "none", id =>
         {
             _settings.Decor = id;
+            _settings.Save();
             ApplyGarland();
-            if (Math.Abs(Island.Margin.Top - IslandTopMargin) > 0.1) ApplyDock(animate: false);
             Refresh();
-        }, DecorPicture);
+        }, DecorPicture, () => _settings.DecorColor + (_settings.DecorColor is "accent" or "cover" ? string.Concat(GarlandTint("neon")) : "") + DateTime.Today.DayOfYear, () => Lite);
         var tile = SettingsTile(L.T("УКРАШЕНИЯ ВОКРУГ ОСТРОВА"), hint, gallery, colours, pace);
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };
         Refresh();
@@ -111,8 +106,8 @@ public partial class MainWindow
         var more = new StackPanel();
         var colours = SettingsChoice(L.T("Цвет"), "BackdropColor", [("", L.T("Обложка")), ("accent", L.T("Акцент")), ("own", L.T("Свой"))], () => _settings.BackdropColor, v => { _settings.BackdropColor = v; TintScene(); });
         more.Children.Add(colours);
-        more.Children.Add(BackdropSlider(L.T("Заметность"), 20, 100, () => _settings.BackdropSeen, v => _settings.BackdropSeen = v));
-        more.Children.Add(BackdropSlider(L.T("Скорость"), 20, 250, () => _settings.BackdropPace, v => _settings.BackdropPace = v));
+        more.Children.Add(SettingsSlider(L.T("Заметность"), 20, 100, 5, () => _settings.BackdropSeen, v => { _settings.BackdropSeen = v; LookOfScene(); }, v => v + "%"));
+        more.Children.Add(SettingsSlider(L.T("Скорость"), 20, 250, 5, () => _settings.BackdropPace, v => { _settings.BackdropPace = v; LookOfScene(); }, v => v + "%"));
         void Refresh()
         {
             bool own = _settings.Backdrop is not ("" or "none");
@@ -121,84 +116,18 @@ public partial class MainWindow
             hint.Text = own && Lite ? L.T("Включена облегчённая графика: фон виден, но стоит на месте.")
                 : L.T("Живёт внутри острова с любой темой: и в открытом, и в капсуле. Наведите на картинку, чтобы посмотреть её в движении.");
         }
-        var gallery = Gallery(BackdropChoices, () => _settings.Backdrop, id => { _settings.Backdrop = id; ApplyScene(); Refresh(); }, BackdropPicture);
+        var gallery = new PictureGallery(BackdropChoices, () => _settings.Backdrop, id => { _settings.Backdrop = id; _settings.Save(); ApplyScene(); Refresh(); },
+            BackdropPicture, () => $"{_settings.DarkTheme} {_settings.IslandColor} {_settings.Scene}", () => Lite);
         var tile = SettingsTile(L.T("ЖИВОЙ ФОН"), hint, gallery, more);
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };
         Refresh();
         return tile;
     }
 
-    private UIElement BackdropSlider(string label, int min, int max, Func<int> get, Action<int> set)
-    {
-        var slider = new Scrubber { Label = label, Format = v => (int)Math.Round(v) + "%", Minimum = min, Maximum = max, Step = 5, Value = get(), Margin = new Thickness(0, 0, 0, 8) };
-        slider.ValueChanged += (_, e) => { if ((int)Math.Round(e.NewValue) == get()) return; set((int)Math.Round(e.NewValue)); _settings.SaveSoon(); ApplyScene(); };
-        slider.IsVisibleChanged += (_, _) => { if (slider.IsVisible) slider.Value = get(); };
-        return slider;
-    }
-
-    // ---------------------------------------------------------------- a gallery of things that move
-
-    private sealed record Alive(FrameworkElement View, Action<double> Step);
-    private const double GalleryCard = 106;   // four in a row of the settings page
-
-    /// <summary>Cards to choose one from. Each is drawn when there is time for it and moves only under the pointer.</summary>
-    private WrapPanel Gallery((string Id, string Name)[] choices, Func<string> now, Action<string> choose, Func<string, Alive> make)
-    {
-        const double w = GalleryCard, h = w * 0.645;
-        var all = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-        var cards = new Dictionary<string, Border>();
-        void Mark()
-        {
-            foreach (var (id, card) in cards)
-                if (id == now()) card.SetResourceReference(Border.BorderBrushProperty, "Accent"); else card.BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80));
-        }
-        foreach (var (id, name) in choices)
-        {
-            var still = new Image { Stretch = Stretch.Fill, Width = w, Height = h };
-            var inside = new Grid { Width = w, Height = h, Clip = new RectangleGeometry(new Rect(0, 0, w, h), 12, 12), Children = { still } };
-            var card = new Border { Width = w + 4, Height = h + 4, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(2), Child = inside, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = name };
-            cards[id] = card;
-            // pictures of all of them at once would hold the page up as it opens
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-            {
-                var m = make(id);
-                m.Step(0);
-                still.Source = Pictured(m.View, w, h);
-            });
-            DispatcherTimer? alive = null;
-            card.MouseEnter += (_, _) =>
-            {
-                if (Services.Motion.Reduced || Lite) return;
-                var m = make(id);
-                inside.Children.Add(m.View);
-                var clock = Stopwatch.StartNew();
-                alive = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => { m.Step(Math.Min(0.1, clock.Elapsed.TotalSeconds)); clock.Restart(); }, Dispatcher);
-            };
-            void Rest() { alive?.Stop(); alive = null; while (inside.Children.Count > 1) inside.Children.RemoveAt(1); }
-            card.MouseLeave += (_, _) => Rest();
-            card.IsVisibleChanged += (_, _) => { if (!card.IsVisible) Rest(); };
-            card.MouseLeftButtonUp += (_, _) => { choose(id); _settings.Save(); Mark(); };
-            var label = new TextBlock { Text = name, FontSize = 11.5, Margin = new Thickness(2, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = w };
-            all.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 6, 8), Children = { card, label } });
-        }
-        all.IsVisibleChanged += (_, _) => { if (all.IsVisible) Mark(); };   // the New Year's tile, an outfit or a theme may have changed it
-        Mark();
-        return all;
-    }
-
-    private RenderTargetBitmap Pictured(FrameworkElement view, double w, double h)
-    {
-        view.Measure(new Size(w, h));
-        view.Arrange(new Rect(0, 0, w, h));
-        view.UpdateLayout();
-        var bmp = new RenderTargetBitmap((int)Math.Ceiling(w * Dpi), (int)Math.Ceiling(h * Dpi), 96 * Dpi, 96 * Dpi, PixelFormats.Pbgra32);
-        bmp.Render(view);
-        bmp.Freeze();
-        return bmp;
-    }
+    // ---------------------------------------------------------------- the pictures
 
     /// <summary>The pill on a piece of wallpaper with this round it.</summary>
-    private Alive DecorPicture(string id)
+    private PictureGallery.Alive DecorPicture(string id)
     {
         if (id == "auto") id = DecorDays.For(DateTime.Today) is var day && day != DecorDays.NewYearGarland ? day : "lights";
         const double w = 118, h = 30;
@@ -213,11 +142,11 @@ public partial class MainWindow
         }
         var pill = new Grid { Width = w, Height = h, Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Children = { new Border { Background = Brushes.Black, CornerRadius = new CornerRadius(h / 2) }, view } };
         var wall = new Grid { Width = 154, Height = 99, Background = new LinearGradientBrush(Color.FromRgb(0x33, 0x44, 0x6B), Color.FromRgb(0x5A, 0x40, 0x6C), 35), Children = { pill } };
-        return new Alive(new Viewbox { Width = GalleryCard, Height = GalleryCard * 0.645, Stretch = Stretch.Fill, Child = wall, IsHitTestVisible = false }, Step);
+        return new(new Viewbox { Width = PictureGallery.PictureWidth, Height = PictureGallery.PictureHeight, Stretch = Stretch.Fill, Child = wall, IsHitTestVisible = false }, Step);
     }
 
     /// <summary>A piece of the island with this moving in it.</summary>
-    private Alive BackdropPicture(string id)
+    private PictureGallery.Alive BackdropPicture(string id)
     {
         var kind = id switch { "none" => "", "" => _settings.Scene ?? "", _ => id };
         if (!SeasonView.Known(kind)) kind = "";
@@ -225,6 +154,6 @@ public partial class MainWindow
         for (int i = 0; i < 40; i++) view.Step(0.05);   // a moment into it, not its empty first picture
         var isle = Theme.Parse(_settings.IslandColor) ?? Colors.Black;
         var under = new Grid { Width = 192, Height = 124, Background = new SolidColorBrush(_settings.DarkTheme ? isle : Blend(isle, Colors.White, isle == Colors.Black ? 0.95 : 0.8)), Children = { view } };
-        return new Alive(new Viewbox { Width = GalleryCard, Height = GalleryCard * 0.645, Stretch = Stretch.Fill, Child = under, IsHitTestVisible = false }, dt => { view.Level = 0.5 + 0.4 * Math.Sin(Environment.TickCount64 / 300.0); view.Step(dt); });
+        return new(new Viewbox { Width = PictureGallery.PictureWidth, Height = PictureGallery.PictureHeight, Stretch = Stretch.Fill, Child = under, IsHitTestVisible = false }, dt => { view.Level = 0.5 + 0.4 * Math.Sin(Environment.TickCount64 / 300.0); view.Step(dt); });
     }
 }

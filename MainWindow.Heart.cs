@@ -19,7 +19,8 @@ public partial class MainWindow
     private MusicSources.Source? _songFrom;   // the service it plays in (a browser is asked once for a song)
     private bool? _yandexLiked;           // pressed in the service (null: not known)
     private bool _likeBusy, _likeAsking;
-    private long _likeAskedAt;
+    private long _likeNext;               // when the service is asked next about this song
+    private int _likeAnswers;             // …and how often it has answered
 
     private static readonly string[] YandexHosts = ["music.yandex.ru", "music.yandex.com", "music.yandex.by", "music.yandex.kz", "music.yandex.uz"];
 
@@ -31,7 +32,8 @@ public partial class MainWindow
         if (song == _heartSong) return;
         _heartSong = song;
         _yandexLiked = null;
-        _likeAskedAt = 0;
+        _likeAnswers = 0;
+        _likeNext = Environment.TickCount64 + 700;   // its page needs a moment to go over to it: the button is the last song's till then
         _songFrom = m == null ? null : MusicSources.Find(m.AppId) ?? MusicSources.Named(m.SourceApp);
         if (m == null || _songFrom != null || PlaybackClock.SourceLeadMs(m.AppId) <= 0) return;
         // a browser: the title of its window names the site. Every process is looked through for it: aside
@@ -70,21 +72,24 @@ public partial class MainWindow
     {
         var m = _lastMedia;
         bool here = m != null && MediaService.IsOwnWeb(m.AppId), program = m != null && MusicSources.Find(m.AppId) != null;
-        if (_likeBusy || _likeAsking || !here && !program || Environment.TickCount64 - _likeAskedAt < (here ? 1500 : 3000)) return;
+        if (_likeBusy || _likeAsking || !here && !program || Environment.TickCount64 < _likeNext) return;
         _likeAsking = true;
-        _likeAskedAt = Environment.TickCount64;
         string song = _heartSong;
         try
         {
             var said = here ? await LookHereAsync() : await Aside(stop => _yandex.Ask(YandexLike.ProgramWindows(), m!.Title, stop));
-            if (said is YandexLike.Answer.NoButton or YandexLike.Answer.Unsure) _likeAskedAt += 9000;   // a page without a player, a window out of sight: nothing new there soon
             if (song != _heartSong || _likeBusy) return;
+            // twice soon after the song has come, then seldom: it changes only when somebody presses the button there.
+            // A page without a player, a window out of sight: nothing new there soon
+            bool told = said is YandexLike.Answer.On or YandexLike.Answer.Off;
+            if (told) _likeAnswers++;
+            _likeNext = Environment.TickCount64 + (here ? 1500 : 3000) * (!told ? 4 : _likeAnswers < 2 ? 1 : 6);
             bool? now = said switch { YandexLike.Answer.On => true, YandexLike.Answer.Off => false, _ => null };
             if (now == _yandexLiked || now == null) return;
             _yandexLiked = now;
             RefreshMusicExtras();
         }
-        catch (Exception e) { Log.Write("yandex like: asking: " + e.GetType().Name + ": " + e.Message); }
+        catch (Exception e) { _likeNext = Environment.TickCount64 + 15000; Log.Write("yandex like: asking: " + e.GetType().Name + ": " + e.Message); }
         finally { _likeAsking = false; }
     }
 

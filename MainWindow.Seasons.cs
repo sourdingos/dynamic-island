@@ -22,10 +22,7 @@ public partial class MainWindow
         Season.Kind = kind;
         Season.Rim = _settings.Scene == "liquid";
         Season.Visibility = kind.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        bool chosen = _settings.Backdrop.Length > 0 && kind != "liquid";
-        Season.Opacity = chosen ? Math.Clamp(_settings.BackdropSeen, 10, 100) / 100.0 : 1;
-        Season.Pace = chosen ? Math.Clamp(_settings.BackdropPace, 10, 300) / 100.0 : 1;
-        TintScene();
+        LookOfScene();
         // liquid glass: the tiles become clear glass with a bright upper rim, so the colours show through them
         ApplyTheme();
         if (IsLoaded) RefreshLookControls();
@@ -37,6 +34,15 @@ public partial class MainWindow
         _seasonLast = DateTime.UtcNow;
         if (kind.Length > 0) _seasonTimer.Start(); else _seasonTimer.Stop();
         SeasonTick();
+    }
+
+    /// <summary>How much of it is seen, how fast it goes and its colours: the user's for a background they chose, a theme's scene is as it was made.</summary>
+    private void LookOfScene()
+    {
+        bool chosen = _settings.Backdrop.Length > 0 && Season.Kind != "liquid";
+        Season.Opacity = chosen ? Math.Clamp(_settings.BackdropSeen, 10, 100) / 100.0 : 1;
+        Season.Pace = chosen ? Math.Clamp(_settings.BackdropPace, 10, 300) / 100.0 : 1;
+        TintScene();
     }
 
     /// <summary>The colours of the backgrounds made of colour alone: the cover's while there is a song.</summary>

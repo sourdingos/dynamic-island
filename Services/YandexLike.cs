@@ -56,7 +56,7 @@ public sealed class YandexLike
     /// <summary>Is it pressed for this song? The windows to look in, the likeliest first. Not on the island's thread: a page has thousands of parts.</summary>
     public Answer Ask(IReadOnlyList<IntPtr> windows, string song, CancellationToken stop)
     {
-        lock (_one) return Pick(windows, stop) is { } b ? Read(b, song) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
+        lock (_one) return Pick(windows, song, stop) is { } b ? Read(b, song) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
     }
 
     /// <summary>Pressed until it is as wanted (once: it is a switch); the state it is in after that.</summary>
@@ -64,7 +64,7 @@ public sealed class YandexLike
     {
         lock (_one)
         {
-            var b = Pick(windows, stop);
+            var b = Pick(windows, song, stop);
             var now = b != null ? Read(b, song) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
             var want = on ? Answer.On : Answer.Off;
             if (now is Answer.On or Answer.Off) return Push(windows, song, b!, now, want, stop);
@@ -77,7 +77,7 @@ public sealed class YandexLike
                 while (clock.ElapsedMilliseconds < 3000 && !stop.IsCancellationRequested)
                 {
                     Thread.Sleep(40);
-                    if ((b = Pick(windows, stop)) == null) continue;
+                    if ((b = Pick(windows, song, stop)) == null) continue;
                     // it has the song now; or it calls it by another name: then it has had time enough
                     if (!HasSong(b, song) && clock.ElapsedMilliseconds < 900) continue;
                     return StateOf(b) is var state and (Answer.On or Answer.Off) ? Push(windows, song, b, state, want, stop) : Answer.NoButton;
@@ -96,7 +96,7 @@ public sealed class YandexLike
         {
             Forget();
             // not pressed: the page has put another button in its place meanwhile. That one, once
-            if (!again && Pick(windows, stop) is { } other && StateOf(other) is var state and (Answer.On or Answer.Off)) return Push(windows, song, other, state, want, stop, again: true);
+            if (!again && Pick(windows, song, stop) is { } other && StateOf(other) is var state and (Answer.On or Answer.Off)) return Push(windows, song, other, state, want, stop, again: true);
             Log.Write("yandex like: the button didn't take the press: " + e.Message);
             return Answer.NoButton;
         }
@@ -105,7 +105,7 @@ public sealed class YandexLike
         for (int i = 0; i < (seen ? 20 : 5) && !stop.IsCancellationRequested; i++)
         {
             Thread.Sleep(80);
-            if (_button == null && Pick(windows, stop) == null) continue;
+            if (_button == null && Pick(windows, song, stop) == null) continue;
             if (StateOf(_button!) is var state && state != says && state == want) { _pressed.Remove(song); return want; }
         }
         if (_button == null) return Answer.NoButton;
@@ -230,9 +230,9 @@ public sealed class YandexLike
         _of = IntPtr.Zero;
     }
 
-    private IAccessible? Pick(IReadOnlyList<IntPtr> windows, CancellationToken stop)
+    private IAccessible? Pick(IReadOnlyList<IntPtr> windows, string song, CancellationToken stop)
     {
-        if (_button != null && windows.Contains(_of) && NameOf(_button) is { } still && Names.Contains(still)) return _button;
+        if (_button != null && windows.Contains(_of) && NameOf(_button) is { } still && Names.Contains(still) && (!OnScreen(_of) || InBar(_button, _of, song))) return _button;
         Forget();
         var clock = Stopwatch.StartNew();
         for (bool woken = false; ; woken = true)
@@ -240,7 +240,7 @@ public sealed class YandexLike
             foreach (var w in windows)
             {
                 if (stop.IsCancellationRequested) return null;
-                if (SearchIn(w, stop) is not { } found) { if (!woken) Wake(w); continue; }
+                if (SearchIn(w, song, stop) is not { } found) { if (!woken) Wake(w); continue; }
                 (_button, _of) = (found, w);
                 return found;
             }
@@ -273,12 +273,11 @@ public sealed class YandexLike
     /// From the end of the page back: the player's bar comes last in it, before that are the songs of a list, each with a
     /// button of the same name, most of them past the window's edge. The one lowest in sight is the player's.
     /// </summary>
-    private static IAccessible? SearchIn(IntPtr window, CancellationToken stop)
+    private static IAccessible? SearchIn(IntPtr window, string song, CancellationToken stop)
     {
         if (Root(window) is not { } root) return null;
         Native.GetWindowRect(window, out var r);
-        int low = r.Bottom - Math.Max(150, (r.Bottom - r.Top) / 5);
-
+        int low = LowerPart(r);
         IAccessible? best = null;
         int bestTop = int.MinValue, seen = 0;   // (one out of sight counts as higher than any in sight)
         var clock = Stopwatch.StartNew();
@@ -294,8 +293,7 @@ public sealed class YandexLike
                 int role = part.get_accRole(0) as int? ?? 0;
                 if (role is PushButton or CheckButton && NameOf(part) is { } name && Names.Contains(name) && part.get_accState(0) is int state && (state & Unavailable) == 0)
                 {
-                    int top = 0;
-                    try { part.accLocation(out _, out top, out _, out _, 0); } catch (Exception e) when (Gone(e)) { /* a window put away has no places */ }
+                    int top = TopOf(part);
                     if ((state & (Offscreen | Invisible)) != 0 || top >= r.Bottom || top < r.Top) top = int.MinValue + 1;
                     if (best == null || top > bestTop) { Free(best); (best, bestTop, keep) = (part, top, true); }
                     if (bestTop >= low) break;
@@ -307,8 +305,23 @@ public sealed class YandexLike
             finally { if (!keep && !ReferenceEquals(part, best)) Free(part); }
         }
         foreach (var (left, _) in todo) Free(left);
-        return best;
+        // a page that isn't all there yet may have only the list's buttons: none of them is pressed for the player's
+        if (best == null || bestTop >= low || !OnScreen(window) || HasSong(best, song)) return best;
+        Free(best);
+        return null;
     }
+
+    private static int LowerPart(Native.RECT window) => window.Bottom - Math.Max(150, (window.Bottom - window.Top) / 5);
+
+    private static int TopOf(IAccessible part)
+    {
+        try { part.accLocation(out _, out int top, out _, out _, 0); return top; }
+        catch (Exception e) when (Gone(e)) { return int.MinValue; }   // a window put away has no places
+    }
+
+    /// <summary>Is it the player's own button: at the bottom of the window, or beside the song that plays?</summary>
+    private static bool InBar(IAccessible button, IntPtr window, string song) =>
+        Native.GetWindowRect(window, out var r) && TopOf(button) is var top && top >= LowerPart(r) && top < r.Bottom || HasSong(button, song);
 
     /// <summary>
     /// A Chromium window tells of its frame at once, of the page in it only after it was asked by Windows' newer way (UI

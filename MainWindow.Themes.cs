@@ -113,6 +113,7 @@ public partial class MainWindow
         {
             if (!NewYearOn) _settings.NewYearMode = "on";
             if (string.IsNullOrEmpty(_settings.Garland)) _settings.Garland = "lights";
+            _settings.Decor = "";   // its own garland, whatever hung there before
         }
         if (IsGlassScene(t.Scene)) _settings.Glass = true;   // a glass theme is glass
         _settings.Save();
