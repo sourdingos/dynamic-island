@@ -166,9 +166,10 @@ public sealed partial class GarlandView
         for (int i = 0; i < 11; i++)
         {
             var c = i % 3 == 0 ? Rgb(0xFFD27A) : fire;
-            double x = pill.Left + pill.Width * (0.03 + 0.94 * rnd.NextDouble()), low = NoStrands ? pill.Bottom : pill.Bottom + 56, sway = 4 + 6 * rnd.NextDouble(), a = rnd.NextDouble() * 6;
+            // with no room under it they fly up from its upper edge: never over the words
+            double x = pill.Left + pill.Width * (0.06 + 0.88 * rnd.NextDouble()), low = NoStrands ? pill.Top - 3 : pill.Bottom + 56, high = NoStrands ? 9 : 50, sway = 4 + 6 * rnd.NextDouble(), a = rnd.NextDouble() * 6;
             _movers.Add(new Mover([new(Form.Light, 0, 0, 4.4, 4.4, Faint(c, 0.8)), new(Form.Dot, 0, 0, 0.95, 0.95, Blend(c, Colors.White, 0.4))], 3 + rnd.NextDouble() * 3, rnd.NextDouble(),
-                u => new Pose(x + sway * Math.Sin(u * Math.Tau * 1.3 + a), low - (NoStrands ? 40 : 50) * u, InOut(u, 0.12, 0.55) * (0.7 + 0.3 * Math.Sin(u * 50))), 24));
+                u => new Pose(x + sway * Math.Sin(u * Math.Tau * 1.3 + a), low - high * u, InOut(u, 0.12, 0.55) * (0.7 + 0.3 * Math.Sin(u * 50))), 24));
         }
     }
 
