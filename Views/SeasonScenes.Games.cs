@@ -332,9 +332,10 @@ public sealed partial class SeasonView
         {
             double u = _t * 0.16 + seed, step = Math.Floor(u), go = Math.Clamp((u - step) / 0.22, 0, 1), ease = step + go * go * (3 - 2 * go), hop = Math.Sin(go * Math.PI) * r * 0.55;
             dc.DrawEllipse(Tone(Colors.Black, 0.35), null, new Point(at.X + 1, at.Y + r * 0.95), r * 0.9, r * 0.22);
-            CharacterView.TurnedDie(dc, new Point(at.X, at.Y - hop), r, ease * 1.26, ease * 0.94, ease * 0.4, of, 0.86);
+            CharacterView.TurnedDie(dc, new Point(at.X, at.Y - hop), r, ease * 1.26, ease * 0.94, ease * 0.4, of, Compact ? 0.7 : 0.86);
         }
-        if (Compact) { Dice(new Point(w - 16, h * 0.55), 7, CharacterView.DieRuby, 0); Dice(new Point(15, h * 0.58), 5.6, CharacterView.DieSea, 0.45); return; }
+        // between the capsule's parts, not under them
+        if (Compact) { Dice(new Point(w * 0.76, h * 0.55), 6, CharacterView.DieRuby, 0); Dice(new Point(w * 0.27, h * 0.58), 5, CharacterView.DieSea, 0.45); return; }
         Dice(new Point(w - 44, h - 42), 19, CharacterView.DieRuby, 0);
         Dice(new Point(w - 86, h - 30), 11, CharacterView.DieGold, 0.35);
         Dice(new Point(32, h * 0.52), 13, CharacterView.DieSea, 0.7);

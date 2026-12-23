@@ -465,6 +465,7 @@ public partial class MainWindow
         _layoutBuilt = true;
 
         // Appearance: what moves inside and hangs outside, shape and look, the New Year
+        GameLooksHost.Children.Add(GameLooksTile());
         DecorHost.Children.Add(BackdropTile());
         DecorHost.Children.Add(DecorTile());
         var fonts = new (string, string)[] { ("", L.T("Системный")), ("Bahnschrift", "Bahnschrift"), ("Georgia", "Georgia"), ("Cascadia Code", "Cascadia"), ("Comic Sans MS", "Comic Sans") };

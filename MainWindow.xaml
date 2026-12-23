@@ -1084,6 +1084,7 @@
                     <StackPanel x:Name="ThemeEditorHost" Margin="0,6,0,0"/>
                   </StackPanel>
                 </Border>
+                <StackPanel x:Name="GameLooksHost"/>
                 <StackPanel x:Name="DecorHost"/>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>

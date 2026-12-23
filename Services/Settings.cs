@@ -456,6 +456,8 @@ public sealed class Settings
     public string OutfitOn { get; set; } = "";
     /// <summary>The island as it was before a rule put an outfit on: put back when the rule ends.</summary>
     public IslandOutfit? OutfitBefore { get; set; }
+    /// <summary>(own) The island as it was before one of the ready looks, for the button that has it back (MainWindow.GameLooks.cs).</summary>
+    public IslandOutfit? LookBefore { get; set; }
     /// <summary>The folded island's gestures: the wheel (live, volume, track, none), a double click and the middle button.</summary>
     public string WheelAction { get; set; } = "live";
     public string DoubleClickAction { get; set; } = "none";

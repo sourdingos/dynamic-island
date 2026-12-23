@@ -10,7 +10,7 @@ using DynamicIsland.Views;
 
 namespace DynamicIsland;
 
-/// <summary>"--run own &lt;folder&gt; gamescenes": the five backgrounds, open and folded, in two moments each, and what a picture of them costs. "gamedecors": what hangs round the pill to go with them.</summary>
+/// <summary>"--run own &lt;folder&gt; gamescenes": the five backgrounds, open and folded, in two moments each, and what a picture of them costs. "gamelooks": the tile of looks in the settings, each of them on the island, and the way back.</summary>
 public partial class MainWindow
 {
     private async Task OwnGameScenesAsync(string folder, Action<string, bool> check)
@@ -63,6 +63,57 @@ public partial class MainWindow
         foreach (var kind in GarlandView.GameDecors) hung.Children.Add(Hung(kind, false, 2.2, noRoom: true));
         ShowOnSheet(hung, new LinearGradientBrush(Color.FromRgb(0x39, 0x4A, 0x6B), Color.FromRgb(0x55, 0x3F, 0x66), 30), Path.Combine(folder, "game-decors.png"));
         await Task.CompletedTask;
+    }
+
+    private async Task OwnGameLooksAsync(string folder, Action<string, bool> check)
+    {
+        bool? lite = _settings.LiteGraphics;
+        _settings.LiteGraphics = false;
+        _settings.NewYearMode = "off"; _settings.Decor = "hearts"; _settings.Backdrop = "waves"; _settings.LookBefore = null; _settings.Character = "fox"; Character.Kind = "fox";
+        ApplyThemePreset(BuiltInThemes.First(t => t.Id == "ocean"));
+        SetLook("tiles.tone", ""); SetLook("tiles.tint", "");
+        ApplyNewYear(); ApplyScene(); ApplyGarland();
+        string Now() => string.Join("|", _settings.ThemeId, _settings.IslandColor, _settings.AccentColor, _settings.Aura, _settings.Scene, _settings.DarkTheme, _settings.Decor, _settings.Backdrop, _settings.Character, Look("tiles.tone"), Look("tiles.tint"));
+        string first = Now();
+        _pinnedOpen = true; TabSettings.IsChecked = true; Expand();
+        ShowSettingsPageOf(GameLooksHost);
+        await Task.Delay(900);
+        for (int i = 0; i < 100 && FindAll<Image>(GameLooksHost).Any(p => p.Source == null); i++) await Task.Delay(50);
+        var cards = FindAll<Image>(GameLooksHost).Count(p => p.Source != null);
+        check($"each look has its picture ({cards} of {GameLooks.Length})", cards == GameLooks.Length);
+        var back = FindAll<Button>(GameLooksHost).Single();
+        check("before any of them there is nothing to take back", !back.IsVisible);
+        SettingsScroll.ScrollToVerticalOffset(SettingsScroll.VerticalOffset + GameLooksHost.TranslatePoint(new Point(), SettingsScroll).Y - 4);
+        await Task.Delay(500);
+        Snap(folder, "gamelooks-tile");
+        void Choose(string name) => FindAll<Border>(GameLooksHost).First(b => b.ToolTip as string == name)
+            .RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
+        foreach (var look in GameLooks)
+        {
+            TabSettings.IsChecked = true;
+            await Task.Delay(300);
+            Choose(look.Name);
+            check($"{look.Id}: its colour, its background, its decoration, its character, all at once", _settings.IslandColor == look.Island && _settings.AccentColor == look.Accent && Season.Kind == look.Scene && Garland.Kind == look.Decor
+                && (look.Character.Length == 0 || Character.Kind == look.Character) && GameLookOn?.Id == look.Id && back.IsVisible);
+            TabHome.IsChecked = true;
+            await Task.Delay(1300);
+            Snap(folder, $"gamelook-{look.Id}-home");
+            _pinnedOpen = false; SetMode(Mode.Compact);
+            await Task.Delay(1100);
+            Snap(folder, $"gamelook-{look.Id}-pill");
+            _pinnedOpen = true; Expand();
+            await Task.Delay(500);
+        }
+        TabSettings.IsChecked = true;
+        await Task.Delay(400);
+        SetIslandColor("#334455");
+        check("its colour changed by hand: it is still the look that is on", GameLookOn?.Id == "wood");
+        back.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        check($"all of it taken back after five looks, one after another ({Now()})", Now() == first && _settings.LookBefore == null && !back.IsVisible && Garland.Kind == "hearts" && Season.Kind == "waves" && Character.Kind == "fox");
+        _settings.LiteGraphics = lite;
+        ApplyThemePreset(BuiltInThemes.First(t => t.Id == "midnight"));
+        _settings.Decor = _settings.Backdrop = ""; _settings.Character = "eyes"; Character.Kind = "eyes";
+        ApplyScene(); ApplyGarland(); AtelierRefresh(all: true);
     }
 }
 #endif

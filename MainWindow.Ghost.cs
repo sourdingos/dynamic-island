@@ -116,11 +116,13 @@ public partial class MainWindow
     private void BuildOpeningChoices()
     {
         var note = SettingsHint("");
+        var still = SettingsHint(L.T("Остров стоит на месте, пока вы не нажмёте на него или на клавишу ниже."));
         void Refresh()
         {
             GhostHost.Visibility = _settings.Ghost ? Visibility.Visible : Visibility.Collapsed;
             HoverDelayHost.Visibility = HoverChoice == "open" ? Visibility.Visible : Visibility.Collapsed;
             YieldBlock.Visibility = _settings.Ghost ? Visibility.Collapsed : Visibility.Visible;   // it lets everything through anyway
+            still.Visibility = HoverChoice == "wait" ? Visibility.Visible : Visibility.Collapsed;
             note.Text = GhostKind switch
             {
                 OpeningClick.Kind.Double => L.T("Первый клик двойного достаётся окну под островом, второй открывает остров."),
@@ -130,9 +132,10 @@ public partial class MainWindow
             };
         }
         var hover = SettingsChoice(L.T("Наведение"), "HoverChoice",
-            [("open", L.T("Открывает")), ("wait", L.T("Ничего")), ("through", L.T("Делает прозрачным"))],
+            [("wait", L.T("Ничего")), ("open", L.T("Открывает")), ("through", L.T("Делает прозрачным"))],
             () => HoverChoice, v => { HoverChoice = v; Refresh(); });
         OpeningHost.Children.Add(hover);
+        OpeningHost.Children.Add(still);
         GhostToggled += () =>
         {
             if (!OpeningHost.IsVisible) return;   // it looks again when it is shown
