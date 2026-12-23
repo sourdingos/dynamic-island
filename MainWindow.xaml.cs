@@ -3637,6 +3637,7 @@ public partial class MainWindow : Window
 
         bool liquid = StepLiquid(dt) | StepLens(dt) | StepRings(dt);
         bool content = StepContent(dt);
+        if (_garlandShown) FollowGlows();
 
         // the size has arrived: fit the window to it now, even if the outline keeps moving with the music
         if (!_windowFitted && _w.IsSettled && _h.IsSettled)
@@ -4743,6 +4744,7 @@ public partial class MainWindow : Window
         Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor, _tilesPainted);
         SyncHomeColors();
         ApplyLiquidBrushes();
+        TintDecor();
     }
 
     /// <summary>The plates by the two sliders (Settings → Appearance, the Atelier → Tiles): part of the Atelier's looks, so they go into outfits and can be undone.</summary>

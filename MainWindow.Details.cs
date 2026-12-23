@@ -187,6 +187,7 @@ public partial class MainWindow
         }
         if (_accentGoal == goal) return;
         _accentGoal = goal;
+        TintDecor();
         var glide = new ColorAnimation(goal, TimeSpan.FromMilliseconds(Services.Motion.Reduced ? 1 : 900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
         if (!follow)
             glide.Completed += (_, _) =>

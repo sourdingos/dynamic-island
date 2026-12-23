@@ -34,7 +34,8 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- colours
 
-    private Color AccentNow => (FindResource("Accent") as SolidColorBrush)?.Color ?? _accentOfTheme;
+    /// <summary>The island's accent; while it glides to a cover's colour, the one it is going to.</summary>
+    private Color AccentNow => _accentGoal ?? (FindResource("Accent") as SolidColorBrush)?.Color ?? _accentOfTheme;
 
     /// <summary>A colour and two relatives of it, a little to each side round the circle of colours: they flow into one another and stay one colour.</summary>
     private static Color[] Kin(Color c)
@@ -62,17 +63,20 @@ public partial class MainWindow
     private Color[] GarlandTint(string kind) => !GarlandView.Tinted(kind) ? [] : _settings.DecorColor switch
     {
         "accent" => Kin(AccentNow),
-        "cover" => _lastMedia?.IsPlaying == true && _albumColor is { } cover ? Kin(cover) : [],
+        "cover" => _albumColor is { } cover ? Kin(cover) : [],
         "rainbow" => Rainbow,
         { Length: > 0 } hex when Theme.Parse(hex) is { } own => Kin(own),
         _ => [],
     };
 
-    /// <summary>Another cover, the music stopped or went on, another accent: what takes its colour from there takes the new one.</summary>
+    /// <summary>Another cover or accent: what takes its colour from there takes the new one.</summary>
     private void TintDecor()
     {
         TintScene();
-        if (_settings.DecorColor is "cover" or "accent" && Garland.Kind.Length > 0) Garland.Tint = GarlandTint(Garland.Kind);   // built anew at the next look at it
+        if (_settings.DecorColor is not ("cover" or "accent") || Garland.Kind.Length == 0) return;
+        var was = Garland.Tint;
+        Garland.Tint = GarlandTint(Garland.Kind);
+        if (_garlandShown && !ReferenceEquals(was, Garland.Tint)) { Garland.UpdateLayout(); GarlandTick(); }
     }
 
     // ---------------------------------------------------------------- the two tiles

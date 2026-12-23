@@ -112,7 +112,6 @@ public partial class MainWindow
         _garlandK = k;
         Garland.RenderTransformOrigin = new Point(0.5, 0.5);
         Garland.RenderTransform = k == 1 ? Transform.Identity : new ScaleTransform(k, 1);
-        if (_glowLayer is { } layer) layer.Scale = new System.Numerics.Vector3((float)k, 1, 1);
     }
     private double _garlandK = 1;
 
@@ -120,7 +119,8 @@ public partial class MainWindow
 
     private Windows.UI.Composition.ContainerVisual? _glowLayer;
     private bool _glowsFadeIn;
-    private (int Built, string Kind, Matrix At, double Dpi, double Pace) _glowsOf = (-1, "", default, 0, 0);   // what they were made of
+    private (int Built, string Kind, double Dpi, double Pace) _glowsOf = (-1, "", 0, 0);   // what they were made of
+    private Matrix _glowsMade, _glowsAt;   // where the garland was then, and where they have followed it
     private int _glowRebuilds;
     private long _glowsSince;
     private readonly List<Windows.UI.Composition.SpriteVisual> _soundBars = [];
@@ -133,28 +133,46 @@ public partial class MainWindow
         if (_glowLayer != null) _glowLayer.IsVisible = false;
     }
 
+    /// <summary>Where the garland is in the window: the pill leans to the pointer, gives way under it, stretches.</summary>
+    private Matrix? GarlandAt()
+    {
+        try { return Garland.TransformToAncestor(this) is Transform t ? t.Value : null; }
+        catch (InvalidOperationException) { return null; }   // not in the window yet
+    }
+
+    /// <summary>With every frame of the island: what Windows draws of it goes along with the pill, as it is.</summary>
+    private void FollowGlows()
+    {
+        if (_glowLayer is not { IsVisible: true } layer || GarlandAt() is not { } now || now == _glowsAt || !_glowsMade.HasInverse) return;
+        _glowsAt = now;
+        var way = _glowsMade;
+        way.Invert();
+        way *= now;
+        layer.TransformMatrix = new System.Numerics.Matrix4x4((float)way.M11, (float)way.M12, 0, 0, (float)way.M21, (float)way.M22, 0, 0, 0, 0, 1, 0, (float)(way.OffsetX * _glowsOf.Dpi), (float)(way.OffsetY * _glowsOf.Dpi), 0, 1);
+    }
+
     /// <summary>
-    /// The lights and the small things that move, where they are now: made again when the garland was built anew or the pill
-    /// moved in its window, each living by itself (animations DWM runs: nothing here is done per frame).
+    /// The lights and the small things that move: made again when the garland was built anew, each living by itself
+    /// (animations DWM runs: nothing here is done per frame).
     /// </summary>
     private void ShowGlows()
     {
-        if (GlowLayer() is not { } layer || Composition.Compositor is not { } c) return;
-        Matrix m;
-        try { m = Garland.TransformToAncestor(this) is Transform t ? t.Value : Matrix.Identity; }
-        catch (InvalidOperationException) { return; }
+        if (GlowLayer() is not { } layer || Composition.Compositor is not { } c || GarlandAt() is not { } m) return;
         double k = Dpi, pace = GarlandPace;
-        var made = (Garland.Builds, Garland.Kind, m, k, pace);
-        if (made != _glowsOf)
+        var made = (Garland.Builds, Garland.Kind, k, pace);
+        // (of another size as a whole, as under another scale of the island: drawn sharp again)
+        if (made == _glowsOf && Math.Abs(m.Determinant / _glowsMade.Determinant - 1) < 0.02) FollowGlows();
+        else
         {
             if (made.Kind != _glowsOf.Kind) _glowsSince = Environment.TickCount64;
             _glowsOf = made;
+            _glowsMade = _glowsAt = m;
+            layer.TransformMatrix = System.Numerics.Matrix4x4.Identity;
             // made again for a longer pill, everything goes on from where it was
             double since = (Environment.TickCount64 - _glowsSince) / 1000.0 * pace;
             _glowRebuilds++;
             foreach (var old in layer.Children.ToList()) { layer.Children.Remove(old); old.Dispose(); }
             _soundBars.Clear();
-            layer.CenterPoint = new System.Numerics.Vector3((float)(m.Transform(new Point(Garland.ActualWidth / 2, 0)).X * k), 0, 0);   // stretched from its middle
             var linear = c.CreateLinearEasingFunction();
             double scale = Math.Sqrt(Math.Abs(m.Determinant)) * k;
             foreach (var g in Garland.Glows)

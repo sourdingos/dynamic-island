@@ -474,7 +474,7 @@ public sealed partial class GarlandView
         }
     }
 
-    private static readonly Color[] Gay = [Rgb(0xFF4D5E), Rgb(0xFFC93C), Rgb(0x34C77B), Rgb(0x3A9BFF), Rgb(0xB56CFF), Rgb(0xFF8A2A)];
+    private static readonly Color[] Bright = [Rgb(0xFF4D5E), Rgb(0xFFC93C), Rgb(0x34C77B), Rgb(0x3A9BFF), Rgb(0xB56CFF), Rgb(0xFF8A2A)];
 
     private void BuildFlags(DrawingContext dc, List<(Point P, Vector N)> line, Rect pill)
     {
@@ -485,7 +485,7 @@ public sealed partial class GarlandView
         {
             var (p, n) = line[i];
             if (n.Y < -0.35 && !NoStrands || NoStrands && n.Y > 0.35) continue;
-            var c = Gay[k++ % Gay.Length];
+            var c = Bright[k++ % Bright.Length];
             var along = new Vector(-n.Y, n.X);
             Point a = p + n * 2.2 + along * 5.4, b = p + n * 2.2 - along * 5.4, tip = p + n * 15;
             var g = new StreamGeometry();
@@ -498,7 +498,7 @@ public sealed partial class GarlandView
         var rnd = new Random(9);
         for (int i = 0; i < 15; i++)
         {
-            Bit[] piece = i % 3 == 0 ? [new(Form.Dot, 0, 0, 1.5, 1.5, Gay[i % 6])] : [new(Form.Bar, 0, 0, 4.4, 2, Gay[i % 6], 0, 0, 0.5)];
+            Bit[] piece = i % 3 == 0 ? [new(Form.Dot, 0, 0, 1.5, 1.5, Bright[i % 6])] : [new(Form.Bar, 0, 0, 4.4, 2, Bright[i % 6], 0, 0, 0.5)];
             Falls(piece, pill.Left + pill.Width * (0.03 + 0.94 * rnd.NextDouble()), pill.Bottom + 18, pill.Bottom + 60 + rnd.NextDouble() * 8, 2.6 + rnd.NextDouble() * 2, rnd.NextDouble(), 4 + rnd.NextDouble() * 5, rnd.NextDouble() < 0.5 ? 2 : -2, rnd.NextDouble() * 6);
         }
     }

@@ -39,14 +39,14 @@ public partial class MainWindow
         SeasonTick();
     }
 
-    /// <summary>The colours of the backgrounds made of colour alone.</summary>
+    /// <summary>The colours of the backgrounds made of colour alone: the cover's while there is a song.</summary>
     private void TintScene()
     {
         if (!Views.SeasonView.Tinted(Season.Kind)) return;
         Season.Palette = _settings.BackdropColor switch
         {
             "accent" => Kin(AccentNow),
-            "" when _lastMedia?.IsPlaying == true && _albumColor is { } cover => Kin(cover),
+            "" when _albumColor is { } cover => Kin(cover),
             _ => Views.SeasonView.OwnPalette,
         };
     }

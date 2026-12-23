@@ -18,6 +18,13 @@ public partial class MainWindow
         _pinnedOpen = false; SetMode(Mode.Compact);
         PlayMade("", "", "");
         ApplyNewYear();
+        // a plain wall behind it: whatever else is on this screen neither shows nor moves
+        var s = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        var wall = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = s.Left / Dpi, Top = s.Top / Dpi, Width = s.Width / Dpi, Height = 400,
+            Background = new LinearGradientBrush(Color.FromRgb(0x39, 0x55, 0x80), Color.FromRgb(0x70, 0x4A, 0x7C), 20) };
+        wall.Show();
+        Native.KeepTopmost(new System.Windows.Interop.WindowInteropHelper(wall).Handle);
+        Native.KeepTopmost(_hwnd);
         await Task.Delay(1500);
         var all = new List<System.Drawing.Bitmap>();
         foreach (var kind in Views.GarlandView.Decors)
@@ -37,11 +44,11 @@ public partial class MainWindow
             await Task.Delay(1300);
             var two = Middle(480, 150);
             int moved = Different(one, two);
-            all.Add(one); all.Add(two);
+            one.Dispose(); all.Add(two);
             check($"{kind}: {Garland.Movers.Count} things that move, {Garland.Glows.Count()} lights, {moved} points of the screen changed in a second (built in {built:0.0} ms, put on the card in {placed:0.0} ms, on the card {Garland.GlowElsewhere})",
                 _garlandShown && moved > 150 && (kind is "neon" or "lanterns" or "music" || Garland.Movers.Count > 1));
         }
-        Sheet(all, 6, 1).Save(System.IO.Path.Combine(folder, "decor-moves.png"));
+        Sheet(all, 3, 1).Save(System.IO.Path.Combine(folder, "decor-moves.png"));
         // stands still if so chosen
         _settings.Decor = "sakura"; _settings.DecorPace = "none"; ApplyGarland();
         await Task.Delay(1600);
@@ -49,6 +56,20 @@ public partial class MainWindow
         await Task.Delay(1200);
         var b = Middle(480, 150);
         check($"without motion: {Different(a, b)} points changed in a second", Different(a, b) < 60);
+        // the pill leans to the pointer and gives way under it: what Windows draws goes along, and isn't made again for it
+        _settings.Decor = "halloween"; _settings.DecorPace = ""; ApplyGarland();
+        await Task.Delay(1500);
+        if (Garland.GlowElsewhere)
+        {
+            int made = _glowRebuilds;
+            var at = _glowsAt;
+            Kick(12);
+            double most = 0;
+            for (int i = 0; i < 60; i++) { await Task.Delay(12); if (GarlandAt() is { } g) most = Math.Max(most, Math.Abs(g.OffsetY - _glowsAt.OffsetY) + Math.Abs(g.OffsetX - _glowsAt.OffsetX)); }
+            await Task.Delay(1500);
+            check($"pushed: the lights go along with the pill (behind by {most:0.0} at most), made again {_glowRebuilds - made} times, and are back where they were", _glowRebuilds == made && most < 6 && Math.Abs(_glowsAt.OffsetX - at.OffsetX) < 0.6 && Math.Abs(_glowsAt.OffsetY - at.OffsetY) < 0.6);
+        }
+        wall.Close();
         _settings.Decor = _settings.DecorPace = ""; _settings.LiteGraphics = null; ApplyGarland();
     }
 

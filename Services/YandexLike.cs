@@ -92,10 +92,10 @@ public sealed class YandexLike
         if (now == want) return want;
         var says = StateOf(b);
         try { b.accDoDefaultAction(0); }
-        catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { Log.Write("yandex like: the button didn't take the press: " + e.Message); Forget(); return Answer.NoButton; }
+        catch (Exception e) when (Gone(e)) { Log.Write("yandex like: the button didn't take the press: " + e.Message); Forget(); return Answer.NoButton; }
         bool seen = OnScreen(_of);
-        // the page answers in its own time, and may put another button in place of this one
-        for (int i = 0; i < 20 && !stop.IsCancellationRequested; i++)
+        // the page answers in its own time, and may put another button in place of this one; off the screen it hardly ever says so
+        for (int i = 0; i < (seen ? 20 : 5) && !stop.IsCancellationRequested; i++)
         {
             Thread.Sleep(80);
             if (_button == null && Pick(windows, stop) == null) continue;
@@ -168,11 +168,13 @@ public sealed class YandexLike
         {
             IAccessible? bar = null;
             int role = 0;
-            try { bar = at.accParent as IAccessible; role = bar?.get_accRole(0) as int? ?? 0; } catch (COMException) { /* gone meanwhile */ }
+            try { bar = at.accParent as IAccessible; role = bar?.get_accRole(0) as int? ?? 0; } catch (Exception e) when (Gone(e)) { }
             if (!ReferenceEquals(at, button)) Free(at);
             if (bar == null) return false;
-            if (role != Page && Under(bar, 160).Any(part => Is(NameOf(part)))) { Free(bar); return true; }
-            if (role == Page) { Free(bar); return false; }   // past the bar
+            int parts = 0;
+            const int most = 160;   // a player's bar has some dozens; more than this is the page round it
+            bool here = role != Page && Under(bar, most).Any(part => ++parts > 0 && Is(NameOf(part)));
+            if (here || role == Page || parts >= most) { Free(bar); return here; }
             at = bar;
         }
         Free(at);
@@ -206,10 +208,13 @@ public sealed class YandexLike
             var children = new object[Math.Min(n, 2000)];
             return AccessibleChildren(of, 0, children.Length, children, out int got) < 0 ? [] : children.Take(got).OfType<IAccessible>();
         }
-        catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { return []; }   // this part of the page is gone meanwhile
+        catch (Exception e) when (Gone(e)) { return []; }   // this part of the page is gone meanwhile
     }
 
     private static void Free(IAccessible? a) { if (a != null) try { Marshal.ReleaseComObject(a); } catch (ArgumentException) { /* not one of theirs */ } }
+
+    /// <summary>What another program's part answers when it is no more, or can't say: any of these, as Windows turns its answers into errors here.</summary>
+    private static bool Gone(Exception e) => e is COMException or InvalidCastException or NotImplementedException or ArgumentException or UnauthorizedAccessException or NullReferenceException;
 
     private void Forget()
     {
@@ -239,13 +244,13 @@ public sealed class YandexLike
     private Answer StateOf(IAccessible b)
     {
         try { return b.get_accState(0) is int s && (s & (Pressed | Checked)) != 0 ? Answer.On : Answer.Off; }
-        catch (Exception e) when (e is COMException or InvalidCastException) { Forget(); return Answer.NoButton; }
+        catch (Exception e) when (Gone(e)) { Forget(); return Answer.NoButton; }
     }
 
     private static string? NameOf(IAccessible a)
     {
         try { return a.get_accName(0)?.Trim(); }
-        catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { return null; }
+        catch (Exception e) when (Gone(e)) { return null; }
     }
 
     private static IAccessible? Root(IntPtr window)
@@ -282,14 +287,14 @@ public sealed class YandexLike
                 if (role is PushButton or CheckButton && NameOf(part) is { } name && Names.Contains(name) && ((part.get_accState(0) as int? ?? 0) & Unavailable) == 0)
                 {
                     int top = 0;
-                    try { part.accLocation(out _, out top, out _, out _, 0); } catch (COMException) { /* a window put away has no places */ }
+                    try { part.accLocation(out _, out top, out _, out _, 0); } catch (Exception e) when (Gone(e)) { /* a window put away has no places */ }
                     if (best == null || top > bestTop) { Free(best); (best, bestTop, keep) = (part, top, true); }
                     if (bestTop >= low) break;
                     continue;
                 }
                 if (depth <= 70) foreach (var child in Children(part)) todo.Push((child, depth + 1));   // the last is taken first
             }
-            catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { /* this part of the page is gone meanwhile */ }
+            catch (Exception e) when (Gone(e)) { /* this part of the page is gone meanwhile */ }
             finally { if (!keep && !ReferenceEquals(part, best)) Free(part); }
         }
         foreach (var (left, _) in todo) Free(left);
@@ -330,7 +335,7 @@ public sealed class YandexLike
         foreach (var part in Parts(window))
         {
             int role = 0, n = 0;
-            try { role = part.get_accRole(0) as int? ?? 0; n = part.accChildCount; } catch (COMException) { }
+            try { role = part.get_accRole(0) as int? ?? 0; n = part.accChildCount; } catch (Exception e) when (Gone(e)) { }
             roles[role] = roles.GetValueOrDefault(role) + 1;
             if (role == 15) say($"a page \"{NameOf(part)}\" with {n} parts");
         }

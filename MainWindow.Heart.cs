@@ -77,7 +77,7 @@ public partial class MainWindow
         try
         {
             var said = here ? await LookHereAsync() : await Aside(stop => _yandex.Ask(YandexLike.ProgramWindows(), m!.Title, stop));
-            if (said == YandexLike.Answer.NoButton) _likeAskedAt += 12000;   // a page without a player: not to be looked through again and again
+            if (said is YandexLike.Answer.NoButton or YandexLike.Answer.Unsure) _likeAskedAt += 9000;   // a page without a player, a window out of sight: nothing new there soon
             if (song != _heartSong || _likeBusy) return;
             bool? now = said switch { YandexLike.Answer.On => true, YandexLike.Answer.Off => false, _ => null };
             if (now == _yandexLiked || now == null) return;
