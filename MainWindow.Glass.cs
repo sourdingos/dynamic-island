@@ -579,7 +579,7 @@ public partial class MainWindow
         PhotoHost.Clip = g;
         Season.Clip = g;
         Season.Outline = g;
-        if (Season.Kind == "liquid" && Season.IsVisible) Season.InvalidateVisual();   // its rim light is drawn along this outline
+        if ((Season.Kind == "liquid" || Season.Rim) && Season.IsVisible) Season.InvalidateVisual();   // its rim light is drawn along this outline
         Season.Width = Math.Max(1, width);
         Season.Height = Math.Max(1, Island.Height);
         PhotoImage.Width = Math.Max(1, width);

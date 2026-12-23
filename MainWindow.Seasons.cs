@@ -5,19 +5,27 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-/// <summary>The animated season themes: runs the scene inside the island while it can be seen.</summary>
+/// <summary>What moves inside the island: the animated season themes and (own) the backgrounds chosen for any theme. It runs only while it can be seen.</summary>
 public partial class MainWindow
 {
     private readonly DispatcherTimer _seasonTimer = new(DispatcherPriority.Render);
     private DateTime _seasonLast;
 
-    /// <summary>Show the scene of the current theme (or none), and start / stop its animation.</summary>
+    /// <summary>The user's own choice, or what the theme has.</summary>
+    private string SceneKind => _settings.Backdrop switch { "" => _settings.Scene ?? "", "none" => _settings.Scene == "liquid" ? "liquid" : "", var own => own };
+
+    /// <summary>Show the scene chosen or the theme's (or none), and start / stop its animation.</summary>
     private void ApplyScene()
     {
-        var kind = _settings.Scene ?? "";
-        if (Array.IndexOf(Views.SeasonView.Kinds, kind) < 0) kind = "";
+        var kind = SceneKind;
+        if (!Views.SeasonView.Known(kind)) kind = "";
         Season.Kind = kind;
+        Season.Rim = _settings.Scene == "liquid";
         Season.Visibility = kind.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool chosen = _settings.Backdrop.Length > 0 && kind != "liquid";
+        Season.Opacity = chosen ? Math.Clamp(_settings.BackdropSeen, 10, 100) / 100.0 : 1;
+        Season.Pace = chosen ? Math.Clamp(_settings.BackdropPace, 10, 300) / 100.0 : 1;
+        TintScene();
         // liquid glass: the tiles become clear glass with a bright upper rim, so the colours show through them
         ApplyTheme();
         if (IsLoaded) RefreshLookControls();
@@ -31,6 +39,18 @@ public partial class MainWindow
         SeasonTick();
     }
 
+    /// <summary>The colours of the backgrounds made of colour alone.</summary>
+    private void TintScene()
+    {
+        if (!Views.SeasonView.Tinted(Season.Kind)) return;
+        Season.Palette = _settings.BackdropColor switch
+        {
+            "accent" => Kin(AccentNow),
+            "" when _lastMedia?.IsPlaying == true && _albumColor is { } cover => Kin(cover),
+            _ => Views.SeasonView.OwnPalette,
+        };
+    }
+
     private void SeasonTick()
     {
         if (Season.Kind.Length == 0) { _seasonTimer.Stop(); return; }
@@ -39,18 +59,24 @@ public partial class MainWindow
         double dt = (now - _seasonLast).TotalSeconds;
         _seasonLast = now;
         bool folded = _mode is Mode.Compact or Mode.Toast or Mode.Claude;
-        Season.Compact = folded;
         // nobody sees it: hidden, over a game or full-screen app — don't spend anything on it
         if (_hidden || _fullscreenHidden || _gameMode || !IsVisible) return;
         if (Lite)
         {
-            // light graphics: a still picture of the season, drawn once
+            // light graphics: a still picture of it, drawn again only when the island is folded or opened (its size draws it by itself)
+            if (Season.Still && Season.Compact == folded) return;
+            Season.Still = true;
+            Season.Compact = folded;
+            _seasonTimer.Interval = TimeSpan.FromMilliseconds(250);
             Season.InvalidateVisual();
             return;
         }
+        Season.Still = false;
+        Season.Compact = folded;
         // the folded pill is tiny: half the frame rate is plenty there
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
         _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 66 : 33);
+        if (Season.Kind == "waves") Season.Level = Math.Min(1, (_demoMedia != null ? 0.35 : _audio.Peak) * 1.5);
         Season.Step(dt);
     }
 }

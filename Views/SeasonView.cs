@@ -13,8 +13,10 @@ namespace DynamicIsland.Views;
 public sealed partial class SeasonView : FrameworkElement
 {
     /// <summary>All it can show: the glass, the seasons, and the scenes of SeasonScenes.cs.</summary>
-    public static readonly string[] Kinds = ["liquid", "spring", "summer", "autumn", "winter", .. Scenes];
+    public static readonly string[] Kinds = ["liquid", "spring", "summer", "autumn", "winter"];
     public static readonly string[] Seasons = ["spring", "summer", "autumn", "winter"];
+    /// <summary>One of these, or of the backgrounds in SeasonScenes.cs.</summary>
+    public static bool Known(string kind) => Kinds.Contains(kind) || Scenes.Contains(kind);
 
     private string _kind = "";
     public string Kind
@@ -27,6 +29,8 @@ public sealed partial class SeasonView : FrameworkElement
     public bool Compact { get; set; }
     /// <summary>Light theme: liquid glass's edge is brighter there.</summary>
     public bool Light { get; set; }
+    /// <summary>The island is of liquid glass, and has another scene under it: the glass's own light goes over that.</summary>
+    public bool Rim { get; set; }
 
     /// <summary>The island's real outline right now (it bulges towards the cursor, grows ears when docked): the glass's rim light follows it.</summary>
     public Geometry? Outline { get; set; }
@@ -92,6 +96,7 @@ public sealed partial class SeasonView : FrameworkElement
         dt = Math.Min(dt, 0.1) * Pace;
         _t += dt;
         _level += (Level - _level) * Math.Min(1, dt * (Level > _level ? 14 : 5));   // up at once, down slowly
+        EaseColours(dt);
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2) return;
         double floor = h - (Compact ? 1 : 4);
@@ -135,6 +140,7 @@ public sealed partial class SeasonView : FrameworkElement
             case "liquid": DrawLiquid(dc, w, h); break;
             default: DrawScene(dc, w, h); break;
         }
+        if (Rim && _kind != "liquid") DrawLiquid(dc, w, h);
     }
 
     // ---- shared: soft light
@@ -145,6 +151,7 @@ public sealed partial class SeasonView : FrameworkElement
     private static Brush Glow(Color c, byte alpha)
     {
         if (Glows.TryGetValue((c, alpha), out var b)) return b;
+        Bound(Glows);
         b = new RadialGradientBrush([new GradientStop(Color.FromArgb(alpha, c.R, c.G, c.B), 0), new GradientStop(Color.FromArgb((byte)(alpha * 0.45), c.R, c.G, c.B), 0.45), new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1)]);
         b.Freeze();
         return Glows[(c, alpha)] = b;
@@ -154,7 +161,7 @@ public sealed partial class SeasonView : FrameworkElement
 
     // ---- spring: a sakura branch reaching in from the corner, petals tumbling down, morning light
 
-    private static readonly Brush[] PetalFills =
+    internal static readonly Brush[] PetalFills =
     [
         Gradient(C(0xFF, 0xF4, 0xF8), C(0xFF, 0xB7, 0xD0)), Gradient(C(0xFF, 0xFF, 0xFF), C(0xFF, 0xC9, 0xDC)), Gradient(C(0xFF, 0xE0, 0xEC), C(0xF4, 0x8F, 0xB6)),
     ];
@@ -163,7 +170,7 @@ public sealed partial class SeasonView : FrameworkElement
     private static readonly SolidColorBrush Stamen = B(0xFF, 0xFF, 0xD3, 0x6E), StamenDark = B(0xFF, 0xE0, 0x6C, 0x8C);
 
     /// <summary>A five-petal blossom.</summary>
-    private static void Blossom(DrawingContext dc, Point at, double r, double turn, Brush fill)
+    internal static void Blossom(DrawingContext dc, Point at, double r, double turn, Brush fill)
     {
         for (int i = 0; i < 5; i++)
         {
@@ -289,43 +296,42 @@ public sealed partial class SeasonView : FrameworkElement
     private static readonly Pen LeafVein = P(B(0x60, 0x5A, 0x1E, 0x08), 0.5);
     private static Geometry? _maple, _mapleVeins;
 
-    /// <summary>A maple leaf on a unit circle: five pointed lobes with small teeth, and its veins.</summary>
+    // half of the leaf, from its tip down the right side to the stem; the other half is the same turned over
+    private static readonly Point[] MapleHalf =
+    [
+        new(0, -1), new(0.13, -0.70), new(0.30, -0.78), new(0.25, -0.42), new(0.50, -0.63), new(0.58, -0.47), new(0.94, -0.45),
+        new(0.80, -0.22), new(0.88, -0.05), new(0.52, 0.09), new(0.67, 0.31), new(0.24, 0.27), new(0.05, 0.35),
+    ];
+
+    /// <summary>A maple leaf on a unit circle: its lobes with their teeth, and its veins with the stem.</summary>
     private static (Geometry Leaf, Geometry Veins) Maple()
     {
         if (_maple != null) return (_maple, _mapleVeins!);
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
-            bool first = true;
-            for (int i = 0; i <= 360; i += 3)
-            {
-                double a = (i - 90) * Math.PI / 180;
-                double lobe = Math.Pow(Math.Abs(Math.Cos(2.5 * (i * Math.PI / 180))), 0.6);       // five lobes
-                double teeth = 0.06 * Math.Abs(Math.Sin(i * Math.PI / 180 * 25));                 // a saw edge
-                double r = (i is > 150 and < 210 ? 0.35 : 0.42 + 0.58 * lobe) - teeth;            // a notch at the stem
-                var p = new Point(Math.Cos(a) * r, Math.Sin(a) * r);
-                if (first) { c.BeginFigure(p, true, true); first = false; } else c.LineTo(p, true, true);
-            }
+            c.BeginFigure(MapleHalf[0], true, true);
+            foreach (var p in MapleHalf.Skip(1)) c.LineTo(p, true, true);
+            foreach (var p in MapleHalf.Skip(1).Reverse()) c.LineTo(new Point(-p.X, p.Y), true, true);
         }
         g.Freeze();
         var v = new StreamGeometry();
         using (var c = v.Open())
         {
-            foreach (double deg in new[] { -90.0, -18, 54, 126, 198 })
+            foreach (var tip in new[] { new Point(0, -0.8), new(0.74, -0.36), new(-0.74, -0.36), new(0.5, 0.22), new(-0.5, 0.22) })
             {
-                double a = deg * Math.PI / 180;
-                c.BeginFigure(new Point(0, 0.05), false, false);
-                c.LineTo(new Point(Math.Cos(a) * 0.85, Math.Sin(a) * 0.85 * (deg == -90 ? 1 : 0.95)), true, false);
+                c.BeginFigure(new Point(0, 0.24), false, false);
+                c.LineTo(tip, true, false);
             }
-            c.BeginFigure(new Point(0, 0.05), false, false);
-            c.LineTo(new Point(0.02, 0.55), true, false);   // the stem
+            c.BeginFigure(new Point(0, 0.24), false, false);
+            c.LineTo(new Point(0.05, 0.85), true, false);   // the stem
         }
         v.Freeze();
         _maple = g; _mapleVeins = v;
         return (g, v);
     }
 
-    private static void MapleLeaf(DrawingContext dc, double x, double y, double size, double angle, double flip, int tone)
+    internal static void MapleLeaf(DrawingContext dc, double x, double y, double size, double angle, double flip, int tone)
     {
         var (leaf, veins) = Maple();
         dc.PushTransform(new TranslateTransform(x, y));

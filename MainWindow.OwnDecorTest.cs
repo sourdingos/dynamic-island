@@ -5,9 +5,77 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-/// <summary>"--run own &lt;folder&gt; decor": the garland as the island folds (it flashed round the whole open island).</summary>
+/// <summary>
+/// "--run own &lt;folder&gt; decor": the garland as the island folds (it flashed round the whole open island). "decormoves": every
+/// decoration as the screen shows it (its lights and small things are drawn by Windows there), and whether it moves.
+/// </summary>
 public partial class MainWindow
 {
+    private async Task OwnDecorMovesAsync(string folder, Action<string, bool> check)
+    {
+        _settings.NewYearMode = "off"; _settings.NewYearHats = false; _settings.DecorPace = "";
+        _settings.LiteGraphics = false;
+        _pinnedOpen = false; SetMode(Mode.Compact);
+        PlayMade("", "", "");
+        ApplyNewYear();
+        await Task.Delay(1500);
+        var all = new List<System.Drawing.Bitmap>();
+        foreach (var kind in Views.GarlandView.Decors)
+        {
+            _settings.Decor = kind; ApplyGarland();
+            await Task.Delay(1400);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Garland.InvalidateVisual(); Garland.UpdateLayout();
+            double built = clock.Elapsed.TotalMilliseconds;
+            clock.Restart();
+            _glowsOf = default;
+            if (Garland.GlowElsewhere) ShowGlows();
+            double placed = clock.Elapsed.TotalMilliseconds;
+            await Task.Delay(300);
+            var one = Middle(480, 150);
+            if (kind == "music") PushSoundBars([.. Enumerable.Range(0, 16).Select(i => 0.95f - i * 0.05f)]);
+            await Task.Delay(1300);
+            var two = Middle(480, 150);
+            int moved = Different(one, two);
+            all.Add(one); all.Add(two);
+            check($"{kind}: {Garland.Movers.Count} things that move, {Garland.Glows.Count()} lights, {moved} points of the screen changed in a second (built in {built:0.0} ms, put on the card in {placed:0.0} ms, on the card {Garland.GlowElsewhere})",
+                _garlandShown && moved > 150 && (kind is "neon" or "lanterns" or "music" || Garland.Movers.Count > 1));
+        }
+        Sheet(all, 6, 1).Save(System.IO.Path.Combine(folder, "decor-moves.png"));
+        // stands still if so chosen
+        _settings.Decor = "sakura"; _settings.DecorPace = "none"; ApplyGarland();
+        await Task.Delay(1600);
+        var a = Middle(480, 150);
+        await Task.Delay(1200);
+        var b = Middle(480, 150);
+        check($"without motion: {Different(a, b)} points changed in a second", Different(a, b) < 60);
+        _settings.Decor = _settings.DecorPace = ""; _settings.LiteGraphics = null; ApplyGarland();
+    }
+
+    /// <summary>The screen round the folded pill.</summary>
+    private System.Drawing.Bitmap Middle(int width, int height)
+    {
+        var at = Island.PointToScreen(new Point(Island.ActualWidth / 2, 0));
+        var bmp = new System.Drawing.Bitmap(width, height);
+        using var g = System.Drawing.Graphics.FromImage(bmp);
+        g.CopyFromScreen((int)at.X - width / 2, Math.Max(0, (int)at.Y - 24), 0, 0, bmp.Size);
+        return bmp;
+    }
+
+    /// <summary>How many points differ in two such pictures, the pill itself (its eyes, its clock) left out.</summary>
+    private int Different(System.Drawing.Bitmap a, System.Drawing.Bitmap b)
+    {
+        int n = 0, half = (int)(Island.ActualWidth * Dpi / 2), low = 24 + (int)(Island.ActualHeight * Dpi);
+        for (int y = 0; y < a.Height; y++)
+            for (int x = 0; x < a.Width; x++)
+            {
+                if (y >= 24 && y < low && Math.Abs(x - a.Width / 2) < half) continue;
+                var (p, q) = (a.GetPixel(x, y), b.GetPixel(x, y));
+                if (Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) > 24) n++;
+            }
+        return n;
+    }
+
     private async Task OwnDecorAsync(string folder, Action<string, bool> check)
     {
         _settings.NewYearMode = "on"; _settings.NewYearSnow = false; _settings.NewYearFrost = false; _settings.NewYearSnowfall = false; _settings.NewYearHats = false;
@@ -84,10 +152,10 @@ public partial class MainWindow
         return bmp;
     }
 
-    /// <summary>Pictures in rows, each half as large.</summary>
-    private static System.Drawing.Bitmap Sheet(List<System.Drawing.Bitmap> all, int inRow)
+    /// <summary>Pictures in rows, each half as large (or as many times smaller as said).</summary>
+    private static System.Drawing.Bitmap Sheet(List<System.Drawing.Bitmap> all, int inRow, int smaller = 2)
     {
-        int w = all[0].Width / 2, h = all[0].Height / 2, rows = (all.Count + inRow - 1) / inRow;
+        int w = all[0].Width / smaller, h = all[0].Height / smaller, rows = (all.Count + inRow - 1) / inRow;
         var sheet = new System.Drawing.Bitmap(w * inRow, h * rows);
         using var g = System.Drawing.Graphics.FromImage(sheet);
         for (int i = 0; i < all.Count; i++) { g.DrawImage(all[i], i % inRow * w, i / inRow * h, w - 2, h - 2); all[i].Dispose(); }

@@ -22,7 +22,7 @@ public partial class MainWindow
     private Color _vizColor = Colors.White;
     /// <summary>Tests: made-up bands instead of the sound (there may be nothing playing).</summary>
     private Func<float[]>? _vizDemo;
-    private readonly BeatBars _pillBeat = new(4, AudioVisualizer.BandCount), _pageBeat = new(24, AudioVisualizer.BandCount);
+    private readonly BeatBars _pillBeat = new(4, AudioVisualizer.BandCount), _pageBeat = new(24, AudioVisualizer.BandCount), _rimBeat = new(16, AudioVisualizer.BandCount);
     private bool _beatLive;
     /// <summary>The bass's hit now (0..1) for the music page's wave, while the sound is followed.</summary>
     private float? _beatBass;
@@ -56,7 +56,11 @@ public partial class MainWindow
         if (!_beatLive) { _beatLive = true; MusicBars.Follow(true); FollowEq(true); }
         PushEqBars(_pillBeat.Levels);
         if (MusicBars.IsVisible) MusicBars.Push(_pageBeat.Levels);
+        if (RimBars) { _rimBeat.Step(bands); PushSoundBars(_rimBeat.Levels); }
     }
+
+    /// <summary>The bars round the folded pill (a decoration) are seen, and may move.</summary>
+    private bool RimBars => _garlandShown && Garland.Kind == "music" && GarlandPace > 0;
 
     /// <summary>The sound isn't followed any more: the bars go back to their own pattern.</summary>
     private void StopBeat()
@@ -66,8 +70,10 @@ public partial class MainWindow
         _beatBass = null;
         _pillBeat.Reset();
         _pageBeat.Reset();
+        _rimBeat.Reset();
         MusicBars.Follow(false);
         FollowEq(false);
+        if (Garland.Bars.Count > 0) PushSoundBars([]);
     }
 
     /// <summary>Once a second: start or stop the capture and the 30 fps drawing.</summary>
@@ -76,7 +82,7 @@ public partial class MainWindow
         bool widget = LiveVizViews().Any() && MusicVizStyle != null;
         bool pill = _eqRunning && EqBars.IsVisible;
         bool page = _mode == Mode.Expanded && TabMusic.IsChecked == true && (MusicBars.IsVisible || MusicWave.IsVisible);
-        bool views = widget || pill || page;
+        bool views = widget || pill || page || RimBars;
         if (_vizDemo != null) { if (views && !_vizTimer.IsEnabled) _vizTimer.Start(); return; }
         bool want = views && _lastMedia?.IsPlaying == true && !_fullscreenHidden && !_gameMode
                     && (DateTime.Now - _viz.FailedAt).TotalSeconds > 30;

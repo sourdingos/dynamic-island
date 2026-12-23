@@ -14,16 +14,15 @@ public sealed class SidesPanel : Panel
     public static bool GetLeft(UIElement e) => (bool)e.GetValue(LeftProperty);
     public static void SetLeft(UIElement e, bool left) => e.SetValue(LeftProperty, left);
 
-    /// <summary>Between the capsule and the first, and between them (DIP).</summary>
-    public const double Gap = 8, Between = 6;
+    internal const double Between = 6;   // DIP
 
-    private double _roomLeft = double.PositiveInfinity, _roomRight = double.PositiveInfinity, _taken;
+    private double _roomLeft = double.PositiveInfinity, _roomRight = double.PositiveInfinity, _taken, _gap = 8;
 
-    /// <summary>How far there is room beside the capsule, and what already stands to its right (the second activity's bubble).</summary>
-    public void Room(double left, double right, double taken)
+    /// <summary>How far there is room beside the capsule, what already stands to its right (the second activity's bubble), and how far from the capsule the first one stands.</summary>
+    public void Room(double left, double right, double taken, double gap)
     {
-        if (Math.Abs(left - _roomLeft) < 0.5 && Math.Abs(right - _roomRight) < 0.5 && Math.Abs(taken - _taken) < 0.1) return;
-        (_roomLeft, _roomRight, _taken) = (left, right, taken);
+        if (Math.Abs(left - _roomLeft) < 0.5 && Math.Abs(right - _roomRight) < 0.5 && Math.Abs(taken - _taken) < 0.1 && gap == _gap) return;
+        (_roomLeft, _roomRight, _taken, _gap) = (left, right, taken, gap);
         InvalidateArrange();
     }
 
@@ -49,7 +48,7 @@ public sealed class SidesPanel : Panel
         // from the capsule outwards; returns how far the last one reaches
         double Side(IEnumerable<UIElement> all, double room, double from, Func<double, double, double> at)
         {
-            double x = from + Gap, end = 0;
+            double x = from + _gap, end = 0;
             bool full = false;
             foreach (var c in all)
             {

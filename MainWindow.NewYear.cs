@@ -31,9 +31,17 @@ public partial class MainWindow
         if (_layoutBuilt) BuildNewYearTile();
     }
 
-    /// <summary>The garland that shows now: the chosen one (fairy lights by default) while the mood is on, else none.</summary>
-    // (not on a side or in the taskbar: no room round the column, and its strands would hang over the taskbar's buttons)
-    private string GarlandKind => NewYearOn && !Vertical ? _settings.Garland ?? "lights" : "";   // in the taskbar too
+    /// <summary>
+    /// What hangs round the pill now: the user's own choice for any day, what the calendar has for this one, or the New Year's
+    /// garland (fairy lights by default) while its mood is on. None on a side: there is no room round the column.
+    /// </summary>
+    private string GarlandKind => Vertical ? "" : _settings.Decor switch
+    {
+        "" => NewYearOn ? _settings.Garland ?? "lights" : "",
+        "none" => "",
+        "auto" => DecorDays.For(DateTime.Today) is var day && day != DecorDays.NewYearGarland ? day : _settings.Garland is { Length: > 0 } own ? own : "lights",
+        var chosen => chosen,
+    };
 
     private void ApplyNewYear()
     {
@@ -268,6 +276,7 @@ public partial class MainWindow
         if (minute == _newYearMinute) return;
         _newYearMinute = minute;
         if (NewYearOn != _newYearOn) ApplyNewYear();   // 1 December, 15 January
+        else if (_settings.Decor == "auto" && GarlandKind != Garland.Kind) ApplyGarland();   // the calendar's next one
         UpdateFrost();
         // from 15 November, once: "it's here already — switch it on?"
         if (!_newYearOn && (_settings.NewYearMode ?? "auto") == "auto" && NewYear.OfferEarly(now, _settings.NewYearOffered)
@@ -372,7 +381,7 @@ public partial class MainWindow
         {
             Choice(L.T("Гирлянда"), "IslandGarland",
                 [("", L.T("Нет")), ("lights", L.T("Огоньки")), ("tinsel", L.T("Мишура")), ("bulbs", L.T("Цветные лампы")), ("stars", L.T("Звёзды"))],
-                () => _settings.Garland ?? "lights", v => { _settings.Garland = v; ApplyGarland(); }),
+                () => _settings.Garland ?? "lights", v => { _settings.Garland = v; _settings.Decor = ""; ApplyGarland(); }),   // chosen here, it goes before a decoration chosen for any day
             Choice(L.T("Снегопад"), "NewYearSnowfall", [("off", L.T("Нет")), ("light", L.T("Лёгкий")), ("on", L.T("Обычный"))],
                 () => !_settings.NewYearSnowfall ? "off" : _settings.NewYearSnowfallLight ? "light" : "on",
                 v => { _settings.NewYearSnowfall = v != "off"; _settings.NewYearSnowfallLight = v == "light"; }),

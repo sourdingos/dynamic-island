@@ -205,6 +205,7 @@ public partial class MainWindow
             _lastArt = art;
             _albumColor = _lastArt != null ? DominantColor(_lastArt) : null;
             TintEqBars(_albumColor);
+            TintDecor();
         }
     }
 

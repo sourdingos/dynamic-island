@@ -71,6 +71,9 @@ public sealed class IslandOutfit
     public string Scene { get; set; } = "";
     /// <summary>(own) The small parts on the capsule and beside it (null: saved before there were any, they stay as they are).</summary>
     public MiniParts? Parts { get; set; }
+    /// <summary>(own) What hangs round the pill, and what moves inside (null: saved before there was any choice).</summary>
+    public string? Decor { get; set; }
+    public string? Backdrop { get; set; }
     /// <summary>Put on while one of these programs is in front ("photoshop, steam").</summary>
     public string Apps { get; set; } = "";
     /// <summary>Put on from this hour to that one (-1: no hours).</summary>
@@ -180,6 +183,19 @@ public sealed class Settings
     public int PartTimer { get; set; } = 5;
     /// <summary>(own) The heart to the right of the capsule while music plays: for "yandex" (Yandex Music), "any" music, or "none".</summary>
     public string MusicHeart { get; set; } = "yandex";
+    /// <summary>(own) What hangs round the folded pill: "" the New Year's garland in its season, "auto" by the calendar, "none", or a kind of GarlandView.</summary>
+    public string Decor { get; set; } = "";
+    /// <summary>(own) The colours of a decoration made of light: "" its own, "accent", "cover", "rainbow", "#RRGGBB".</summary>
+    public string DecorColor { get; set; } = "";
+    /// <summary>(own) How lively it is: "" as usual, "none", "calm", "lively".</summary>
+    public string DecorPace { get; set; } = "";
+    /// <summary>(own) What moves inside the island: "" as the theme has it, "none", or a kind of SeasonView.</summary>
+    public string Backdrop { get; set; } = "";
+    /// <summary>(own) How much of it is seen and how fast it goes, in percent.</summary>
+    public int BackdropSeen { get; set; } = 85;
+    public int BackdropPace { get; set; } = 100;
+    /// <summary>(own) The colours of the backgrounds made of colour alone: "" the cover's while music plays, "accent", "own".</summary>
+    public string BackdropColor { get; set; } = "";
     /// <summary>(own) How large the circles beside the capsule are (DIP; the capsule is 36).</summary>
     public int SideSize { get; set; } = 32;
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>

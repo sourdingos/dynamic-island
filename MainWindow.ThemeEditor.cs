@@ -100,6 +100,7 @@ public partial class MainWindow
         if (!IsHex(island) || !IsHex(accent)) return;
         _settings.IslandColor = island;
         _settings.AccentColor = accent;
+        if (_settings.Scene != EditorScene && Views.SeasonView.Seasons.Contains(EditorScene)) _settings.Backdrop = "";
         _settings.Scene = EditorScene;
         if (GlassScene) _settings.Glass = true;
         _settings.ThemeId = "";

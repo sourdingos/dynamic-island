@@ -76,7 +76,8 @@ public partial class MainWindow
         string song = _heartSong;
         try
         {
-            var said = here ? await LookHereAsync() : await Aside(stop => _yandex.Ask(YandexLike.ProgramWindows(), stop));
+            var said = here ? await LookHereAsync() : await Aside(stop => _yandex.Ask(YandexLike.ProgramWindows(), m!.Title, stop));
+            if (said == YandexLike.Answer.NoButton) _likeAskedAt += 12000;   // a page without a player: not to be looked through again and again
             if (song != _heartSong || _likeBusy) return;
             bool? now = said switch { YandexLike.Answer.On => true, YandexLike.Answer.Off => false, _ => null };
             if (now == _yandexLiked || now == null) return;
@@ -104,7 +105,7 @@ public partial class MainWindow
         if (TestYandex is { } made) return await made(on);
 #endif
         if (!MediaService.IsOwnWeb(m.AppId))
-            return await Aside(stop => _yandex.Set(MusicSources.Find(m.AppId) != null ? YandexLike.ProgramWindows() : YandexLike.BrowserWindows(m.Title), on, stop));
+            return await Aside(stop => _yandex.Set(MusicSources.Find(m.AppId) != null ? YandexLike.ProgramWindows() : YandexLike.BrowserWindows(m.Title), m.Title, on, stop));
         var want = on ? YandexLike.Answer.On : YandexLike.Answer.Off;
         var now = await LookHereAsync();
         if (now == want || now is YandexLike.Answer.NoWindow or YandexLike.Answer.NoButton) return now;

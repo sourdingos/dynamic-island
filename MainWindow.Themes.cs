@@ -108,6 +108,7 @@ public partial class MainWindow
         _settings.AccentColor = t.Accent;
         _settings.Aura = t.Aura;
         _settings.Scene = t.Scene;
+        if (Views.SeasonView.Seasons.Contains(t.Scene)) _settings.Backdrop = "";   // a theme with a scene of its own is chosen for that
         if (t.Id == "newyear")
         {
             if (!NewYearOn) _settings.NewYearMode = "on";

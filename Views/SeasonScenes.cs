@@ -16,8 +16,28 @@ public sealed partial class SeasonView
     /// <summary>The moving backgrounds beside the seasons, as they are offered.</summary>
     public static readonly string[] Scenes = ["flow", "waves", "aurora", "space", "rain", "deep", "embers", "synth", "lava", "forest", "clouds", "signs"];
 
-    /// <summary>The colours of "flow" and "waves": the cover's or the accent's.</summary>
-    public Color[] Palette { get; set; } = [Color.FromRgb(0x6A, 0x5C, 0xFF), Color.FromRgb(0xFF, 0x5C, 0xA8), Color.FromRgb(0x2E, 0xC4, 0xFF)];
+    /// <summary>The scenes made of colour alone: theirs can be chosen (<see cref="Palette"/>).</summary>
+    public static bool Tinted(string kind) => kind is "flow" or "waves";
+
+    public static readonly Color[] OwnPalette = [Color.FromRgb(0x6A, 0x5C, 0xFF), Color.FromRgb(0xFF, 0x5C, 0xA8), Color.FromRgb(0x2E, 0xC4, 0xFF)];
+
+    /// <summary>The three colours of "flow" and "waves"; from one song's to the next's it goes over in a second or two.</summary>
+    public Color[] Palette
+    {
+        get => _palette;
+        set { if (_palette.SequenceEqual(value)) return; _palette = value; if (_t < 0.1 || Still) _shown = [.. value]; }
+    }
+    private Color[] _palette = OwnPalette, _shown = [.. OwnPalette];
+
+    /// <summary>It is drawn once and stands (light graphics).</summary>
+    public bool Still { get; set; }
+
+    private void EaseColours(double dt)
+    {
+        double k = Math.Min(1, dt * 2.2);
+        for (int i = 0; i < _shown.Length; i++) if (_shown[i] != _palette[i])
+            _shown[i] = Math.Abs(_shown[i].R - _palette[i].R) + Math.Abs(_shown[i].G - _palette[i].G) + Math.Abs(_shown[i].B - _palette[i].B) < 14 ? _palette[i] : Between(_shown[i], _palette[i], k);
+    }
 
     /// <summary>How loud it is now, 0…1.</summary>
     public double Level { get; set; }
@@ -26,8 +46,6 @@ public sealed partial class SeasonView
     public double Pace { get; set; } = 1;
 
     private double _level;   // …eased: a wave doesn't jump
-
-    private static bool IsScene(string kind) => Array.IndexOf(Scenes, kind) >= 0;
 
     private readonly record struct Mote(double X, double Y, double Size, double Pace, double Phase, double Hue);
     private Mote[] _motes = [];
@@ -44,11 +62,15 @@ public sealed partial class SeasonView
     private static readonly Dictionary<(Color, int), SolidColorBrush> Tones = [];
     private static readonly Dictionary<(Color, int, double), Pen> Lines = [];
 
+    /// <summary>What is kept made is thrown away once there is this much of it: with every song's colours there are more.</summary>
+    private static void Bound<K, V>(Dictionary<K, V> made) where K : notnull { if (made.Count > 500) made.Clear(); }
+
     /// <summary>This colour, so strong (0…1, in steps of a 32nd: a brush for each is kept).</summary>
     private static Brush Tone(Color c, double strength)
     {
         int a = (int)Math.Round(Math.Clamp(strength, 0, 1) * 32);
         if (Tones.TryGetValue((c, a), out var b)) return b;
+        Bound(Tones);
         b = new SolidColorBrush(Color.FromArgb((byte)(a * 255 / 32), c.R, c.G, c.B));
         b.Freeze();
         return Tones[(c, a)] = b;
@@ -58,12 +80,13 @@ public sealed partial class SeasonView
     {
         int a = (int)Math.Round(Math.Clamp(strength, 0, 1) * 32);
         if (Lines.TryGetValue((c, a, thick), out var p)) return p;
+        Bound(Lines);
         p = P(Tone(c, a / 32.0), thick);
         return Lines[(c, a, thick)] = p;
     }
 
     /// <summary>A soft light, its strength in steps too.</summary>
-    private static Brush Light1(Color c, double strength) => Glow(c, (byte)(Math.Round(Math.Clamp(strength, 0, 1) * 24) / 24 * 255));
+    private static Brush SoftLight(Color c, double strength) => Glow(c, (byte)(Math.Round(Math.Clamp(strength, 0, 1) * 24) / 24 * 255));
 
     private static double Frac(double v) => v - Math.Floor(v);
     private static double Wave(double v) => 0.5 + 0.5 * Math.Sin(v);
@@ -75,6 +98,7 @@ public sealed partial class SeasonView
     private static Brush Sky(Color top, Color bottom)
     {
         if (Skies.TryGetValue((top, bottom), out var b)) return b;
+        Bound(Skies);
         var g = new LinearGradientBrush(top, bottom, 90);
         g.Freeze();
         return Skies[(top, bottom)] = g;
@@ -109,10 +133,10 @@ public sealed partial class SeasonView
         double reach = Math.Max(h * 0.9, Math.Min(w * 0.55, 330));
         for (int i = 0; i < 5; i++)
         {
-            var c = Palette[i % Palette.Length];
+            var c = _shown[i % _shown.Length];
             double a = _t * (0.16 + 0.05 * i) * (i % 2 == 0 ? 1 : -1) + i * 1.7;
             var at = new Point(w * (0.5 + 0.46 * Math.Sin(a)), h * (0.5 + 0.5 * Math.Cos(a * 1.3 + i)));
-            dc.DrawEllipse(Light1(c, Compact ? 0.62 : 0.42), null, at, reach * (0.8 + 0.2 * Math.Sin(a * 0.7)), reach * (Compact ? 1.1 : 0.7));
+            dc.DrawEllipse(SoftLight(c, Compact ? 0.62 : 0.42), null, at, reach * (0.8 + 0.2 * Math.Sin(a * 0.7)), reach * (Compact ? 1.1 : 0.7));
         }
     }
 
@@ -123,7 +147,7 @@ public sealed partial class SeasonView
         double swell = 0.16 + 0.84 * _level, room = Compact ? h * 0.42 : Math.Min(h * 0.22, 90);
         for (int layer = 0; layer < 3; layer++)
         {
-            var c = Palette[layer % Palette.Length];
+            var c = _shown[layer % _shown.Length];
             double y0 = h - room * (0.30 + 0.16 * (2 - layer)), amp = room * (0.12 + 0.55 * swell) * (1 - 0.18 * layer), len = Math.Max(120, w * (0.50 - 0.09 * layer)), go = _t * (1.1 + 0.5 * layer);
             var g = new StreamGeometry();
             using (var ctx = g.Open())
@@ -188,7 +212,7 @@ public sealed partial class SeasonView
     {
         // far clouds of light, drifting
         foreach (var (c, x, y, a) in new[] { (C(0x6A, 0x3C, 0xFF), 0.2, 0.3, 0.30), (C(0x1E, 0x7C, 0xFF), 0.75, 0.75, 0.26), (C(0xFF, 0x3C, 0x9C), 0.55, 0.15, 0.16) })
-            dc.DrawEllipse(Light1(c, a), null, new Point(w * (x + 0.06 * Math.Sin(_t * 0.07 + x * 9)), h * (y + 0.08 * Math.Cos(_t * 0.06 + y * 7))), Math.Max(w * 0.42, 120), Math.Max(h * 0.5, 40));
+            dc.DrawEllipse(SoftLight(c, a), null, new Point(w * (x + 0.06 * Math.Sin(_t * 0.07 + x * 9)), h * (y + 0.08 * Math.Cos(_t * 0.06 + y * 7))), Math.Max(w * 0.42, 120), Math.Max(h * 0.5, 40));
         foreach (var s in _motes)
         {
             // three depths: the near ones larger, quicker and brighter
@@ -199,16 +223,16 @@ public sealed partial class SeasonView
         }
         if (!Compact)
         {
-            double d = Math.Clamp(h * 0.09, 16, 34);
-            var at = new Point(w - d * 2.4, d * 2.3 + 34);
+            double d = Math.Clamp(h * 0.055, 12, 19);   // a far one: words lie over it
+            var at = new Point(w - d * 2.3, h * 0.27);
             dc.PushTransform(new RotateTransform(-18, at.X, at.Y));
-            dc.DrawEllipse(null, Line(C(0xFF, 0xDC, 0xB4), 0.35, 2.2), at, d * 1.75, d * 0.42);
+            dc.DrawEllipse(null, Line(C(0xFF, 0xDC, 0xB4), 0.35, 1.6), at, d * 1.75, d * 0.42);
             dc.DrawEllipse(Planet, null, at, d, d);
             // the ring's near half, over the planet
             var near = new StreamGeometry();
             using (var c = near.Open()) { c.BeginFigure(new Point(at.X - d * 1.75, at.Y), false, false); c.ArcTo(new Point(at.X + d * 1.75, at.Y), new Size(d * 1.75, d * 0.42), 0, false, SweepDirection.Counterclockwise, true, false); }
             near.Freeze();
-            dc.DrawGeometry(null, Line(C(0xFF, 0xE6, 0xC8), 0.6, 2.2), near);
+            dc.DrawGeometry(null, Line(C(0xFF, 0xE6, 0xC8), 0.6, 1.6), near);
             dc.Pop();
         }
         // now and then one falls
@@ -238,7 +262,7 @@ public sealed partial class SeasonView
         {
             var m = _motes[i];
             double r = (Compact ? 7 : 16) * (0.6 + m.Size), x = (i + 0.3 + 0.4 * m.X) / lamps * w, y = h * (Compact ? 0.55 : 0.62) + m.Y * h * 0.36;
-            dc.DrawEllipse(Light1(City[i % City.Length], 0.30 + 0.12 * Wave(_t * 0.6 * m.Pace + m.Phase)), null, new Point(x, y), r, r);
+            dc.DrawEllipse(SoftLight(City[i % City.Length], 0.30 + 0.12 * Wave(_t * 0.6 * m.Pace + m.Phase)), null, new Point(x, y), r, r);
         }
         // lightning far away, twice in a while
         double storm = Frac(_t / 17);
@@ -325,8 +349,8 @@ public sealed partial class SeasonView
     private void DrawEmbers(DrawingContext dc, double w, double h)
     {
         double flicker = 0.75 + 0.15 * Math.Sin(_t * 5.1) + 0.10 * Math.Sin(_t * 11.7);
-        dc.DrawEllipse(Light1(C(0xFF, 0x5A, 0x14), 0.50 * flicker), null, new Point(w * 0.5, h * 1.08), w * 0.6, Math.Max(h * 0.42, 26));
-        dc.DrawEllipse(Light1(C(0xFF, 0xB4, 0x3C), 0.38 * flicker), null, new Point(w * (0.5 + 0.03 * Math.Sin(_t * 2.3)), h * 1.04), w * 0.34, Math.Max(h * 0.22, 15));
+        dc.DrawEllipse(SoftLight(C(0xFF, 0x5A, 0x14), 0.50 * flicker), null, new Point(w * 0.5, h * 1.08), w * 0.6, Math.Max(h * 0.42, 26));
+        dc.DrawEllipse(SoftLight(C(0xFF, 0xB4, 0x3C), 0.38 * flicker), null, new Point(w * (0.5 + 0.03 * Math.Sin(_t * 2.3)), h * 1.04), w * 0.34, Math.Max(h * 0.22, 15));
         for (int i = 0; i < (Compact ? 16 : _motes.Length); i++)
         {
             var m = _motes[i];
@@ -335,7 +359,7 @@ public sealed partial class SeasonView
             var c = Between(C(0xFF, 0xE6, 0x9C), C(0xFF, 0x50, 0x1E), Math.Min(1, age * 1.4));
             double shine = (1 - age) * (0.65 + 0.35 * Math.Sin(_t * 9 * m.Pace + m.Phase));
             var at = new Point(x, h + 3 - rise);
-            dc.DrawEllipse(Light1(C(0xFF, 0x8C, 0x32), 0.5 * shine), null, at, r * 4, r * 4);
+            dc.DrawEllipse(SoftLight(C(0xFF, 0x8C, 0x32), 0.5 * shine), null, at, r * 4, r * 4);
             // (whole steps of colour: a brush for each is kept)
             dc.DrawEllipse(Tone(Color.FromRgb((byte)(c.R / 16 * 16 + 15), (byte)(c.G / 16 * 16), (byte)(c.B / 16 * 16)), shine), null, at, r, r);
         }
@@ -350,9 +374,9 @@ public sealed partial class SeasonView
     {
         double horizon = Compact ? h * 0.42 : h - Math.Clamp(h * 0.26, 46, 120);
         dc.DrawRectangle(Sky(Color.FromArgb(0x30, 0x28, 0x0A, 0x50), Color.FromArgb(0xA0, 0x50, 0x0F, 0x64)), null, new Rect(0, 0, w, horizon));
-        double r = Compact ? 13 : Math.Clamp(h * 0.12, 26, 54);
-        var sun = new Point(w * 0.78, horizon - r * 0.46);
-        dc.DrawEllipse(Light1(C(0xFF, 0x50, 0xA0), 0.5), null, sun, r * 2.6, r * 2.6);
+        double r = Compact ? 13 : Math.Clamp(h * 0.09, 22, 40);   // open, it sits low between the lines of text
+        var sun = new Point(w * (Compact ? 0.78 : 0.86), horizon - r * 0.46);
+        dc.DrawEllipse(SoftLight(C(0xFF, 0x50, 0xA0), 0.5), null, sun, r * 2.6, r * 2.6);
         dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, horizon)));
         dc.DrawEllipse(Sun, null, sun, r, r);
         for (int i = 0; i < 5; i++)
@@ -388,8 +412,8 @@ public sealed partial class SeasonView
             var at = new Point(w * (0.08 + 0.84 * (i + 0.5) / Lava.Length) + r * 0.25 * Math.Sin(p * 0.8), h * (1 - rise));
             // stretched as it goes, round where it turns
             double fast = Math.Abs(Math.Cos(p));
-            dc.DrawEllipse(Light1(Lava[i], 0.62), null, at, r * (1.05 - 0.22 * fast), r * (0.95 + 0.35 * fast) * (Compact ? 0.8 : 1));
-            dc.DrawEllipse(Light1(Between(Lava[i], Colors.White, 0.5), 0.25), null, new Point(at.X - r * 0.12, at.Y - r * 0.2), r * 0.45, r * 0.4);
+            dc.DrawEllipse(SoftLight(Lava[i], 0.62), null, at, r * (1.05 - 0.22 * fast), r * (0.95 + 0.35 * fast) * (Compact ? 0.8 : 1));
+            dc.DrawEllipse(SoftLight(Between(Lava[i], Colors.White, 0.5), 0.25), null, new Point(at.X - r * 0.12, at.Y - r * 0.2), r * 0.45, r * 0.4);
         }
     }
 
@@ -430,12 +454,12 @@ public sealed partial class SeasonView
         if (!Compact)
         {
             var moon = new Point(w * 0.86, 70);
-            dc.DrawEllipse(Light1(C(0xE6, 0xF0, 0xFF), 0.28), null, moon, 70, 70);
+            dc.DrawEllipse(SoftLight(C(0xE6, 0xF0, 0xFF), 0.28), null, moon, 70, 70);
             dc.DrawEllipse(Tone(C(0xF0, 0xF4, 0xFF), 0.85), null, moon, 15, 15);
         }
         // mist between the trees
         for (int i = 0; i < 3; i++)
-            dc.DrawEllipse(Light1(C(0x9C, 0xDC, 0xD2), 0.13), null, new Point(w * (0.2 + 0.3 * i + 0.08 * Math.Sin(_t * 0.12 + i * 2)), h * (Compact ? 0.9 : 0.88)), w * 0.3, h * (Compact ? 0.5 : 0.12));
+            dc.DrawEllipse(SoftLight(C(0x9C, 0xDC, 0xD2), 0.13), null, new Point(w * (0.2 + 0.3 * i + 0.08 * Math.Sin(_t * 0.12 + i * 2)), h * (Compact ? 0.9 : 0.88)), w * 0.3, h * (Compact ? 0.5 : 0.12));
         dc.DrawGeometry(Tone(C(0x06, 0x14, 0x14), 0.9), null, Trees(w, h));
         for (int i = 0; i < (Compact ? 6 : _motes.Length); i++)
         {
@@ -443,7 +467,7 @@ public sealed partial class SeasonView
             double a = _t * 0.35 * m.Pace + m.Phase;
             var at = new Point(w * m.X + (Compact ? 12 : 34) * Math.Sin(a) + 9 * Math.Sin(a * 2.7), h * (Compact ? 0.45 + 0.4 * m.Y : 0.62 + 0.32 * m.Y) + (Compact ? 4 : 16) * Math.Cos(a * 1.4));
             double shine = Math.Pow(Wave(_t * 1.3 * m.Pace + m.Phase), 2);
-            dc.DrawEllipse(Light1(C(0xD2, 0xFF, 0x64), 0.75 * shine), null, at, Compact ? 5 : 9, Compact ? 5 : 9);
+            dc.DrawEllipse(SoftLight(C(0xD2, 0xFF, 0x64), 0.75 * shine), null, at, Compact ? 5 : 9, Compact ? 5 : 9);
             dc.DrawEllipse(Tone(C(0xF5, 0xFF, 0xC8), shine), null, at, 1.1, 1.1);
         }
     }
@@ -466,7 +490,7 @@ public sealed partial class SeasonView
     private void DrawClouds(DrawingContext dc, double w, double h)
     {
         dc.DrawRectangle(Sky(Color.FromArgb(0x70, 0x28, 0x46, 0x8C), Color.FromArgb(0x80, 0xC8, 0x5A, 0x78)), null, new Rect(0, 0, w, h));
-        dc.DrawEllipse(Light1(C(0xFF, 0xC8, 0x82), 0.45), null, new Point(w * 0.8, h * 0.95), w * 0.35, Math.Max(h * 0.35, 24));
+        dc.DrawEllipse(SoftLight(C(0xFF, 0xC8, 0x82), 0.45), null, new Point(w * 0.8, h * 0.95), w * 0.35, Math.Max(h * 0.35, 24));
         for (int i = 0; i < (Compact ? 4 : _motes.Length); i++)
         {
             var m = _motes[i];

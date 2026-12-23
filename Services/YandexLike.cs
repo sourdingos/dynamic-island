@@ -8,12 +8,16 @@ namespace DynamicIsland.Services;
 /// Own: the "Нравится" button of Yandex Music's player. In the island's own player the page is asked for it (two short
 /// scripts, <see cref="Look"/> and <see cref="Press"/>). In the service's program and in a browser it is found as a screen
 /// reader finds it: Windows' accessibility gives a window's buttons, their names and whether they are pressed. Nothing else of
-/// the window is read or kept, nothing goes anywhere, and no account or key of the service is needed.
+/// the window is kept, nothing goes anywhere, and no account or key of the service is needed.
+///
+/// A window that isn't on the screen (folded away, in the tray, wholly covered) doesn't tell of what changes in its page: the
+/// button still says what it said of the song before. Its word is taken only if the player's bar has the song that plays now;
+/// otherwise the window is shown for a moment before the button is pressed, or a like given long ago would be taken back.
 /// </summary>
 public sealed class YandexLike
 {
-    /// <summary>What became of it: no window of the player to look in, a window without such a button (another tab, a page not ready), or the button's state.</summary>
-    public enum Answer { NoWindow, NoButton, Off, On }
+    /// <summary>What became of it: no window of the player to look in, a window without such a button (another tab, a page not ready), a button whose word is of another song, or the button's state.</summary>
+    public enum Answer { NoWindow, NoButton, Unsure, Off, On }
 
     // ---------------------------------------------------------------- the island's own player: the page itself
 
@@ -35,7 +39,7 @@ public sealed class YandexLike
     // ---------------------------------------------------------------- a window of another program
 
     private static readonly string[] Names = ["Нравится", "Like"];
-    private const int PushButton = 0x2B, CheckButton = 0x2C, Pressed = 0x8, Checked = 0x10, Unavailable = 0x1;   // as Windows' accessibility numbers them
+    private const int Page = 0x0F, PushButton = 0x2B, CheckButton = 0x2C, Pressed = 0x8, Checked = 0x10, Unavailable = 0x1;   // as Windows' accessibility numbers them
     private const uint Client = 0xFFFFFFFC;
 
     [DllImport("oleacc.dll")] private static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAccessible? found);
@@ -46,37 +50,170 @@ public sealed class YandexLike
     private IAccessible? _button;
     private IntPtr _of;
     private readonly Lock _one = new();   // one look at a time
+    // pressed while its window wasn't on the screen: what the song's button is since, and what it goes on saying
+    private readonly Dictionary<string, (Answer Is, Answer Says)> _pressed = [];
 
-    /// <summary>Is it pressed now? The windows to look in, the likeliest first. Not on the island's thread: a page has thousands of parts.</summary>
-    public Answer Ask(IReadOnlyList<IntPtr> windows, CancellationToken stop)
+    /// <summary>Is it pressed for this song? The windows to look in, the likeliest first. Not on the island's thread: a page has thousands of parts.</summary>
+    public Answer Ask(IReadOnlyList<IntPtr> windows, string song, CancellationToken stop)
     {
-        lock (_one) return Pick(windows, stop) is { } b ? StateOf(b) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
+        lock (_one) return Pick(windows, stop) is { } b ? Read(b, song) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
     }
 
     /// <summary>Pressed until it is as wanted (once: it is a switch); the state it is in after that.</summary>
-    public Answer Set(IReadOnlyList<IntPtr> windows, bool on, CancellationToken stop)
+    public Answer Set(IReadOnlyList<IntPtr> windows, string song, bool on, CancellationToken stop)
     {
         lock (_one)
         {
-            if (Pick(windows, stop) is not { } b) return windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
+            var b = Pick(windows, stop);
+            var now = b != null ? Read(b, song) : windows.Count == 0 ? Answer.NoWindow : Answer.NoButton;
             var want = on ? Answer.On : Answer.Off;
-            if (StateOf(b) == want) return want;
-            try { b.accDoDefaultAction(0); }
-            catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { Log.Write("yandex like: the button didn't take the press: " + e.Message); Forget(); return Answer.NoButton; }
-            // the page answers in its own time, and may put another button in place of this one
-            for (int i = 0; i < 20 && !stop.IsCancellationRequested; i++)
+            if (now is Answer.On or Answer.Off) return Push(windows, song, b!, now, want, stop);
+            // not to be believed, or not found at all, and the window isn't on the screen: there it tells the truth
+            var h = _of != IntPtr.Zero ? _of : windows.FirstOrDefault(w => !OnScreen(w));
+            if (h == IntPtr.Zero || OnScreen(h)) return now;
+            using (new Shown(h))
             {
-                Thread.Sleep(80);
-                if (_button == null && Pick(windows, stop) == null) continue;
-                if (StateOf(_button!) == want) return want;
+                var clock = Stopwatch.StartNew();
+                while (clock.ElapsedMilliseconds < 3000 && !stop.IsCancellationRequested)
+                {
+                    Thread.Sleep(40);
+                    if ((b = Pick(windows, stop)) == null) continue;
+                    // it has the song now; or it calls it by another name: then it has had time enough
+                    if (!HasSong(b, song) && clock.ElapsedMilliseconds < 900) continue;
+                    return StateOf(b) is var state and (Answer.On or Answer.Off) ? Push(windows, song, b, state, want, stop) : Answer.NoButton;
+                }
             }
-            return _button != null ? StateOf(_button) : Answer.NoButton;
+            return now;
         }
     }
 
+    private Answer Push(IReadOnlyList<IntPtr> windows, string song, IAccessible b, Answer now, Answer want, CancellationToken stop)
+    {
+        if (now == want) return want;
+        var says = StateOf(b);
+        try { b.accDoDefaultAction(0); }
+        catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { Log.Write("yandex like: the button didn't take the press: " + e.Message); Forget(); return Answer.NoButton; }
+        bool seen = OnScreen(_of);
+        // the page answers in its own time, and may put another button in place of this one
+        for (int i = 0; i < 20 && !stop.IsCancellationRequested; i++)
+        {
+            Thread.Sleep(80);
+            if (_button == null && Pick(windows, stop) == null) continue;
+            if (StateOf(_button!) is var state && state != says && state == want) { _pressed.Remove(song); return want; }
+        }
+        if (_button == null) return Answer.NoButton;
+        if (seen) return StateOf(_button);
+        // off the screen it took the press, and won't say so until it is seen
+        if (_pressed.Count > 200) _pressed.Clear();
+        _pressed[song] = (want, says);
+        return want;
+    }
+
+    /// <summary>The button's word, if it can be taken for this song.</summary>
+    private Answer Read(IAccessible b, string song)
+    {
+        var says = StateOf(b);
+        if (says == Answer.NoButton) return says;
+        bool seen = OnScreen(_of);
+        if (seen) _pressed.Clear();   // it speaks for itself again
+        else if (!HasSong(b, song)) return Answer.Unsure;
+        else if (_pressed.TryGetValue(song, out var p) && p.Says == says) return p.Is;
+        return says;
+    }
+
+    /// <summary>Is any of the window to be seen? One that isn't draws nothing, and tells nothing new.</summary>
+    internal static bool OnScreen(IntPtr h)
+    {
+        if (!Native.IsWindowVisible(h) || Native.IsIconic(h) || Native.Cloaked(h) || !Native.GetWindowRect(h, out var r)) return false;
+        for (int i = 1; i < 12; i++)
+            for (int j = 1; j < 12; j++)
+                if (Native.RootWindow(Native.WindowFromPoint(new Native.POINT { X = r.Left + (r.Right - r.Left) * i / 12, Y = r.Top + (r.Bottom - r.Top) * j / 12 })) == h) return true;
+        return false;
+    }
+
+    /// <summary>A window shown for a moment, over the others and without the keyboard, and put back as it was.</summary>
+    private sealed class Shown : IDisposable
+    {
+        private const uint NoMove = 0x2, NoSize = 0x1, NoActivate = 0x10, NoOwner = 0x200, Keep = NoMove | NoSize | NoActivate | NoOwner;
+        private readonly IntPtr _h, _above;
+        private readonly bool _hidden, _folded, _onTop;
+
+        public Shown(IntPtr h)
+        {
+            _h = h;
+            (_hidden, _folded, _onTop) = (!Native.IsWindowVisible(h), Native.IsIconic(h), (Native.GetWindowLong(h, -20) & 0x8) != 0);   // GWL_EXSTYLE, WS_EX_TOPMOST
+            _above = Native.PreviousWindow(h);
+            if (_folded) Native.ShowWindow(h, 4); else if (_hidden) Native.ShowWindow(h, 8);   // SW_SHOWNOACTIVATE, SW_SHOWNA
+            Native.SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, Keep);   // HWND_TOPMOST
+        }
+
+        public void Dispose()
+        {
+            if (!_onTop) Native.SetWindowPos(_h, new IntPtr(-2), 0, 0, 0, 0, Keep);   // HWND_NOTOPMOST
+            if (_folded) Native.ShowWindow(_h, 7);   // SW_SHOWMINNOACTIVE
+            if (_hidden) Native.ShowWindow(_h, 0);
+            if (!_folded && !_hidden && _above != IntPtr.Zero) Native.SetWindowPos(_h, _above, 0, 0, 0, 0, Keep);   // under the one that was over it
+        }
+    }
+
+    /// <summary>Is this song the one in the player's bar, where the button stands?</summary>
+    private static bool HasSong(IAccessible button, string song)
+    {
+        var want = Plain(song);
+        if (want.Length == 0) return false;
+        bool Is(string? name) => name is { Length: > 0 } && Plain(name) is var text
+            && (text == want || text.Length > 3 && want.StartsWith(text, StringComparison.Ordinal) || want.Length > 3 && text.StartsWith(want, StringComparison.Ordinal));
+        var at = button;
+        for (int level = 0; level < 6; level++)
+        {
+            IAccessible? bar = null;
+            int role = 0;
+            try { bar = at.accParent as IAccessible; role = bar?.get_accRole(0) as int? ?? 0; } catch (COMException) { /* gone meanwhile */ }
+            if (!ReferenceEquals(at, button)) Free(at);
+            if (bar == null) return false;
+            if (role != Page && Under(bar, 160).Any(part => Is(NameOf(part)))) { Free(bar); return true; }
+            if (role == Page) { Free(bar); return false; }   // past the bar
+            at = bar;
+        }
+        Free(at);
+        return false;
+    }
+
+    private static string Plain(string s) => string.Join(' ', s.ToLowerInvariant().Replace('ё', 'е').Split([' ', '\u00A0', '\t', '\n'], StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>This part and those under it, the last first, so many at most. Each is to be used before the next is asked for: it is let go then.</summary>
+    private static IEnumerable<IAccessible> Under(IAccessible root, int most)
+    {
+        var todo = new Stack<IAccessible>([root]);
+        try
+        {
+            for (int seen = 0; todo.Count > 0 && seen < most; seen++)
+            {
+                var part = todo.Pop();
+                yield return part;
+                foreach (var child in Children(part)) todo.Push(child);
+                if (!ReferenceEquals(part, root)) Free(part);
+            }
+        }
+        finally { foreach (var left in todo) if (!ReferenceEquals(left, root)) Free(left); }
+    }
+
+    private static IEnumerable<IAccessible> Children(IAccessible of)
+    {
+        try
+        {
+            if (of.accChildCount is not (> 0 and var n)) return [];
+            var children = new object[Math.Min(n, 2000)];
+            return AccessibleChildren(of, 0, children.Length, children, out int got) < 0 ? [] : children.Take(got).OfType<IAccessible>();
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { return []; }   // this part of the page is gone meanwhile
+    }
+
+    private static void Free(IAccessible? a) { if (a != null) try { Marshal.ReleaseComObject(a); } catch (ArgumentException) { /* not one of theirs */ } }
+
     private void Forget()
     {
-        if (_button != null) try { Marshal.ReleaseComObject(_button); } catch (ArgumentException) { }
+        Free(_button);
         _button = null;
         _of = IntPtr.Zero;
     }
@@ -111,16 +248,21 @@ public sealed class YandexLike
         catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { return null; }
     }
 
+    private static IAccessible? Root(IntPtr window)
+    {
+        // the page's own surface inside a Chromium window (Yandex Music's program, Chrome, Edge, Yandex Browser…); Firefox: the window itself
+        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
+        var iid = typeof(IAccessible).GUID;
+        return AccessibleObjectFromWindow(page != IntPtr.Zero ? page : window, Client, ref iid, out var root) == 0 ? root : null;
+    }
+
     /// <summary>
     /// From the end of the page back: the player's bar comes last in it, before that are the songs of a list, each with a
     /// button of the same name. The one lowest in the window is the player's.
     /// </summary>
     private static IAccessible? SearchIn(IntPtr window, CancellationToken stop)
     {
-        // the page's own surface inside a Chromium window (Yandex Music's program, Chrome, Edge, Yandex Browser…); Firefox: the window itself
-        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
-        var iid = typeof(IAccessible).GUID;
-        if (AccessibleObjectFromWindow(page != IntPtr.Zero ? page : window, Client, ref iid, out var root) != 0 || root == null) return null;
+        if (Root(window) is not { } root) return null;
         Native.GetWindowRect(window, out var r);
         int low = r.Bottom - Math.Max(150, (r.Bottom - r.Top) / 5);
 
@@ -145,18 +287,13 @@ public sealed class YandexLike
                     if (bestTop >= low) break;
                     continue;
                 }
-                if (depth > 70 || part.accChildCount is not (> 0 and var n)) continue;
-                var children = new object[Math.Min(n, 2000)];
-                if (AccessibleChildren(part, 0, children.Length, children, out int got) < 0) continue;
-                for (int i = 0; i < got; i++) if (children[i] is IAccessible c) todo.Push((c, depth + 1));   // the last is taken first
+                if (depth <= 70) foreach (var child in Children(part)) todo.Push((child, depth + 1));   // the last is taken first
             }
             catch (Exception e) when (e is COMException or InvalidCastException or NotImplementedException) { /* this part of the page is gone meanwhile */ }
             finally { if (!keep && !ReferenceEquals(part, best)) Free(part); }
         }
         foreach (var (left, _) in todo) Free(left);
         return best;
-
-        static void Free(IAccessible? a) { if (a != null) try { Marshal.ReleaseComObject(a); } catch (ArgumentException) { } }
     }
 
     /// <summary>
@@ -177,35 +314,14 @@ public sealed class YandexLike
     /// <summary>Tests: a button of the page pressed by its name, as a hand would: is the page's player told of another song?</summary>
     internal static bool TestPress(IntPtr window, string name)
     {
-        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
-        foreach (var part in Parts(page != IntPtr.Zero ? page : window))
-            if (NameOf(part) == name) { part.accDoDefaultAction(0); return true; }
+        foreach (var part in Parts(window)) if (NameOf(part) == name) { part.accDoDefaultAction(0); return true; }
         return false;
     }
 
     /// <summary>Tests: is there a text with exactly these words in the page, as its tree is now?</summary>
-    internal static bool TestShows(IntPtr window, string text)
-    {
-        var page = FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
-        return Parts(page != IntPtr.Zero ? page : window).Any(part => NameOf(part) == text);
-    }
+    internal static bool TestShows(IntPtr window, string text) => Parts(window).Any(part => NameOf(part) == text);
 
-    private static IEnumerable<IAccessible> Parts(IntPtr of)
-    {
-        var iid = typeof(IAccessible).GUID;
-        if (AccessibleObjectFromWindow(of, Client, ref iid, out var root) != 0 || root == null) yield break;
-        var todo = new Stack<IAccessible>([root]);
-        for (int seen = 0; todo.Count > 0 && seen < 12000; seen++)
-        {
-            var part = todo.Pop();
-            yield return part;
-            object[] kids = [];
-            int got = 0;
-            try { int n = part.accChildCount; if (n > 0) { kids = new object[Math.Min(n, 2000)]; AccessibleChildren(part, 0, kids.Length, kids, out got); } }
-            catch (COMException) { }
-            for (int i = 0; i < got; i++) if (kids[i] is IAccessible c) todo.Push(c);
-        }
-    }
+    private static IEnumerable<IAccessible> Parts(IntPtr window) => Root(window) is { } root ? Under(root, 12000) : [];
 
     /// <summary>Tests: all of a window's tree in a few words: how many parts of which role, and its pages.</summary>
     internal static void Census(IntPtr window, Action<string> say)
@@ -219,52 +335,6 @@ public sealed class YandexLike
             if (role == 15) say($"a page \"{NameOf(part)}\" with {n} parts");
         }
         say("roles: " + string.Join(", ", roles.OrderByDescending(r => r.Value).Select(r => $"{r.Key}×{r.Value}")));
-    }
-
-    /// <summary>Tests: what a window tells of itself: its own windows, and the first parts of its tree by both of Windows' ways.</summary>
-    internal static void Describe(IntPtr window, Action<string> say)
-    {
-        int told = 0;
-        for (var c = FindWindowEx(window, IntPtr.Zero, null, null); c != IntPtr.Zero; c = FindWindowEx(window, c, null, null)) say($"child {c:X}: {Native.ClassName(c)} \"{Native.WindowText(c)}\" visible {Native.IsWindowVisible(c)}");
-        foreach (var of in new[] { FindWindowEx(window, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null), window })
-        {
-            var iid = typeof(IAccessible).GUID;
-            int hr = AccessibleObjectFromWindow(of, Client, ref iid, out var root);
-            say($"IAccessible of {of:X}: 0x{hr:X8} {(root == null ? "none" : "")}");
-            if (root != null) Tell(root, 0);
-        }
-        var clock = Stopwatch.StartNew();
-        try
-        {
-            var top = System.Windows.Automation.AutomationElement.FromHandle(window);
-            say($"UIA: {top.Current.ClassName} \"{top.Current.Name}\" {top.Current.FrameworkId}");
-            var found = top.FindAll(System.Windows.Automation.TreeScope.Descendants, new System.Windows.Automation.AndCondition(
-                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Button),
-                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty, "Нравится")));
-            say($"UIA: {found.Count} buttons in {clock.ElapsedMilliseconds} ms");
-            if (found.Count > 0)
-            {
-                var last = found[found.Count - 1];
-                say($"UIA: the last at {last.Current.BoundingRectangle}, class \"{last.Current.ClassName}\", patterns {string.Join(", ", last.GetSupportedPatterns().Select(p => p.ProgrammaticName))}");
-            }
-        }
-        catch (Exception e) { say("UIA: " + e.GetType().Name + ": " + e.Message); }
-
-        void Tell(IAccessible a, int depth)
-        {
-            if (++told > 60 || depth > 14) return;
-            try
-            {
-                int n = a.accChildCount;
-                say($"{new string(' ', depth)}role {a.get_accRole(0)} \"{NameOf(a)}\" state {a.get_accState(0)} children {n}");
-                if (n <= 0) return;
-                var kids = new object[Math.Min(n, 50)];
-                int r = AccessibleChildren(a, 0, kids.Length, kids, out int got);
-                if (r < 0) { say($"{new string(' ', depth)}  children: 0x{r:X8}"); return; }
-                foreach (var k in kids.Take(got).Reverse().Take(4)) if (k is IAccessible c) Tell(c, depth + 1); else say($"{new string(' ', depth)}  a child is {k ?? "null"}");
-            }
-            catch (Exception e) { say($"{new string(' ', depth)}{e.GetType().Name}: {e.Message}"); }
-        }
     }
 #endif
 

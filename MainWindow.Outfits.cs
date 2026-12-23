@@ -23,7 +23,7 @@ public partial class MainWindow
         PillRight = _settings.PillRight, TabIcons = _settings.TabIcons, Character = _settings.Character, Font = _settings.Font,
         ThemeId = _settings.ThemeId, Dark = _settings.DarkTheme, Island = _settings.IslandColor, Accent = _settings.AccentColor,
         Aura = _settings.Aura, Scene = _settings.Scene,
-        Parts = _settings.Parts.Copy(),
+        Parts = _settings.Parts.Copy(), Decor = _settings.Decor, Backdrop = _settings.Backdrop,
     };
 
     /// <summary>The outfit on the island: its looks, its pill, its font, its theme (if it is another one).</summary>
@@ -44,6 +44,8 @@ public partial class MainWindow
             || _settings.AccentColor != o.Accent || _settings.Aura != o.Aura || _settings.Scene != o.Scene)
             ApplyThemePreset(new ThemePreset(o.ThemeId, o.Name, o.Dark, o.Island, o.Accent, o.Aura, o.Scene));
         if (o.Parts != null) { _settings.Parts = o.Parts.Copy(); BuildMinis(); RenderMiniEditor(); }
+        if (o.Decor != null && o.Decor != _settings.Decor) { _settings.Decor = o.Decor; ApplyGarland(); }
+        if (o.Backdrop != null && o.Backdrop != _settings.Backdrop) { _settings.Backdrop = o.Backdrop; ApplyScene(); }
         _settings.Save();
         AtelierRefresh(all: true);
         UpdatePillRight();
@@ -294,6 +296,8 @@ public partial class MainWindow
         o.ThemeId = (o.ThemeId ?? "").Length > 40 ? "" : o.ThemeId ?? "";
         o.Aura ??= "aurora";
         o.Scene ??= "";
+        if (o.Decor is not ("" or "none" or "auto" or null) && !Views.GarlandView.Known(o.Decor)) o.Decor = null;
+        if (o.Backdrop is not ("" or "none" or null) && !Views.SeasonView.Known(o.Backdrop)) o.Backdrop = null;
         o.Apps = "";
         o.From = o.To = -1;
         return o;

@@ -11,7 +11,7 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     private Windows.UI.Composition.Desktop.DesktopWindowTarget? _overIsland;
-    private Windows.UI.Composition.ContainerVisual? _overRoot, _flakeLayer;
+    private Windows.UI.Composition.ContainerVisual? _overRoot, _overRest, _flakeLayer;   // …fades with the whole island, …with the island at rest
     private bool _overFailed;
 
     /// <summary>Windows' composition over the island's window (the garland's glows, the falling flakes), made once; null where it can't be had.</summary>
@@ -25,6 +25,9 @@ public partial class MainWindow
         }
         _overIsland = target;
         _overRoot = c.CreateContainerVisual();
+        _overRest = c.CreateContainerVisual();
+        _overRest.Opacity = (float)(_idleDim ?? 1);
+        _overRoot.Children.InsertAtTop(_overRest);
         target.Root = _overRoot;
         return _overRoot;
     }
@@ -32,11 +35,24 @@ public partial class MainWindow
     private Windows.UI.Composition.ContainerVisual? Layer(ref Windows.UI.Composition.ContainerVisual? layer)
     {
         if (layer != null) return layer;
-        if (OverIsland() is not { } root || Composition.Compositor is not { } c) return null;
+        if (OverIsland() == null || _overRest is not { } rest || Composition.Compositor is not { } c) return null;
         layer = c.CreateContainerVisual();
         layer.IsVisible = false;
-        root.Children.InsertAtTop(layer);
+        rest.Children.InsertAtTop(layer);
         return layer;
+    }
+
+    /// <summary>The island at rest is dimmed: what hangs round it and stands beside it too.</summary>
+    private void RestDim(double to, int ms, int wait)
+    {
+        Fade(Island, to, ms, wait);
+        Fade(SidesHost, to, ms, wait);
+        if (_overRest is not { } rest || Composition.Compositor is not { } c) return;
+        var fade = c.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1, (float)to);
+        fade.Duration = TimeSpan.FromMilliseconds(Math.Max(1, ms));
+        if (wait > 0) fade.DelayTime = TimeSpan.FromMilliseconds(wait);
+        rest.StartAnimation("Opacity", fade);
     }
 
     /// <summary>

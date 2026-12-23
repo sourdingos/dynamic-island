@@ -397,7 +397,9 @@ public partial class MainWindow
         if (_layoutBuilt) return;
         _layoutBuilt = true;
 
-        // Appearance: shape and look, the New Year
+        // Appearance: what moves inside and hangs outside, shape and look, the New Year
+        DecorHost.Children.Add(BackdropTile());
+        DecorHost.Children.Add(DecorTile());
         var fonts = new (string, string)[] { ("", L.T("Системный")), ("Bahnschrift", "Bahnschrift"), ("Georgia", "Georgia"), ("Cascadia Code", "Cascadia"), ("Comic Sans MS", "Comic Sans") };
         LookHost.Children.Add(SettingsTile(L.T("ФОРМА И ВИД"),
             SettingsSlider(L.T("Скругление углов"), 0, 100, 5, () => _settings.Roundness, v => _settings.Roundness = v, v => v + "%"),
@@ -534,7 +536,7 @@ public partial class MainWindow
         double to = dim ? idle / 100.0 : 1;
         if (to == _idleDim) return;
         _idleDim = to;
-        Fade(Island, to, dim ? 600 : 160, dim ? 900 : 0);
+        RestDim(to, dim ? 600 : 160, dim ? 900 : 0);
     }
 
     // ================================================================ what the idle pill shows

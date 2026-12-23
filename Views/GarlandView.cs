@@ -13,8 +13,9 @@ namespace DynamicIsland.Views;
 /// It sits inside the island (it moves, squashes and scales with it) with negative margins: the pill is the
 /// element's box minus those margins. Docked to the top edge the garland goes round the sides and bottom only.
 /// </summary>
-public sealed class GarlandView : FrameworkElement
+public sealed partial class GarlandView : FrameworkElement
 {
+    /// <summary>The New Year's garlands (what hangs there on any other day: DecorKinds.cs).</summary>
     public static readonly string[] Kinds = ["lights", "tinsel", "bulbs", "stars"];
 
     private sealed record Light(Point At, Vector Out, Color Color, double Size, double Speed, double Phase);
@@ -63,12 +64,12 @@ public sealed class GarlandView : FrameworkElement
     public readonly record struct Glow(Point At, Color Color, double Radius, double Speed, double Phase, double Base, double Amp);
 
     /// <summary>The glows of the lights as built now.</summary>
-    public IEnumerable<Glow> Glows => _lights.Select(l => _kind switch
+    public IEnumerable<Glow> Glows => _glows.Concat(_lights.Select(l => _kind switch
     {
         "bulbs" => new Glow(l.At + l.Out * 8, l.Color, 15, l.Speed, l.Phase, 0.35 + 0.65 * 0.62, 0.65 * 0.38),
         "stars" => new Glow(l.At, l.Color, l.Size * 2.8, l.Speed, l.Phase, 0.4 + 0.6 * 0.62, 0.6 * 0.38),
         _ => new Glow(l.At, l.Color, l.Size * 4.2, l.Speed, l.Phase, 0.62, 0.38),
-    });
+    }));
 
     public void Step(double dt)
     {
@@ -95,10 +96,10 @@ public sealed class GarlandView : FrameworkElement
     // ---------------------------------------------------------------- the outline
 
     /// <summary>Points every ~1 px along the pill's outline (clockwise from its top left), with outward normals.</summary>
-    private static List<(Point P, Vector N)> Outline(Rect r, bool docked)
+    private static List<(Point P, Vector N)> Outline(Rect r, bool docked, double corner)
     {
         var pts = new List<(Point, Vector)>();
-        double rad = Math.Min(r.Height / 2, r.Width / 2);
+        double rad = Math.Min(corner, Math.Min(r.Height / 2, r.Width / 2));
         void Line(Point a, Point b, Vector n)
         {
             int k = Math.Max(1, (int)(a - b).Length);
@@ -125,11 +126,14 @@ public sealed class GarlandView : FrameworkElement
             Line(new Point(r.Right, bot - rad), new Point(r.Right, top), new Vector(1, 0));
             return pts;
         }
-        double cy = top + rad;
         Line(new Point(l, top), new Point(ri, top), new Vector(0, -1));
-        Arc(new Point(ri, cy), -Math.PI / 2, Math.PI / 2);
+        Arc(new Point(ri, top + rad), -Math.PI / 2, 0);
+        if (bot - top > rad * 2 + 1) Line(new Point(r.Right, top + rad), new Point(r.Right, bot - rad), new Vector(1, 0));   // squarer corners than a pill's
+        Arc(new Point(ri, bot - rad), 0, Math.PI / 2);
         Line(new Point(ri, bot), new Point(l, bot), new Vector(0, 1));
-        Arc(new Point(l, cy), Math.PI / 2, Math.PI * 1.5);
+        Arc(new Point(l, bot - rad), Math.PI / 2, Math.PI);
+        if (bot - top > rad * 2 + 1) Line(new Point(r.Left, bot - rad), new Point(r.Left, top + rad), new Vector(-1, 0));
+        Arc(new Point(l, top + rad), Math.PI, Math.PI * 1.5);
         return pts;
     }
 
@@ -139,8 +143,11 @@ public sealed class GarlandView : FrameworkElement
     {
         Builds++;
         _lights.Clear();
+        _glows.Clear();
+        _movers.Clear();
+        _bars.Clear();
         var pill = Pill;
-        var line = Outline(pill, Docked);
+        var line = Outline(pill, Docked, _corner);
         var g = new DrawingGroup();
         using (var dc = g.Open())
         {
@@ -150,6 +157,7 @@ public sealed class GarlandView : FrameworkElement
                 case "tinsel": BuildTinsel(dc, line, pill); break;
                 case "bulbs": BuildBulbs(dc, line); break;
                 case "stars": BuildStars(dc, line); break;
+                default: BuildDecor(dc, line, pill); break;
             }
         }
         g.Freeze();
@@ -300,6 +308,7 @@ public sealed class GarlandView : FrameworkElement
         var size = new Size(ActualWidth, ActualHeight);
         if (size != _builtFor || Docked != _builtDocked) { _builtFor = size; _builtDocked = Docked; Build(); }
         if (_still != null) dc.DrawDrawing(_still);
+        if (!_glowElsewhere) DrawMoving(dc);
         foreach (var l in _lights)
         {
             double b = Still ? 0.9 : _glowElsewhere ? 0.75 : 0.62 + 0.38 * Math.Sin(_t * l.Speed + l.Phase);

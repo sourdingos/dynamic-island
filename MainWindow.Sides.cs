@@ -170,7 +170,7 @@ public partial class MainWindow
         double beside = (Root.ActualWidth - 4) / 2 / k - w / 2, centre = Left + Width / 2;
         double left = Math.Min(beside, (centre - _edgeScreen.Left - 4) / k - w / 2), right = Math.Min(beside, (_edgeScreen.Right - 4 - centre) / k - w / 2);
         if (_callShown && _callPill != null) right -= _callPill.DesiredSize.Width / k + 8;   // a call comes first: it stands past them
-        Sides.Room(left, right, Math.Max(0, _split.Value) * (MotionSpec.SplitGap + h));
+        Sides.Room(left, right, Math.Max(0, _split.Value) * (MotionSpec.SplitGap + h), Garland.Kind.Length > 0 ? 15 : 8);   // clear of what hangs on the capsule's ends
     }
 
     /// <summary>What the circles take to the right of the capsule (a Discord call and the Caps Lock notice stand past them).</summary>
