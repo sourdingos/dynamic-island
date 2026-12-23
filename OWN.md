@@ -77,6 +77,10 @@ dotnet test tests/DynamicIsland.Tests -c Release
 dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
 ```
 
+## Ролик о программе
+
+Его снимает сама программа: сцены в `MainWindow.OwnFilm.cs`, время в них стоит, пока рисуется кадр (`Services/FilmClock.cs`), кадры складывает `Services/FilmReel.cs`; всё это только в отладочной сборке. Actions → Film → Run workflow снимает сцены на настоящей Windows, номера готовых файлов в журнале запуска. Подписи, музыка и склейка: `.github/film/words.py`, `music.py` и `cut.py` (Python с numpy, scipy и OpenCV, ffmpeg, Chrome).
+
 ## Как взять новую версию оригинала
 
 ```

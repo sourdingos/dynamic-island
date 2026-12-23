@@ -53,6 +53,7 @@ public partial class MainWindow
         _filmFolder = folder;
         _overFailed = true;   // what Windows' composition moves is not in WPF's own picture: all of it is drawn by WPF here
         _settings.LiteGraphics = false;
+        Services.Motion.TestSystemReduced = Services.Motion.TestNoTransparency = false;   // a server's Windows asks for no motion
         _settings.Sounds = false;
         _settings.Karaoke = false;   // a line of the song would make the capsule longer
         _fakeCursor = null;
