@@ -153,7 +153,7 @@ public partial class MainWindow
         _warmIn = 1;
         if (_mode != Mode.Compact || _rendering || ExpandedView.Visibility == Visibility.Visible || Island.IsMouseOver) return;
         _coldPages ??= new([(HomePage, null), (MusicPage, null), (TimerPage, null), (SystemPage, null), (CalendarPage, RenderCalendar), (NotesPage, RenderNotes),
-            (ClipPage, RenderClipSection), (DayPage, () => { _dayBack = 0; RenderDay(); }), (WidgetsPage, RenderWidgetsPage), (WeatherPage, null), (SettingsPage, null)]);
+            (ClipPage, RenderClipSection), (DayPage, () => { _dayBack = 0; RenderDay(); }), (FunPage, RenderFun), (WidgetsPage, RenderWidgetsPage), (WeatherPage, null), (SettingsPage, null)]);
         (FrameworkElement Page, Action? Fill) next;
         do if (!_coldPages.TryDequeue(out next)) { _warmIn = 0; _coldPages = null; return; }
         while (next.Page.DesiredSize.Height > 0);   // it was opened already

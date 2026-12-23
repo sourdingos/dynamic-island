@@ -283,6 +283,8 @@ public partial class MainWindow
         FocusMode.Tick();
         UiStep("slow tick");
         WatchUsage();
+        WatchGames();
+        WatchManga();
         // the Downloads folder can sit on a sleeping or network drive: never wait for it on the UI thread
         if (!_downloadsBusy)
         {

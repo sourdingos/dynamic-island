@@ -39,6 +39,7 @@ public partial class MainWindow
     [
         ("notes", "MSTL", "TabNotes"), ("todo", "MTLS", "open"), ("reminders", "MLT", "TabCalendar"), ("clipboard", "MLT", "TabClip"),
         ("calendar", "SM", "TabCalendar"), ("month", "MSL", "TabCalendar"), ("timer", "SM", "TabTimer"), ("stopwatch", "SM", "TabTimer"),
+        ("games", "MSL", "TabFun"), ("manga", "MSL", "TabFun"),
         ("usage", "MSL", "TabDay"), ("focus", "SM", ""), ("volume", "ST", ""), ("countdown", "SM", "open"),
         ("clock", "SM", "open"), ("worldclock", "MSL", "open"), ("weather", "MSL", "TabWeather"), ("sun", "SM", "TabWeather"), ("music", "MS", "TabMusic"), ("photos", "MSTL", "open"),
         ("control", "MSTL", "TabSystem"), ("power", "MS", ""), ("mixer", "ML", "TabSystem"), ("output", "MS", "TabSystem"), ("discord", "MS", "TabSystem"),
@@ -221,6 +222,7 @@ public partial class MainWindow
         if (opens != "open")
         {
             var tab = Tabs.First(t => t.Name == opens);
+            if (id is "games" or "manga") (_settings.FunPart, _funView) = (id, "");   // its own half of the tab
             if (tab.Visibility == Visibility.Visible) { tab.IsChecked = true; return; }
         }
         var kind = WidgetKinds.First(k => k.Id == id);

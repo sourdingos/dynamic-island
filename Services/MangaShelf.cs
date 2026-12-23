@@ -29,7 +29,9 @@ public sealed record MangaFound
     public int Year { get; init; }
     /// <summary>In all, once it is finished (0: not known).</summary>
     public int Chapters { get; init; }
-    public string Cover { get; init; } = "";
+    /// <summary>Addresses of its cover, the likeliest to be read first.</summary>
+    public List<string> Covers { get; init; } = [];
+    public string Cover => Covers.Count > 0 ? Covers[0] : "";
     /// <summary>shiki, mal, al, dex, mu, baka → what it is called there.</summary>
     public Dictionary<string, string> Ids { get; init; } = [];
     public string Shown => Russian.Length > 0 ? Russian : Name;
@@ -59,6 +61,8 @@ public sealed class Manga
     public string Link { get; set; } = "";
     public Dictionary<string, string> Ids { get; set; } = [];
     public string Cover { get; set; } = "";
+    /// <summary>Where the cover can be had, till it is (then empty).</summary>
+    public List<string> CoverFrom { get; set; } = [];
     public DateTime Added { get; set; } = DateTime.Now;
     /// <summary>When a chapter was last marked read.</summary>
     public DateTime? Last { get; set; }
@@ -90,7 +94,7 @@ public sealed class MangaShelf
     {
         _file = new ShelfFile<Manga>(file, "manga");
         Titles = _file.Read();
-        foreach (var m in Titles) { m.Names ??= []; m.Ids ??= []; m.News ??= []; m.Name ??= ""; m.Note ??= ""; m.Link ??= ""; m.Cover ??= ""; m.State ??= ""; m.Kind ??= ""; m.Stage ??= ""; }
+        foreach (var m in Titles) { m.CoverFrom ??= []; m.Names ??= []; m.Ids ??= []; m.News ??= []; m.Name ??= ""; m.Note ??= ""; m.Link ??= ""; m.Cover ??= ""; m.State ??= ""; m.Kind ??= ""; m.Stage ??= ""; }
     }
 
     public static string DefaultFile => ShelfFile<Manga>.In("manga.json");
@@ -126,6 +130,7 @@ public sealed class MangaShelf
         if (f.Stage.Length > 0) m.Stage = f.Stage;
         if (m.Year == 0) m.Year = f.Year;
         if (f.Chapters > 0) m.Chapters = f.Chapters;
+        if (m.Cover.Length == 0 && m.CoverFrom.Count == 0) m.CoverFrom = [.. f.Covers.Take(4)];
         _dirty = true;
     }
 
@@ -224,7 +229,8 @@ public static class MangaMatch
             Stage = a.Stage.Length > 0 ? a.Stage : b.Stage,
             Year = a.Year > 0 ? a.Year : b.Year,
             Chapters = Math.Max(a.Chapters, b.Chapters),
-            Cover = a.Cover.Length > 0 ? a.Cover : b.Cover,
+            // not every Windows reads .webp: another catalogue's picture first
+            Covers = [.. a.Covers.Concat(b.Covers).Distinct().OrderBy(u => u.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))],
             Ids = ids,
         };
     }

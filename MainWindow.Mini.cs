@@ -73,6 +73,9 @@ public partial class MainWindow
             new("next", MiniValues, "\uEA8F", L.T("Ближайшее напоминание"), amber, "value* text icon", NextFace) { Press = Tab(TabCalendar), Tip = () => NextReminder() is { } r ? r.Title + " · " + r.When.ToString("d MMM, " + (_settings.Clock12 ? "h:mm" : "HH:mm"), Loc.Culture) : L.T("напоминаний нет") },
             new("unread", MiniValues, "\uE8BD", L.T("Непрочитанные"), blue, "icon* value", () => new("\uE8BD", _unread.ToString(Loc.Culture), _unread == 0 ? "" : _unread > 99 ? "99+" : _unread.ToString(Loc.Culture), Dim: _unread == 0)) { Press = Tab(TabHome) },
 
+            new("game", MiniValues, "\uE7FC", L.T("Время в игре"), "#8E8CFF", "value* icon text", GameFace) { Press = () => OpenFun("games"), Room = "0:00", Tip = () => _gameClock?.Now is { } g ? g.Game.Name : L.T("сегодня во всех играх") },
+            new("manga", MiniValues, "\uE736", L.T("Новые главы"), green, "icon* value", MangaFace) { Press = () => OpenFun("manga"), Tip = () => string.Join(", ", Mangas.Titles.Where(m => m.Fresh > 0).Take(4).Select(m => m.Name)) },
+
             new("timer", MiniDoes, "\uE916", L.T("Таймер"), amber, "ring value* icon", TimerFace) { Press = PressTimerPart, Wheel = TurnTimerPart, Room = "00:00", Tip = () => _timer.Active ? L.T("клик — пауза и дальше") : L.F("клик — запустить на {0} мин, колёсико меняет время", _settings.PartTimer) },
         };
 

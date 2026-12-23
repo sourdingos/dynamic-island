@@ -220,7 +220,7 @@ public partial class MainWindow : Window
                 {
                     "music" => TabMusic, "weather" => TabWeather, "chat" => TabChat,
                     "timer" => TabTimer, "clip" => TabClip, "notes" => TabNotes,
-                    "calendar" => TabCalendar, "day" => TabDay, "system" => TabSystem, "widgets" => TabWidgets,
+                    "calendar" => TabCalendar, "day" => TabDay, "fun" => TabFun, "system" => TabSystem, "widgets" => TabWidgets,
                     "settings" => TabSettings, _ => TabHome,
                 };
                 tab.IsChecked = true;
@@ -3516,6 +3516,10 @@ public partial class MainWindow : Window
         ShutdownMusicPlayer();
         _usage?.Save(wait: true);
         KeepNote();
+        LeaveFunCard();
+        _gameClock?.End();
+        _games?.Save(wait: true);
+        _mangas?.Save(wait: true);
         _settings.Save();
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
@@ -3948,9 +3952,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabDay, TabSystem, TabWidgets, TabSettings];
+    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabDay, TabFun, TabSystem, TabWidgets, TabSettings];
 
-    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, DayPage, SystemPage, WidgetsPage, SettingsPage];
+    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, DayPage, FunPage, SystemPage, WidgetsPage, SettingsPage];
 
     private FrameworkElement CurrentPage
     {
@@ -4124,6 +4128,7 @@ public partial class MainWindow : Window
 
         var next = CurrentPage;
         if (next != NotesPage) EndNoteEdit();
+        if (next != FunPage) LeaveFunCard();
         HidePlateBlur();
         HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
@@ -4149,6 +4154,7 @@ public partial class MainWindow : Window
         else if (TabCalendar.IsChecked == true) RenderCalendar();
         else if (TabTimer.IsChecked == true) RenderTimer();
         else if (TabDay.IsChecked == true) { _dayBack = 0; RenderDay(); }
+        else if (TabFun.IsChecked == true) RenderFun();
         else if (TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
         else if (TabWidgets.IsChecked == true) ShowWidgetsPage();
         Remeasure();

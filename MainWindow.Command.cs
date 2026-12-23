@@ -170,6 +170,8 @@ public partial class MainWindow
         (["заметки", "заметка", "notes"], L.T("Заметки"), "", () => OpenTab(TabNotes)),
         (["календарь", "calendar", "напоминания"], L.T("Календарь"), "", () => OpenTab(TabCalendar)),
         (["итоги", "итоги дня", "время", "usage", "screen time"], L.T("Итоги дня"), "\uE9D2", () => OpenTab(TabDay)),
+        (["игры", "развлечения", "games", "steam"], L.T("Игры и время в них"), "\uE7FC", () => OpenFun("games")),
+        (["манга", "манхва", "главы", "manga"], L.T("Манга и новые главы"), "\uE8F1", () => OpenFun("manga")),
         (["система", "system", "cpu", "gpu"], L.T("Система"), "", () => OpenTab(TabSystem)),
         (["блокировка", "заблокировать", "lock"], L.T("Заблокировать компьютер"), "", () => Native.LockWorkStation()),
         (["не беспокоить", "фокус", "focus", "dnd"], FocusMode.IsOn ? L.T("Выключить «Не беспокоить»") : L.T("Не беспокоить на 1 час"), "",

@@ -89,6 +89,8 @@ public partial class MainWindow
         new("devices", L.T("Заряд устройств"), L.T("Наушники, мышь, геймпад"), WidgetSize.Medium, GPc, "\uE83F", Expands: false),
         new("temps", L.T("Температуры"), L.T("Процессор и видеокарта, вентиляторы"), WidgetSize.Medium, GPc, "\uEC4A", Expands: false),
 
+        new("games", L.T("Игры"), L.T("Сколько вы играли сегодня, последние игры в один клик"), WidgetSize.Medium, GCalm, "\uE7FC", Expands: false),
+        new("manga", L.T("Манга"), L.T("Новые главы и что вы читаете, «+1» отмечает прочитанную"), WidgetSize.Medium, GCalm, "\uE736", Expands: false),
         new("water", L.T("Вода"), L.T("Стаканы за день: нажмите, когда выпили"), WidgetSize.Small, GCalm, ""),
         new("breathe", L.T("Дыхание"), L.T("Минута спокойного дыхания"), WidgetSize.Small, GCalm, ""),
         new("moon", L.T("Луна"), L.T("Фаза луны и до полнолуния"), WidgetSize.Small, GCalm, ""),
@@ -1139,6 +1141,8 @@ public partial class MainWindow
         "top" => TopWidget(body, _buildSize == WidgetSize.Large ? 8 : 4),
         "breathe" => BreatheWidget(body, wash),
         "usage" => UsageWidget(body),
+        "games" => GamesWidget(body),
+        "manga" => MangaWidget(body),
         "control" => ControlWidget(body),
         "power" => PowerWidget(body),
         "mixer" => MixerWidget(body),

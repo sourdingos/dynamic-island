@@ -309,6 +309,7 @@
             <RadioButton x:Name="TabNotes" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Заметки" Tag="&#xE70B;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabCalendar" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Календарь" Tag="&#xE787;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabDay" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Итоги дня" Tag="&#xE9D2;" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabFun" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Развлечения" Tag="&#xE8F1;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabSystem" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Система" Tag="&#xE7FC;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabWidgets" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Виджеты" Tag="&#xE8A9;" Checked="Tab_Checked"/>
           </v:RubberStack>
@@ -915,6 +916,9 @@
 
             <!-- ======== THE DAY IN NUMBERS (built in code: MainWindow.Usage.cs) ======== -->
             <StackPanel x:Name="DayPage" Width="640" Visibility="Collapsed"/>
+
+            <!-- ======== GAMES AND MANGA ======== (own: MainWindow.Fun.cs) -->
+            <StackPanel x:Name="FunPage" Width="640" Visibility="Collapsed"/>
 
             <!-- ======== SYSTEM ======== -->
             <StackPanel x:Name="SystemPage" Width="600" Visibility="Collapsed">

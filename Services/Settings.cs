@@ -337,6 +337,24 @@ public sealed class Settings
     /// <summary>«Итоги дня»: the time in each program is counted (names only, kept on this PC).</summary>
     public bool TrackUsage { get; set; } = true;
 
+    // ---- (own) «Развлечения»: MainWindow.Fun.cs, MainWindow.GameTime.cs, MainWindow.MangaPage.cs
+    /// <summary>The half that is open: games, manga.</summary>
+    public string FunPart { get; set; } = "games";
+    /// <summary>Time in games is counted (GameClock); for as long as a game is open, or only while it is played.</summary>
+    public bool TrackGames { get; set; } = true;
+    public bool GamesWhileOpen { get; set; }
+    /// <summary>"Have a rest" after so many hours of play on end (0: never).</summary>
+    public int GameRest { get; set; }
+    /// <summary>After a game: how long it was, in a notice.</summary>
+    public bool GameSummary { get; set; } = true;
+    /// <summary>Games and hours are taken from Steam's files on this computer.</summary>
+    public bool GamesFromSteam { get; set; }
+    /// <summary>In which languages new chapters are looked for (MangaDex).</summary>
+    public List<string> MangaLanguages { get; set; } = ["ru", "en"];
+    /// <summary>New chapters are looked for by itself every so many hours (0: only when asked), and when that was last done.</summary>
+    public int MangaEvery { get; set; }
+    public DateTime? MangaAsked { get; set; }
+
     // live activities & extras
     public bool GameStats { get; set; }
     /// <summary>The FPS pill only for the programs in <see cref="GameStatsApps"/>, not for every full-screen one.</summary>

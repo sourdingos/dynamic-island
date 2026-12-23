@@ -106,6 +106,8 @@ public sealed class MangaSources : IDisposable
 
     private static DateTime? Day(string s) => DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var d) && d.Year is > 1990 and < 2100 ? d.LocalDateTime : null;
 
+    private static List<string> One(string url) => url.Length > 0 ? [url] : [];
+
     private static Dictionary<string, string> Ids(params (string Site, string Id)[] ids) => ids.Where(i => i.Id is { Length: > 0 } and not "0").ToDictionary(i => i.Site, i => i.Id);
 
     // ================================================================ finding a title
@@ -164,7 +166,7 @@ public sealed class MangaSources : IDisposable
             Kind = kind is "light_novel" or "novel" ? "novel" : kind is "manhwa" or "manhua" ? kind : kind.Length > 0 ? "manga" : "",
             Stage = S(e, "status") switch { "ongoing" => "ongoing", "released" => "finished", "paused" => "paused", "discontinued" => "cancelled", "anons" => "announced", _ => "" },
             Year = year.Length >= 4 && int.TryParse(year[..4], out int y) ? y : I(e, "airedOn", "year"),
-            Chapters = I(e, "chapters"), Cover = cover,
+            Chapters = I(e, "chapters"), Covers = One(cover),
             Ids = Ids(("shiki", id), ("mal", S(e, "malId"))),
         };
     }
@@ -193,7 +195,7 @@ public sealed class MangaSources : IDisposable
             Kind = language switch { "ja" => "manga", "ko" => "manhwa", "zh" or "zh-hk" => "manhua", _ => "" },
             Stage = S(a, "status") switch { "ongoing" => "ongoing", "completed" => "finished", "hiatus" => "paused", "cancelled" => "cancelled", _ => "" },
             Year = I(a, "year"), Chapters = S(a, "status") == "completed" ? I(a, "lastChapter") : 0,
-            Cover = file.Length > 0 ? $"https://uploads.mangadex.org/covers/{id}/{file}.256.jpg" : "",
+            Covers = One(file.Length > 0 ? $"https://uploads.mangadex.org/covers/{id}/{file}.256.jpg" : ""),
             Ids = Ids(("dex", id), ("al", S(a, "links", "al")), ("mal", S(a, "links", "mal")), ("mu", MuNumber(S(a, "links", "mu")))),
         };
     }
@@ -227,7 +229,7 @@ public sealed class MangaSources : IDisposable
             Name = english.Length > 0 ? english : romaji, Names = [.. Each(e, "synonyms").Select(s => S(s)).Prepend(S(e, "title", "native")).Prepend(romaji).Where(n => n.Length > 0).Distinct()],
             Kind = S(e, "format") == "NOVEL" ? "novel" : S(e, "countryOfOrigin") switch { "JP" => "manga", "KR" => "manhwa", "CN" or "TW" => "manhua", _ => "" },
             Stage = S(e, "status") switch { "RELEASING" => "ongoing", "FINISHED" => "finished", "HIATUS" => "paused", "CANCELLED" => "cancelled", "NOT_YET_RELEASED" => "announced", _ => "" },
-            Year = I(e, "startDate", "year"), Chapters = I(e, "chapters"), Cover = S(e, "coverImage", "large"),
+            Year = I(e, "startDate", "year"), Chapters = I(e, "chapters"), Covers = One(S(e, "coverImage", "large")),
             Ids = Ids(("al", S(e, "id")), ("mal", S(e, "idMal"))),
         };
     }
@@ -248,7 +250,7 @@ public sealed class MangaSources : IDisposable
             Names = [.. listed.Where(t => t.Language is "en" or "ru" or "ja" or "ko" or "zh" || t.Language.Contains("Latn", StringComparison.OrdinalIgnoreCase)).Select(t => t.Name).Prepend(S(e, "native_title")).Prepend(S(e, "romanized_title")).Where(n => n.Length > 0).Distinct().Take(12)],
             Kind = kind is "manga" or "manhwa" or "manhua" or "novel" ? kind : "",
             Stage = S(e, "status") switch { "releasing" => "ongoing", "completed" => "finished", "hiatus" => "paused", "cancelled" => "cancelled", "upcoming" => "announced", _ => "" },
-            Year = I(e, "year"), Chapters = S(e, "status") == "completed" ? I(e, "total_chapters") : 0, Cover = Picture(At(e, "cover")),
+            Year = I(e, "year"), Chapters = S(e, "status") == "completed" ? I(e, "total_chapters") : 0, Covers = One(Picture(At(e, "cover"))),
             Ids = Ids(("baka", S(e, "id")), ("al", Site("anilist")), ("mal", Site("my_anime_list")), ("mu", MuNumber(Site("manga_updates"))), ("shiki", Site("shikimori"))),
         };
     }

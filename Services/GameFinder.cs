@@ -223,6 +223,9 @@ public static class GameFinder
 
     private static bool NotAGame(string exe) => Programs.Contains(Path.GetFileNameWithoutExtension(exe));
 
+    /// <summary>Not a part of Windows and none of the well-known programs: the shops may be asked about it.</summary>
+    public static bool WorthAsking(string exe) => !Helper(exe) && !NotAGame(exe) && !Inside(exe, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+
     /// <summary>Minecraft is a program of Java's: known by whose Java it is.</summary>
     internal static bool Minecraft(string exe) => Path.GetFileName(exe).ToLowerInvariant() is "javaw.exe" or "java.exe"
         && new[] { "minecraft", @"\java-runtime-", @"\jre-legacy", "prismlauncher", "curseforge", "tlauncher", "modrinth", "multimc" }.Any(w => exe.Contains(w, StringComparison.OrdinalIgnoreCase));
