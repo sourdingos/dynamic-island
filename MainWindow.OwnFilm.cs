@@ -54,6 +54,7 @@ public partial class MainWindow
         _overFailed = true;   // what Windows' composition moves is not in WPF's own picture: all of it is drawn by WPF here
         _settings.LiteGraphics = false;
         _settings.Sounds = false;
+        _settings.Karaoke = false;   // a line of the song would make the capsule longer
         _fakeCursor = null;
         Island.IsHitTestVisible = true;
         NoClickOutside = true;
@@ -234,6 +235,7 @@ public partial class MainWindow
         _weatherFrozen = false;
         ApplyWeather(DemoWeather(now, now) with { Place = "Сочи" });
         _weatherFrozen = true;   // the real one must not take its place
+        CityBox.Text = "Сочи";
         WeatherStatus.Text = L.T("Обновлено в ") + "14:00";
         _settings.WidgetTodos = [.. DemoTodos];
         _settings.Reminders =
@@ -303,8 +305,8 @@ public partial class MainWindow
         Emerge();
         Camera(3.6, -14, seconds: 2.4);
         await Until(1.5);
-        PlaceNow(new Point(150, 330));
-        Hand(new Point(58, 70), 0.9);
+        PlaceNow(new Point(262, 112));
+        Hand(new Point(66, 62), 0.9);
         await Until(2.8);
         Hand(new Point(24, 28), 0.5);
         await Until(3.3);
@@ -321,6 +323,7 @@ public partial class MainWindow
         Button InBar(Func<Button, bool> which) => FindAll<Button>(HomeEditBar).First(which);
         Hand(StagePoint(InBar(b => b.Content as string == L.T("+ Добавить"))), 0.4);
         await Until(6.2);
+        Camera(1.5, -34, -200, 0.8);   // the list needs room
         await Tap(0.3);
         Hand(StagePoint(InBar(b => b.Uid == "w:timer")), 0.45);
         await Until(7.1);
@@ -333,6 +336,7 @@ public partial class MainWindow
         await Tap(0.3);
         Hand(StagePoint(InBar(b => b.Content as string == L.T("Готово"))), 0.45);
         await Until(9.8);
+        CameraOnIsland(0.7);
         await Tap(0.1);
         _pinnedOpen = true;
         Hand(new Point(150, 200), 0.6);
@@ -355,7 +359,8 @@ public partial class MainWindow
         {
             await Until(t);
             TurnPage(1);
-            if (t > 4.5) Camera(1.45, -34, -208, 0.6);   // the last one is tall
+            VolumeSlider.Value = 0.6;   // there are no speakers here
+            if (t > 4.5) Camera(1.32, -34, -228, 0.6);   // the last one is tall
         }
         await Until(6.3);
         _demoMedia = null; UpdateMediaUi();
@@ -404,7 +409,7 @@ public partial class MainWindow
     /// <summary>A song: its cover on the capsule, and the heart to the right of it.</summary>
     private async Task FilmLike()
     {
-        _settings.Karaoke = false; _settings.MusicHeart = "yandex"; _settings.LikedTracks.Clear();
+        _settings.MusicHeart = "yandex"; _settings.LikedTracks.Clear();
         TestYandex = _ => Task.FromResult(PlayerLike.Answer.On);
         CameraOnCapsule(0);
         PlaceNow(new Point(190, 190));
@@ -429,7 +434,7 @@ public partial class MainWindow
         SafeShell.TestShown = _ => { };
         _settings.DownloadCard = "under"; _settings.DownloadCardSeconds = 5;
         CameraOnCapsule(0);
-        PlaceNow(new Point(150, 260));
+        PlaceNow(new Point(235, 150));
         await Wait(0.5);
         await Until(0.5);
         Downloaded(file);
@@ -472,7 +477,7 @@ public partial class MainWindow
         await Tap(0.3);
         _pinnedOpen = false; SetMode(Mode.Compact);
         CameraOnCapsule(0.8);
-        Hand(new Point(150, 170), 0.8);
+        Hand(new Point(215, 150), 0.8);
         await Until(4.6);
         // three seconds of it in every frame, the last one as it is
         while (_timer.Remaining.TotalSeconds > 4.2) { await FilmClock.Step(3 - 1.0 / FilmReel.Fps); await Until((_reel!.Frames + 1) / (double)FilmReel.Fps); }
@@ -483,7 +488,7 @@ public partial class MainWindow
         File.WriteAllBytes(Path.Combine(_filmFolder, "timer.f32"), System.Runtime.InteropServices.MemoryMarshal.AsBytes(Signals.Samples(SoundOf("timer")).AsSpan()).ToArray());
         await Until(rings + 0.7);
         Hand(new Point(60, 74), 0.7);
-        await Until(8.4 + Over);
+        await Until(9.6 + Over);
     }
 
     /// <summary>A reminder: its words, a day, a time.</summary>
@@ -518,7 +523,6 @@ public partial class MainWindow
     private async Task FilmLooks()
     {
         FullHome();
-        _settings.Karaoke = false;
         PlaySong();
         _settings.BackdropColor = "own";
         TabHome.IsChecked = true;
@@ -529,25 +533,25 @@ public partial class MainWindow
         Behind("aurora");
         await Wait(2);
         double t = 0;
-        foreach (var scene in new[] { "aurora", "synth", "deep", "clouds", "space" })
+        foreach (var scene in new[] { "aurora", "synth", "deep", "space" })
         {
             await Until(t);
             Behind(scene);
             t += 1.2;
         }
-        await Until(5.8);
+        await Until(4.6);
         _demoMedia = null; UpdateMediaUi();
         _settings.Backdrop = ""; ApplyScene();
         _pinnedOpen = false; SetMode(Mode.Compact);
         CameraOnCapsule(0.8);
-        t = 6;
+        t = 4.8;
         foreach (var decor in new[] { "neon", "sakura", "lanterns", "leaves" })
         {
             await Until(t);
             _settings.Decor = decor; ApplyGarland();
             t += 1.2;
         }
-        await Until(10.8 + Over);
+        await Until(9.6 + Over);
     }
 
     /// <summary>In the way of a program's tabs: under the pointer it nearly disappears, and the click goes to the tab. A double one opens it.</summary>
@@ -581,7 +585,7 @@ public partial class MainWindow
         await Tap(0.1);
         await Until(4.6);
         PlaySong();
-        await Until(6 + Over);
+        await Until(7.2 + Over);
         _under.Close();
         _under = null;
     }

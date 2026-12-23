@@ -10,13 +10,13 @@ import music
 from words import WORDS, ROW
 
 FPS, OVER = 30, 8
-SCENES = [('home', 10.8), ('tabs', 7.2), ('sides', 6.0), ('like', 4.8), ('files', 4.8), ('timer', 8.4), ('reminder', 6.0), ('looks', 10.8), ('ghost', 6.0), ('end', 3.6)]
+SCENES = [('home', 10.8), ('tabs', 7.2), ('sides', 6.0), ('like', 4.8), ('files', 4.8), ('timer', 9.6), ('reminder', 6.0), ('looks', 9.6), ('ghost', 7.2), ('end', 3.6)]
 STARTS = dict(zip([s for s, _ in SCENES], np.cumsum([0] + [n for _, n in SCENES]).round(3).tolist()))
 LENGTH = round(sum(n for _, n in SCENES), 3)
 # which words, in which scene, from and to which second of it
 SAID = [('home', 'intro', 0.7, 3.25), ('home', 'home', 4.5, 10.6), ('tabs', 'tabs', 0.25, 6.2), ('sides', 'sides', 0.5, 5.8), ('like', 'like', 0.45, 4.6),
-        ('files', 'files', 0.45, 4.6), ('timer', 'timer', 1.0, 3.55), ('timer', 'rings', 6.75, 8.25), ('reminder', 'reminder', 0.3, 5.8),
-        ('looks', 'behind', 0.3, 5.7), ('looks', 'decor', 6.5, 10.6), ('ghost', 'ghost', 0.35, 4.0), ('ghost', 'opens', 4.75, 5.95), ('end', 'end', 0.35, 9)]
+        ('files', 'files', 0.45, 4.6), ('timer', 'timer', 1.0, 3.55), ('timer', 'counts', 4.3, 6.3), ('timer', 'rings', 6.75, 9.35), ('reminder', 'reminder', 0.3, 5.8),
+        ('looks', 'behind', 0.3, 4.4), ('looks', 'decor', 5.3, 9.35), ('ghost', 'ghost', 0.35, 4.0), ('ghost', 'opens', 4.75, 6.95), ('end', 'end', 0.35, 9)]
 TURNS = [round(STARTS['tabs'] + 0.6 * i, 2) for i in range(1, 9)]   # Tab is pressed
 RINGS = STARTS['timer'] + 6.6
 
@@ -31,8 +31,6 @@ class Stamp:
         if k != 1: p = cv2.resize(p, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
         x, y, w, h = cv2.boundingRect((p[..., 3] > 0).astype(np.uint8))
         self.x, self.y, self.w, self.h = x, y, w, h
-        ink = cv2.boundingRect((p[..., 3] > 200).astype(np.uint8))   # the letters, without their shadow
-        self.top, self.bottom = ink[1], ink[1] + ink[3]
         p = p[y:y + h, x:x + w].astype(np.float32)
         self.a = p[..., 3:] / 255
         self.c = p[..., :3] * self.a
@@ -75,12 +73,9 @@ def scenes(folder, size):
 def words(folder, k):
     said = []
     for scene, name, a, b in SAID:
-        kind = WORDS[name][0]
-        title, line = (Stamp(folder / f'{name}-{x}.png', k) for x in ('title', 'line'))
-        t0 = STARTS[scene]
-        if kind == 'mid': at = (740 if name == 'ghost' else 560) * k - title.top; under = at + title.bottom + 34 * k - line.top
-        else: at = 360 * k - title.top; under = at + title.bottom + 34 * k - line.top
-        said.append((t0 + a, min(LENGTH + 9, t0 + b), title, at, line, under))
+        parts = [Stamp(folder / f'{name}-{x}.png', k) for x in ('title', 'line') + (('key', 'down') if name == 'tabs' else ())]
+        top = (460 - ROW / 2 if WORDS[name][0] == 'left' else 725 if name == 'ghost' else 545) * k   # beside the open island, or under the capsule
+        said.append((STARTS[scene] + a, STARTS[scene] + b, top, parts))
     return said
 
 
@@ -88,25 +83,25 @@ def film(folder, words_folder, out, stills=()):
     probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(folder / 'film-home.mp4')], capture_output=True, text=True).stdout
     size = tuple(int(v) for v in probe.strip().split(',')[:2]); k = size[0] / 1920
     said = words(words_folder, k)
-    keys = [Stamp(words_folder / f'key-{x}.png', k) for x in ('up', 'down')]
-    tabs = next(w for w, s in zip(said, SAID) if s[1] == 'tabs')
-    key_top = tabs[5] + tabs[4].bottom + 56 * k - keys[0].top
+    # a hair of noise, the same in every frame: soft slopes of colour keep from showing steps
+    grain = np.rint(np.random.default_rng(3).normal(0, 0.9, (size[1], size[0], 1))).astype(np.int8).repeat(3, 2)
+    lighter, darker = np.maximum(grain, 0).astype(np.uint8), np.maximum(-grain, 0).astype(np.uint8)
     if not stills:
-        part = out.with_name('part-' + out.name)
+        unfinished = out.with_name('part-' + out.name)
         enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{size[0]}x{size[1]}', '-r', str(FPS), '-i', '-', '-i', str(folder / 'sound.wav'),
-                                '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-tune', 'animation',
-                                '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', str(part)], stdin=subprocess.PIPE)
+                                '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-x264-params', 'aq-mode=3:aq-strength=1.0:deblock=-1,-1',
+                                '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', str(unfinished)], stdin=subprocess.PIPE)
     for i, f in enumerate(scenes(folder, size)):
         t = i / FPS
         if stills and not any(abs(t - s) < 0.5 / FPS for s in stills): continue
-        for a, b, title, at, line, under in said:
+        for a, b, top, parts in said:
             if not a <= t < b + 0.25: continue
             gone = min(1, max(0, (t - b) / 0.25))
-            for s, y, late in ((title, at, 0), (line, under, 0.12)):
-                u = ease((t - a - late) / 0.5)
-                if u > 0: s.on(f, y + (1 - u) * 22 * k, u * (1 - gone))
-        shown = min(1, max(0, (t - tabs[0] - 0.2) / 0.3)) * (1 - min(1, max(0, (t - tabs[1]) / 0.25)))
-        if shown > 0: keys[any(0 <= t - x < 0.17 for x in TURNS)].on(f, key_top, shown)
+            key = parts[2:] and [parts[3 if any(0 <= t - x < 0.17 for x in TURNS) else 2]]   # Tab goes down as it is pressed
+            for i_, part in enumerate(parts[:2] + key):
+                u = ease((t - a - 0.12 * i_) / 0.5)
+                if u > 0: part.on(f, top + (1 - u) * 22 * k, u * (1 - gone))
+        f = cv2.subtract(cv2.add(f, lighter), darker)
         dark = min(1, (i + 1) / (0.3 * FPS)) * min(1, max(0, (LENGTH - t - 1 / FPS) / 0.7))
         if dark < 1: f = cv2.convertScaleAbs(f, alpha=dark)
         if stills: cv2.imwrite(str(out.with_name(f'still-{t:05.2f}.png')), f)
@@ -114,7 +109,7 @@ def film(folder, words_folder, out, stills=()):
     if stills: return
     enc.stdin.close()
     assert enc.wait() == 0
-    part.rename(out)
+    unfinished.rename(out)
 
 
 def sound(folder):
@@ -125,8 +120,8 @@ def sound(folder):
     for line in log.splitlines():
         if m := re.search(r'film: click at ([\d.,]+)', line): held.append(float(m[1].replace(',', '.')))
         if m := re.search(r'film: (\w+): \d+ frames', line): clicks += [STARTS[m[1]] + c for c in held]; held = []
-    cues = dict(length=LENGTH, end=STARTS['end'], start=3.6, swells=[3.6, STARTS['looks'], STARTS['end']], quiet=[[STARTS['timer'] + 4.6, STARTS['timer'] + 8.4]],
-                full=[[STARTS['tabs'], STARTS['tabs'] + 7.2], [STARTS['looks'], STARTS['looks'] + 10.8]],
+    cues = dict(length=LENGTH, end=STARTS['end'], start=3.6, swells=[3.6, STARTS['looks'], STARTS['end']], quiet=[[STARTS['timer'] + 4.6, STARTS['reminder']]],
+                full=[[STARTS['tabs'], STARTS['sides']], [STARTS['looks'], STARTS['ghost']]],
                 level=[[0, 1], [RINGS - 0.25, 1], [RINGS, 0.3], [RINGS + 1.7, 0.3], [RINGS + 2.6, 1], [LENGTH, 1]], clicks=clicks, keys=TURNS)
     (folder / 'cues.json').write_text(json.dumps(cues))
     x = music.make(cues)
