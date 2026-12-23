@@ -1,6 +1,6 @@
 # Where the processor's time goes (check.yml, "profile"): Windows' own recording of the program's threads, ten seconds each, folded
 # and left alone, after it was opened, behind a full-screen window, with a moving background. The parts of Windows and .NET it was
-# spent in, with what called them.
+# spent in, with what called them. -part names: only at rest, with the names of the functions the busiest threads were in.
 param([string]$part = '')
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot/check.ps1" -only $true 2>$null   # the hand (its program isn't built here)
@@ -14,14 +14,22 @@ New-Item -ItemType Directory -Force $tool | Out-Null
 <ItemGroup><PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.*" /></ItemGroup></Project>
 '@ | Set-Content "$tool\reader.csproj"
 @'
+using Microsoft.Diagnostics.Symbols;
 using Microsoft.Diagnostics.Tracing.Etlx;
 using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
+bool names = args.Length > 1;
 using var log = new TraceLog(TraceLog.CreateFromEventTraceLogFile(args[0]));
 double wall = log.SessionDuration.TotalMilliseconds;   // (a sample each millisecond)
 foreach (var name in new[] { "DynamicIsland", "dwm" })
 {
     var p = log.Processes.Where(x => x.Name == name).OrderByDescending(x => x.CPUMSec).FirstOrDefault();
     if (p == null) { Console.WriteLine($"  {name}: not there"); continue; }
+    if (names)
+    {
+        if (name == "dwm") continue;
+        var sym = new SymbolReader(TextWriter.Null, "srv*" + Path.Combine(Path.GetTempPath(), "sym") + "*https://msdl.microsoft.com/download/symbols") { SecurityCheck = _ => true };
+        foreach (var m in p.LoadedModules.Where(m => m.Name.ToLowerInvariant() is "coreclr" or "ntdll" or "rpcrt4" or "combase" or "wpfgfx_cor3" or "kernelbase" or "win32u" or "user32" or "clrjit" or "clrgc").ToList()) log.CodeAddresses.LookupSymbolsForModule(sym, m.ModuleFile);
+    }
     Console.WriteLine($"  {name}: {p.CPUMSec / wall * 100:0.0} % of a core");
     var own = new Dictionary<string, int>(); var under = new Dictionary<string, int>(); var threads = new Dictionary<int, (int N, Dictionary<string, int> In)>();
     int all = 0;
@@ -47,6 +55,20 @@ foreach (var name in new[] { "DynamicIsland", "dwm" })
     {
         var th = p.Threads.FirstOrDefault(x => x.ThreadID == id);
         Console.WriteLine($"    thread {id} {th?.ThreadInfo} {t.N / wall * 100:0.0} % of a core: {Top(t.In, 5, t.N)}");
+        if (!names) continue;
+        var leaf = new Dictionary<string, int>(); var path = new Dictionary<string, int>();
+        foreach (var e in p.EventsInProcess)
+        {
+            if (e is not SampledProfileTraceData s || s.ThreadID != id) continue;
+            string Name(TraceCodeAddress a) => a.ModuleName + "!" + (a.FullMethodName is { Length: > 0 } n ? n.Length > 90 ? n[..90] : n : "?");
+            if (s.IntructionPointerCodeAddress() is { } ip) leaf[Name(ip)] = leaf.GetValueOrDefault(Name(ip)) + 1;
+            var all_ = new List<string>();
+            for (var f = s.CallStack(); f != null; f = f.Caller) { var n = Name(f.CodeAddress); if (all_.Count == 0 || all_[^1] != n) all_.Add(n); }
+            var key = string.Join(" < ", all_.Where(n => !n.StartsWith("ntoskrnl")).Take(26));
+            path[key] = path.GetValueOrDefault(key) + 1;
+        }
+        Console.WriteLine($"      functions: {Top(leaf, 14, t.N)}");
+        foreach (var (k, n) in path.OrderByDescending(x => x.Value).Take(4)) Console.WriteLine($"      {n * 100.0 / t.N:0}%: {k}");
     }
 }
 '@ | Set-Content "$tool\Program.cs"
@@ -54,11 +76,11 @@ dotnet build $tool -c Release -o "$tool\out" -v q -nologo
 if (-not (Test-Path "$tool\out\reader.exe")) { exit 1 }
 $cx = [int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)
 function Record($what) {
-  wpr -start CPU -filemode | Out-Null
+  if ($part -eq 'names') { wpr -start CPU -start DotNET -filemode | Out-Null } else { wpr -start CPU -filemode | Out-Null }
   Start-Sleep 10
   wpr -stop "$tool\trace.etl" -skipPdbGen 2>&1 | Out-Null
   "profile, $($what):"
-  & "$tool\out\reader.exe" "$tool\trace.etl"
+  & "$tool\out\reader.exe" "$tool\trace.etl" $(if ($part) { $part })
   Remove-Item "$tool\trace.etl*" -ErrorAction SilentlyContinue
 }
 function Run($name, $more, $lite, [scriptblock]$then) {
@@ -91,6 +113,11 @@ $behind = {
   Record "behind a full-screen window"
   $w.Kill(); Start-Sleep 5
   Record "that window gone again"
+}
+if ($part -eq 'names') {
+  Run 'folded, light graphics' '' 'true' $null
+  Run 'folded, full graphics' '' 'false' $null
+  exit
 }
 Run 'folded, full graphics' '' 'false' $behind
 Run 'folded, light graphics' '' 'true' $behind
