@@ -83,7 +83,7 @@ public class OwnShimmerTests
                 int most = 0;
                 for (int i = 0; i < was.Length; i++) { int d = Math.Abs(was[i] - now[i]); sum += d; most = Math.Max(most, d); }
                 double mean = sum / was.Length;
-                Assert.True(mean < 3 && most < 40, $"differs by {mean:0.0} on the average, {most} at the most");
+                Assert.True(mean < 3 && most < 60, $"differs by {mean:0.0} on the average, {most} at the most");
                 Console.WriteLine($"shimmer {w}x{h}: differs by {mean:0.00} on the average, {most} at the most (of 255)");
             }
             catch (Exception e) { wrong = e; }

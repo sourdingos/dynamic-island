@@ -32,7 +32,7 @@ foreach (var name in new[] { "DynamicIsland", "dwm" })
         string at = s.IntructionPointerCodeAddress()?.ModuleName ?? "";
         if (at.Length == 0) at = "(compiled as it ran)";
         own[at] = own.GetValueOrDefault(at) + 1;
-        var t = threads.TryGetValue(s.ThreadID, out var had) ? had : (0, new Dictionary<string, int>());
+        (int N, Dictionary<string, int> In) t = threads.TryGetValue(s.ThreadID, out var had) ? had : (0, []);
         t.In[at] = t.In.GetValueOrDefault(at) + 1;
         threads[s.ThreadID] = (t.N + 1, t.In);
         var seen = new HashSet<string>();
@@ -51,6 +51,7 @@ foreach (var name in new[] { "DynamicIsland", "dwm" })
 }
 '@ | Set-Content "$tool\Program.cs"
 dotnet build $tool -c Release -o "$tool\out" -v q -nologo
+if (-not (Test-Path "$tool\out\reader.exe")) { exit 1 }
 $cx = [int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)
 function Record($what) {
   wpr -start CPU -filemode | Out-Null
