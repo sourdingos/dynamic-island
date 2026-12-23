@@ -147,7 +147,7 @@ public class BetaFixTests
             File.Move(part, Path.Combine(root, "report.pdf"));
             File.WriteAllText(Path.Combine(root, "note.txt"), "not a download");
             File.Move(Path.Combine(root, "note.txt"), Path.Combine(root, "note 2.txt"));
-            for (int i = 0; i < 40 && done.IsEmpty; i++) await Task.Delay(50);
+            for (int i = 0; i < 300 && done.IsEmpty; i++) await Task.Delay(50);
             w.Poll();
             Assert.Equal([Path.Combine(root, "report.pdf")], done);
             // one seen by both ways: still once

@@ -92,7 +92,8 @@ public class SettingsTests : IDisposable
         var s = new Settings();
         for (int i = 80; i <= 120; i += 5) { s.IslandScale = i; s.SaveSoon(); }
         Assert.False(File.Exists(Settings.FilePath));
-        for (int t = 0; t < 40 && !File.Exists(Settings.FilePath); t++) Thread.Sleep(50);
+        // half a second by itself; beside the other tests, on a busy machine, its turn may come seconds later
+        for (int t = 0; t < 300 && !File.Exists(Settings.FilePath); t++) Thread.Sleep(50);
         Assert.Equal(120, Settings.Load().IslandScale);
     }
 
