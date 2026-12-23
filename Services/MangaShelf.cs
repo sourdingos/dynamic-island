@@ -73,8 +73,8 @@ public sealed class Manga
     /// <summary>The newest chapter anybody has told of (0: nobody has).</summary>
     public double Newest => News.Count == 0 ? 0 : News.Max(n => n.Chapter);
 
-    /// <summary>Whole chapters out and not read yet. A title given up on or not begun has none to tell of.</summary>
-    public int Fresh => State == "dropped" || Read <= 0 && State != "reading" ? 0 : Math.Max(0, (int)(Math.Floor(Newest) - Math.Floor(Read)));
+    /// <summary>Whole chapters out and not read yet. A title given up on, or one without a word of how far it is read, has none to tell of.</summary>
+    public int Fresh => State == "dropped" || Read <= 0 ? 0 : Math.Max(0, (int)(Math.Floor(Newest) - Math.Floor(Read)));
 }
 
 /// <summary>

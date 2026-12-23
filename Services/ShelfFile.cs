@@ -7,6 +7,7 @@ namespace DynamicIsland.Services;
 public sealed class ShelfFile<T>(string file, string name)
 {
     private readonly object _writing = new();
+    private int _asked, _written;
 
     public static string In(string fileName) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", fileName);
 
@@ -29,11 +30,14 @@ public sealed class ShelfFile<T>(string file, string name)
     public void Write(List<T> all, bool wait = false)
     {
         var json = JsonSerializer.Serialize(all);
+        int n = Interlocked.Increment(ref _asked);
         void Put()
         {
             lock (_writing)
                 try
                 {
+                    if (n < _written) return;   // a later one was quicker
+                    _written = n;
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     var tmp = file + ".tmp";
                     File.WriteAllText(tmp, json);

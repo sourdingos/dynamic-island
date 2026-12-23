@@ -72,12 +72,14 @@ $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $cx = [int]($screen.Width / 2)
 "screen: $screen"
 
-"=== an ordinary start, opened under the cursor"
+"=== an ordinary start: nothing happens under the cursor, a click opens it"
 Settings ''
 $p = Start-Process $exe -PassThru
 Start-Sleep 20
 "running: $(-not $p.HasExited)"
 [Hand]::Move($cx, 400); [Hand]::Move($cx, 24, 60); Start-Sleep 2
+Desktop 'under-the-cursor'
+[Hand]::Click(); Start-Sleep 2
 Desktop 'home'
 # another window has the keyboard: Tab turns the island's pages while the cursor is on it
 [Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 1; [Hand]::Key(0x09); Start-Sleep 2
@@ -124,6 +126,17 @@ Cpu $p 'folded, eight widgets on Home'
 "running: $(-not $p.HasExited)"
 Stop $p
 Get-Content $log | Select-Object -Last 25
+
+"=== the plates' blur over glass and over a see-through island, with that window under it"
+foreach ($t in @('clear', '#7DD3FC'), @('liquid', '#B9A4FF')) {
+  foreach ($blur in 0, 85) {
+    Settings (',"LiteGraphics":false,"Glass":true,"OpenHotkey":"F8","ThemeId":"' + $t[0] + '","Scene":"' + $t[0] + '","IslandColor":"#0B0B14","AccentColor":"' + $t[1] + '","Aura":"none","Atelier":{"tiles.blur":"' + $blur + '","tiles.clear":"45"}')
+    $p = Start-Process $exe -PassThru
+    Start-Sleep 16
+    [Hand]::Move(200, 660); [Hand]::Key(0x77); Start-Sleep 4; Desktop "glass-$($t[0])-$blur"
+    Stop $p
+  }
+}
 $window.Kill()
 Settings ''
 
@@ -131,6 +144,7 @@ Selftest 'ghost' 120 @()
 Selftest 'own' 900 @("$pwd\own")
 foreach ($n in 'reminder-picked', 'reminder-list', 'timer', 'settings-sounds', 'todo-home', 'todo-history', 'home-add-pc', 'home-split-done', 'opening-keys', 'ghost-on') { Show "$pwd\own\$n.png" $n 760 }
 foreach ($n in 'timer-rings', 'reminder-rings', 'cards', 'cards-open', 'cards-two') { Show "$pwd\own\$n.png" $n 1024 }
+foreach ($n in 'characters', 'circles', 'circles-editor', 'notes-list', 'notes-writing', 'notes-when', 'tones-liquid', 'tones-midnight', 'blur-space', 'plates-tile', 'colour-chooser', 'gamelooks-tile', 'gamelook-arena-home', 'gamelook-dungeon-home', 'gamelook-wood-pill', 'game-decors', 'fun-games', 'fun-game-card', 'fun-manga', 'fun-manga-card', 'fun-manga-find', 'fun-home', 'fun-widgets') { Show "$pwd\own\$n.png" $n 1000 }
 foreach ($n in 'sides-all', 'sides-notice', 'files-several', 'like-lit', 'plates-settings', 'looks-backdrops', 'looks-decors', 'looks-open-aurora', 'looks-open-synth', 'decors', 'decor-moves') { Show "$pwd\own\$n.png" $n 1024 }
 Selftest 'own' 330 @("$pwd\homes", 'homes')
 foreach ($n in 'sheet-S2', 'sheet-M3', 'sheet-M4', 'sheet-L3') { Show "$pwd\homes\$n.png" $n 760 }

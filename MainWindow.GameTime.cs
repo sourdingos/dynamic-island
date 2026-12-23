@@ -58,7 +58,7 @@ public partial class MainWindow
         GameSecond(now, passed, front);
         if (_slowCount % 60 == 20) Games.Save();
         // seen on the other monitor while one plays: it goes on under the eyes
-        if (Clock.Now != null && _slowCount % 20 == 0 && _mode == Mode.Expanded && FunPage.IsVisible && GamesOpen && _funView.Length == 0 && _funBody.Children.Count > 0 && _funBody.Children[0] is System.Windows.Controls.Border head) head.Child = GamesHead();
+        if (Clock.Now != null && _slowCount % 20 == 0 && GamesOpen) RefreshFunHead();
     }
 
     private string _gameExe = "";

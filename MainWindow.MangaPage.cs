@@ -38,7 +38,7 @@ public partial class MainWindow
         double of = Math.Max(m.Chapters, m.Newest);
         AskCover(m);
         return new(m.Id, m.Name, line, m.Cover, () => CoverFace(m.Name, ""), m.State, m.Loved, m.Starred, m.Fresh > 0 ? "+" + m.Fresh : "", m.Read > 0 && of > 0 ? m.Read / of : -1,
-            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); Mangas.Save(); FillShelf(); }));
+            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); Mangas.Save(); RefreshFunHead(); FillShelf(sameOrder: true); }));
     }
 
     // ================================================================ covers
@@ -68,7 +68,7 @@ public partial class MainWindow
         catch (Exception ex) { Log.Write("manga: cover: " + ex.GetType().Name); }
         finally { _coversAsked--; }
         if (_coversWanted.Count > 0) _ = BringCover(_coversWanted.Dequeue());
-        else if (_coversAsked == 0 && FunPage.IsVisible && !GamesOpen) { if (_funView.Length == 0) FillShelf(); else if (_funView == m.Id) RedrawCard(); }
+        else if (_coversAsked == 0 && FunPage.IsVisible && !GamesOpen) { if (_funView.Length == 0) FillShelf(sameOrder: true); else if (_funView == m.Id) RedrawCard(); }
     }
 
     // ================================================================ is there anything new
@@ -94,7 +94,8 @@ public partial class MainWindow
                 try
                 {
                     double before = m.Newest;
-                    var c = await Catalogues.CheckAsync(m, _settings.MangaLanguages, lookAgain, stop.Token);
+                    var languages = _settings.MangaLanguages.ToList();
+                    var c = await Task.Run(() => Catalogues.CheckAsync(m, languages, lookAgain, stop.Token));   // a page read whole is not for the island's own thread
                     if (c.More != null) Mangas.Learn(m, c.More);
                     // who did not answer now, or knows nothing of it now, is believed as of the last time
                     m.News = [.. m.News.Where(n => c.News.All(x => x.Source != n.Source || x.Language != n.Language)), .. c.News];
@@ -106,7 +107,7 @@ public partial class MainWindow
                 catch (OperationCanceledException) { break; }
                 catch (Exception ex) { Log.Write("manga: check: " + ex.GetType().Name + ": " + ex.Message); }
                 _mangaGoes = (_mangaGoes.Done + 1, _mangaGoes.Of);
-                if (FunPage.IsVisible && !GamesOpen && _funView.Length == 0) RenderFun();
+                if (!GamesOpen) RefreshFunHead();
             }
         }
         await Task.WhenAll(One(), One(), One());
@@ -362,7 +363,7 @@ public partial class MainWindow
             results.Children.Add(SettingsHint(L.T("Ищу в Shikimori, MangaDex, AniList и MangaBaka…")));
             Remeasure();
             MangaSources.Answer a;
-            try { a = await Catalogues.SearchAsync(q, stop.Token); }
+            try { a = await Task.Run(() => Catalogues.SearchAsync(q, stop.Token)); }
             catch (OperationCanceledException) { return; }
             if (stop.IsCancellationRequested || _funView != "add") return;
             results.Children.Clear();
@@ -392,7 +393,8 @@ public partial class MainWindow
             said.Text = L.T("Читаю список…");
             try
             {
-                var list = await Catalogues.ListAsync(site, nick.Text, CancellationToken.None);
+                string who = nick.Text, where = site;
+                var list = await Task.Run(() => Catalogues.ListAsync(where, who, CancellationToken.None));
                 if (list == null) said.Text = L.T("Такого ника нет, или его список закрыт.");
                 else
                 {

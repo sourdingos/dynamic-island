@@ -89,13 +89,18 @@ public partial class MainWindow
         var head = new StackPanel { Children = { Caption("\uE736", L.T("Манга"), Acc(0x30, 0xD1, 0x58)), number, under } };
         var (rows, most) = FunLayout(body, head, _buildSize, _buildShape == WidgetSize.Grand);
         string last = "-";
+        List<string> order = [];
         return () =>
         {
             int fresh = Mangas.Titles.Sum(m => m.Fresh), titles = Mangas.Titles.Count(m => m.Fresh > 0), reading = Mangas.Titles.Count(m => m.State == "reading");
             number.Text = fresh > 0 ? "+" + fresh : reading.ToString(Loc.Culture);
-            under.Text = fresh > 0 ? L.F("новых глав, тайтлов: {0}", titles) : reading > 0 ? L.T("читаете, нового нет") : L.T("пока ничего не читаете");
+            under.Text = fresh > 0 ? L.F("новых глав, тайтлов:\u00A0{0}", titles) : reading > 0 ? L.T("читаете, нового нет") : L.T("пока ничего не читаете");
             if (most == 0) return;
-            var top = Mangas.Show("", "").Where(m => m.State == "reading" || m.Fresh > 0).Take(most).ToList();
+            var all = Mangas.Show("", "").Where(m => m.State == "reading" || m.Fresh > 0).ToList();
+            // under the pointer the rows stand still: a second «+1» must not go to another title
+            if (body.IsMouseOver) all = [.. all.OrderBy(m => order.IndexOf(m.Id) is >= 0 and var at ? at : int.MaxValue)];
+            var top = all.Take(most).ToList();
+            order = all.ConvertAll(m => m.Id);
             var key = string.Join("|", top.Select(m => m.Id + m.Cover + m.Read + "/" + m.Fresh));
             if (key == last) return;
             last = key;

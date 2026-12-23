@@ -57,7 +57,8 @@ public sealed class MangaSources : IDisposable
         await gate.WaitAsync(stop);
         try
         {
-            var wait = _hosts[host].Free - DateTime.UtcNow;
+            TimeSpan wait;
+            lock (_hosts) wait = _hosts[host].Free - DateTime.UtcNow;
             if (_paced && wait > TimeSpan.Zero) await Task.Delay(wait, stop);
             using var ask = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, url);
             if (body != null) ask.Content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -142,22 +143,32 @@ public sealed class MangaSources : IDisposable
     {
         for (int i = 0; ; i++)
             try { return await Json(Shikimori[i] + path, body, stop); }
-            catch (HttpRequestException ex) when (i + 1 < Shikimori.Length && ex.StatusCode is null or HttpStatusCode.NotFound or HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.PermanentRedirect) { /* it has moved before: its other address */ }
+            catch (HttpRequestException ex) when (i + 1 < Shikimori.Length && ex.StatusCode is null or HttpStatusCode.NotFound) { /* it has moved before: its other address */ }
     }
 
-    private async Task<List<MangaFound>> ShikimoriSearch(string words, CancellationToken stop)
+    /// <summary>Titles by its newer way of asking, all of what we want in one answer; if that fails, by the older one.</summary>
+    private async Task<IEnumerable<JsonElement>> ShikiMangas(string which, string older, CancellationToken stop)
     {
-        var a = await Shiki("/api/graphql", Query($"{{ mangas(search: {Quoted(words)}, limit: 16) {{ {ShikiFields} }} }}"), stop);
-        if (At(a, "data", "mangas").ValueKind == JsonValueKind.Array) return [.. Each(a, "data", "mangas").Select(FromShiki)];
-        return [.. (await Shiki("/api/mangas?limit=16&search=" + Uri.EscapeDataString(words), null, stop)) is { ValueKind: JsonValueKind.Array } plain ? plain.EnumerateArray().Select(FromShiki) : []];
+        try
+        {
+            var a = await Shiki("/api/graphql", Query($"{{ mangas({which}) {{ {ShikiFields} }} }}"), stop);
+            if (At(a, "data", "mangas").ValueKind == JsonValueKind.Array) return Each(a, "data", "mangas");
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException { StatusCode: not HttpStatusCode.TooManyRequests }) { /* the older way, then */ }
+        return Each(await Shiki("/api/mangas?" + older, null, stop));
     }
+
+    private async Task<List<MangaFound>> ShikimoriSearch(string words, CancellationToken stop) =>
+        [.. (await ShikiMangas($"search: {Quoted(words)}, limit: 16", "limit=16&search=" + Uri.EscapeDataString(words), stop)).Select(FromShiki)];
 
     /// <summary>By its newer way of asking (names in camelCase) and by the older one.</summary>
     internal static MangaFound FromShiki(JsonElement e)
     {
-        var cover = S(e, "poster", "mainUrl");
-        if (cover.Length == 0 && S(e, "image", "original") is { Length: > 0 } old && !old.Contains("missing_")) cover = old.StartsWith('/') ? Shikimori[0] + old : old;
-        string id = S(e, "id"), kind = S(e, "kind");
+        string id = S(e, "id"), kind = S(e, "kind"), cover = S(e, "poster", "mainUrl"), old = S(e, "image", "original");
+        if (old.StartsWith('/')) old = Shikimori[0] + old;
+        // the new ones are .webp, which not every Windows reads; most titles have an older picture too
+        if (old.Length == 0 && id.Length > 0) old = $"{Shikimori[0]}/system/mangas/original/{id}.jpg";
+        if (old.Contains("missing_")) old = "";
         var year = S(e, "aired_on");
         return new MangaFound
         {
@@ -166,7 +177,7 @@ public sealed class MangaSources : IDisposable
             Kind = kind is "light_novel" or "novel" ? "novel" : kind is "manhwa" or "manhua" ? kind : kind.Length > 0 ? "manga" : "",
             Stage = S(e, "status") switch { "ongoing" => "ongoing", "released" => "finished", "paused" => "paused", "discontinued" => "cancelled", "anons" => "announced", _ => "" },
             Year = year.Length >= 4 && int.TryParse(year[..4], out int y) ? y : I(e, "airedOn", "year"),
-            Chapters = I(e, "chapters"), Covers = One(cover),
+            Chapters = I(e, "chapters"), Covers = [.. One(cover), .. One(old)],
             Ids = Ids(("shiki", id), ("mal", S(e, "malId"))),
         };
     }
@@ -393,9 +404,7 @@ public sealed class MangaSources : IDisposable
         foreach (var some in mine.Keys.Chunk(50))
         {
             var ids = string.Join(',', some);
-            var a = await Shiki("/api/graphql", Query($"{{ mangas(ids: \"{ids}\", limit: 50) {{ {ShikiFields} }} }}"), stop);
-            var titles = At(a, "data", "mangas").ValueKind == JsonValueKind.Array ? Each(a, "data", "mangas") : Each(await Shiki($"/api/mangas?ids={ids}&limit=50", null, stop));
-            foreach (var t in titles)
+            foreach (var t in await ShikiMangas($"ids: \"{ids}\", limit: 50", $"limit=50&ids={ids}", stop))
                 if (mine.TryGetValue(S(t, "id"), out var r))
                     all.Add(new Listed(FromShiki(t), S(r, "status") switch { "watching" or "rewatching" => "reading", "completed" => "finished", "dropped" => "dropped", _ => "planned" }, D(r, "chapters"), Math.Min(10, I(r, "score"))));
         }

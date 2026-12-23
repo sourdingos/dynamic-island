@@ -94,7 +94,6 @@ public partial class MainWindow
     /// <summary>Another view of the page, coming in from its side.</summary>
     private void GoFun(string view)
     {
-        LeaveFunCard();
         bool deeper = view.Length > 0 && _funView.Length == 0;
         _funView = view;
         RenderFun();
@@ -103,6 +102,7 @@ public partial class MainWindow
 
     private void RenderFun()
     {
+        LeaveFunCard();
         BuildFunHead();
         bool shelf = _funView.Length == 0;
         _funTools!.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
@@ -149,12 +149,25 @@ public partial class MainWindow
 
     private string FinishedName => GamesOpen ? L.T("Пройдено") : L.T("Прочитано");
 
-    private void FillShelf()
+    /// <summary>What goes over the shelf, drawn anew: the shelf under it stays where it is.</summary>
+    private void RefreshFunHead()
+    {
+        if (_mode == Mode.Expanded && FunPage.IsVisible && _shelfHost != null && _funBody.Children[0] is Border head) head.Child = GamesOpen ? GamesHead() : MangaHead();
+    }
+
+    /// <summary>How the covers stand now: one that was just marked read doesn't run away from under the pointer.</summary>
+    private List<string> _shelfOrder = [];
+
+    /// <param name="sameOrder">nothing was chosen anew, only something on it has changed: all stays in its place</param>
+    private void FillShelf(bool sameOrder = false)
     {
         if (_shelfHost == null) return;
+        double seenFrom = sameOrder ? _shelfScroll?.VerticalOffset ?? 0 : 0;
         _shelfHost.Children.Clear();
         string filter = _funFilter[GamesOpen ? "games" : "manga"];
         var all = GamesOpen ? Games.Show(filter, _funWords).ConvertAll(OnShelfOf) : Mangas.Show(filter, _funWords).ConvertAll(OnShelfOf);
+        if (sameOrder) all = [.. all.OrderBy(c => _shelfOrder.IndexOf(c.Id) is >= 0 and var at ? at : int.MaxValue)];
+        _shelfOrder = all.ConvertAll(c => c.Id);
         _shelfHost.Children.Add(ShelfFilters(filter));
         if (all.Count == 0) { _shelfHost.Children.Add(EmptyShelf(filter)); Remeasure(); return; }
         int most = _funRows * ShelfColumns;
@@ -162,14 +175,9 @@ public partial class MainWindow
         foreach (var c in all.Take(most)) rows.Children.Add(ShelfCover(c));
         var inside = new StackPanel { Children = { rows } };
         if (all.Count > most)
-            inside.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8), Child = NoteLink(L.F("Показать ещё ({0})", all.Count - most), () =>
-            {
-                double at = _shelfScroll?.VerticalOffset ?? 0;
-                _funRows += ShelfRows * 2;
-                FillShelf();
-                _shelfScroll?.ScrollToVerticalOffset(at);
-            }) });
+            inside.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8), Child = NoteLink(L.F("Показать ещё ({0})", all.Count - most), () => { _funRows += ShelfRows * 2; FillShelf(sameOrder: true); }) });
         _shelfHost.Children.Add(_shelfScroll = new ScrollViewer { MaxHeight = 372, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = inside, Margin = new Thickness(0, 2, 0, 0) });
+        if (seenFrom > 0) _shelfScroll.ScrollToVerticalOffset(seenFrom);
         Remeasure();
     }
 
@@ -192,7 +200,7 @@ public partial class MainWindow
             words.Children.Add(number);
             var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "FunFilter", Content = words, IsChecked = id == now, Margin = new Thickness(0, 0, 0, 2), Tag = id, ToolTip = id is "loved" or "starred" ? name : null };
             System.Windows.Automation.AutomationProperties.SetName(chip, $"{name}, {count}");
-            chip.Checked += (_, _) => { _funFilter[GamesOpen ? "games" : "manga"] = id; _funRows = ShelfRows; Dispatcher.BeginInvoke(FillShelf, DispatcherPriority.Input); };
+            chip.Checked += (_, _) => { _funFilter[GamesOpen ? "games" : "manga"] = id; _funRows = ShelfRows; Dispatcher.BeginInvoke(() => FillShelf(), DispatcherPriority.Input); };
             row.Children.Add(chip);
         }
         return row;
@@ -470,10 +478,10 @@ public partial class MainWindow
     private static string AgoShort(DateTime then, DateTime now) => (now.Date - then.Date).Days < 7 ? AgoWords(then, now) : then.ToString(then.Year == now.Year ? "d MMM" : "MM.yyyy", Loc.Culture);
 
     /// <summary>"45 мин", "2 ч 05 мин", "34 ч": minutes mean nothing beside tens of hours.</summary>
-    internal static string PlayTime(long seconds) => seconds >= 36000 ? L.F("{0} ч", (seconds + 1800) / 3600) : DayUsage.Spell((int)seconds);
+    internal static string PlayTime(long seconds) => seconds >= 36000 ? L.F("{0}\u00A0ч", (seconds + 1800) / 3600) : DayUsage.Spell((int)seconds);
 
     /// <summary>The same for a narrow place: "2,5 ч".</summary>
-    internal static string PlayShort(long seconds) => seconds is >= 3600 and < 36000 ? L.F("{0} ч", Math.Round(seconds / 3600.0, 1).ToString("0.#", Loc.Culture)) : PlayTime(seconds);
+    internal static string PlayShort(long seconds) => seconds is >= 3600 and < 36000 ? L.F("{0}\u00A0ч", Math.Round(seconds / 3600.0, 1).ToString("0.#", Loc.Culture)) : PlayTime(seconds);
 
     // ================================================================ let the die choose
 
