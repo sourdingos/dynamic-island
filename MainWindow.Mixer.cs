@@ -18,7 +18,7 @@ public partial class MainWindow
     private void RefreshMixer()
     {
         List<AudioService.AppSound> apps = _demoMedia != null
-            ? [new("Spotify", 0.8f, false), new("Discord", 0.6f, false), new("chrome", 0.45f, false)]   // screenshots show nobody's real programs
+            ? [new(D("Яндекс Музыка", "Yandex Music"), 0.8f, false), new("Discord", 0.6f, false), new("chrome", 0.45f, false)]   // screenshots show nobody's real programs
             : _audio.AppSounds();
         MixerTile.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var key = string.Join("|", apps.Select(a => a.Name));

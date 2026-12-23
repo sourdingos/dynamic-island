@@ -61,6 +61,7 @@ public partial class MainWindow
         if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
         if (only is "" or "decor") await OwnDecorAsync(folder, Check);
         if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
+        if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
         if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
 
         // ---- the day

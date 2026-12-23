@@ -188,7 +188,7 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- the volume of each program
 
-    private List<AudioService.AppSound> SoundsNow => Settings.ReadOnly ? [new("Spotify", 0.8f, false), new("Discord", 0.6f, false), new("chrome", 0.45f, true)] : _soundsNow;
+    private List<AudioService.AppSound> SoundsNow => Settings.ReadOnly ? [new(D("Яндекс Музыка", "Yandex Music"), 0.8f, false), new("Discord", 0.6f, false), new("chrome", 0.45f, true)] : _soundsNow;
 
     private Action MixerWidget(Grid body)
     {

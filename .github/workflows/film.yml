@@ -1,0 +1,29 @@
+# Started by hand (Actions → Film → Run workflow): the scenes of the film about this build, taken of the program itself on a real
+# Windows (MainWindow.OwnFilm.cs), without words and music. Each file is kept as a blob of this repository, in no commit: its number is in the log.
+name: Film
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: 'which scenes ("home tabs sides like files timer reminder looks ghost end"); empty: all'
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  film:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build DynamicIsland.csproj -c Debug -r win-x64 --self-contained false -v q -nologo
+      - name: Film
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/film.ps1 -scenes "${{ inputs.scenes }}"
