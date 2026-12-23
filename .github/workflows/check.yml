@@ -52,4 +52,4 @@ jobs:
       - name: Glass
         if: inputs.what == 'glass'
         shell: pwsh
-        run: ./.github/glass.ps1
+        run: ./.github/glass.ps1 -part "${{ inputs.part }}"

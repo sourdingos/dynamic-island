@@ -204,6 +204,12 @@ public partial class MainWindow
         for (int i = 0; i < 60 && FindAll<Button>(_funBody).Count(b => b.Content as string == L.T("Читаю")) == 0; i++) await Task.Delay(50);
         await Shot("fun-manga-find", 900);
         check($"found in several catalogues at once, one that is silent is named ({net.Asked.Count} requests)", FindAll<Button>(_funBody).Count(b => b.Content as string == L.T("Читаю")) == 3 && FindAll<TextBlock>(_funBody).Any(t => t.Text.Contains("AniList") && t.Text.Contains(L.T("Не ответили: {0}.")[..11])));
+        // folded and opened again in the middle of it: what was found is still there
+        _pinnedOpen = false; SetMode(Mode.Compact);
+        await Task.Delay(500);
+        _pinnedOpen = true; Expand();
+        await Task.Delay(600);
+        check("folded and open again: what was found is still there", FindAll<Button>(_funBody).Count(b => b.Content as string == L.T("Читаю")) == 3 && FindAll<TextBox>(_funBody).First().Text == "фонарь");
         Press(FindAll<Button>(_funBody).First(b => b.Content as string == L.T("Читаю")));
         await Task.Delay(500);
         var title = _mangas.Titles.Single();

@@ -328,7 +328,7 @@ public partial class MainWindow
     /// <summary>A game from no shop: its program (or a shortcut to it), shown by hand.</summary>
     private void PickGame()
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Программа игры"), Filter = L.T("Программы") + "|*.exe", DereferenceLinks = true };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Программа игры"), Filter = L.T("Программы") + "|*.exe;*.lnk", DereferenceLinks = true };
         if (dlg.ShowDialog(this) != true) return;
         var exe = dlg.FileName;
         if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;

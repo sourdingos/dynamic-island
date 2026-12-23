@@ -91,6 +91,14 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>The island was folded and is open again: what was being searched for or read stands as it was; a card and the shelf are drawn anew.</summary>
+    private void ShowFunPage()
+    {
+        bool there = _funBody.Children.Count > 0;
+        if (there && _funView is "add" or "setup") { Remeasure(); return; }
+        if (there && _funView.Length > 0) RedrawCard(); else RenderFun();
+    }
+
     /// <summary>Another view of the page, coming in from its side.</summary>
     private void GoFun(string view)
     {

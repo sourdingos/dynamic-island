@@ -4154,7 +4154,7 @@ public partial class MainWindow : Window
         else if (TabCalendar.IsChecked == true) RenderCalendar();
         else if (TabTimer.IsChecked == true) RenderTimer();
         else if (TabDay.IsChecked == true) { _dayBack = 0; RenderDay(); }
-        else if (TabFun.IsChecked == true) RenderFun();
+        else if (TabFun.IsChecked == true) ShowFunPage();
         else if (TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
         else if (TabWidgets.IsChecked == true) ShowWidgetsPage();
         Remeasure();

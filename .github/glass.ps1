@@ -1,5 +1,7 @@
 # What only a real Windows shows (check.yml, "glass"): the blur under the plates over glass and over a see-through island, with a
 # window full of stripes and words under it; and the five whole looks on the folded island.
+# -part frost: only the glass that is frosted.
+param([string]$part = '')
 . "$PSScriptRoot/check.ps1" -only $true
 function Part($name, $x, $y, $w, $h, $times) {   # a piece of the screen, larger
   $bmp = New-Object System.Drawing.Bitmap $w, $h
@@ -27,7 +29,10 @@ $window = Start-Process pwsh -ArgumentList '-NoProfile', '-File', "$pwd\stripes.
 Start-Sleep 6
 $cx = [int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)
 foreach ($t in @('clear', '#7DD3FC'), @('matte', '#D1D1D6'), @('liquid', '#B9A4FF')) {
+  if ($part -eq 'frost' -and $t[0] -eq 'clear') { continue }
   foreach ($blur in 0, 85) {
+    # each run here is ended by force: without this the next one takes it for a death inside Windows' magnifier and does without glass
+    Remove-Item "$env:LOCALAPPDATA\DynamicIsland\magnifier.*" -ErrorAction SilentlyContinue
     Settings (',"LiteGraphics":false,"Glass":true,"OpenHotkey":"F8","ThemeId":"' + $t[0] + '","Scene":"' + $t[0] + '","IslandColor":"#0B0B14","AccentColor":"' + $t[1] + '","Aura":"none","Atelier":{"tiles.blur":"' + $blur + '","tiles.clear":"30"}')
     $p = Start-Process $exe -PassThru
     Start-Sleep 16
@@ -38,6 +43,7 @@ foreach ($t in @('clear', '#7DD3FC'), @('matte', '#D1D1D6'), @('liquid', '#B9A4F
 }
 $looks = @('arena', 'runes', '#081426', '#E8BE62'), @('dungeon', 'chains', '#120C0A', '#FF8A3D'), @('tabletop', 'dice', '#1C120B', '#F0586E'), @('cellar', 'rats', '#17120E', '#FFC94D'), @('fairywood', 'mushrooms', '#07160F', '#6AF0B8')
 foreach ($l in $looks) {
+  if ($part -eq 'frost') { break }
   Settings (',"LiteGraphics":false,"Backdrop":"' + $l[0] + '","Decor":"' + $l[1] + '","IslandColor":"' + $l[2] + '","AccentColor":"' + $l[3] + '","Aura":"none"')
   $p = Start-Process $exe -PassThru
   Start-Sleep 16
