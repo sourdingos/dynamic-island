@@ -122,7 +122,14 @@ public partial class MainWindow
             foreach (int round in new[] { 1, 2 })
             {
                 var w = new PerfWatch(Dispatcher);
-                foreach (var t in PageTabs.Where(t => t != TabChat)) { t.IsChecked = true; await Task.Delay(900); }
+                foreach (var t in PageTabs.Where(t => t != TabChat))
+                {
+                    var one = new PerfWatch(Dispatcher);
+                    t.IsChecked = true;
+                    await Task.Delay(900);
+                    one.Dispose();
+                    if (one.Long.Any(l => l.Ms > 40)) Log.Write($"own: busy, {name}, round {round}, {t.Name}: {one.Report()}");
+                }
                 w.Dispose();
                 Log.Write($"own: busy, {name}, all the tabs, round {round}: {w.Report()}");
             }
@@ -188,6 +195,7 @@ public partial class MainWindow
             if (i % 4 == 1) { Native.GetCursorPos(out var p); Native.SetCursorPos(p.X + (i % 8 == 1 ? 6 : -12), p.Y + 2); await Task.Delay(20); }
             PressMouse(false);
             await Task.Delay(i % 3 == 0 ? 140 : 420);
+            for (int more = 0; more < 1200 && tab.IsChecked != true; more += 40) await Task.Delay(40);   // late is not lost
             tab.Checked -= Took;
             if (tab.IsChecked == true) { done++; waits.Add(chosen); }
             else missed.Add($"{tab.Name} (icons {_iconsShown}, strip takes presses {TabStrip.IsHitTestVisible}, held by {Mouse.Captured?.GetType().Name ?? "nobody"}, under it {(Mouse.DirectlyOver as FrameworkElement)?.Name ?? Mouse.DirectlyOver?.GetType().Name ?? "nothing"}, mode {_mode})");

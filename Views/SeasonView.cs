@@ -25,8 +25,17 @@ public sealed partial class SeasonView : FrameworkElement
         set { if (_kind == value) return; _kind = value; Reset(); InvalidateVisual(); }
     }
 
-    /// <summary>The island is folded: a quieter scene (no flowers or umbrella over the pill's text).</summary>
-    public bool Compact { get; set; }
+    /// <summary>The island is folded (or on its way there): a quieter scene, with no flowers or umbrella over the pill's text.</summary>
+    public bool Folded
+    {
+        get => _folded;
+        set { if (_folded == value) return; _folded = value; _turned = Still || !IsVisible ? 0 : null; if (_kind.Length > 0) InvalidateVisual(); }
+    }
+    private bool _folded;
+    /// <summary>When the scene began to go over to its other look (null: it still has to, 0: it never had to).</summary>
+    private long? _turned = 0;
+    /// <summary>The look being drawn now: while one goes over to the other, both are.</summary>
+    private bool Compact { get; set; }
     /// <summary>Light theme: liquid glass's edge is brighter there.</summary>
     public bool Light { get; set; }
     /// <summary>The island is of liquid glass, and has another scene under it: the glass's own light goes over that.</summary>
@@ -90,7 +99,8 @@ public sealed partial class SeasonView : FrameworkElement
     }
 
     /// <summary>Advance the scene by dt seconds (called ~30 times a second while it's visible).</summary>
-    public void Step(double dt)
+    /// <param name="draw">false: time goes on, but the picture comes by itself (the island is changing its size, and is drawn with every frame)</param>
+    public void Step(double dt, bool draw = true)
     {
         if (_kind.Length == 0) return;
         dt = Math.Min(dt, 0.1) * Pace;
@@ -99,7 +109,7 @@ public sealed partial class SeasonView : FrameworkElement
         EaseColours(dt);
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2) return;
-        double floor = h - (Compact ? 1 : 4);
+        double floor = h - (_folded ? 1 : 4);
         for (int i = 0; i < _bits.Count; i++)
         {
             var b = _bits[i];
@@ -114,11 +124,11 @@ public sealed partial class SeasonView : FrameworkElement
             b.X += (b.Vx + sway * (_kind == "winter" ? 6 : 14)) * dt / w;
             b.Y += b.Vy * dt * (_kind == "autumn" ? 0.75 + 0.35 * Math.Abs(sway) : 1);
             b.Angle += b.Spin * dt * (0.6 + 0.4 * sway);
-            if (_kind == "autumn" && !Compact && b.Y > floor - 3 && _rnd.NextDouble() < 0.5) { b.Y = floor - 2 - _rnd.NextDouble() * 3; b.Resting = true; b.Phase = 0; continue; }
+            if (_kind == "autumn" && !_folded && b.Y > floor - 3 && _rnd.NextDouble() < 0.5) { b.Y = floor - 2 - _rnd.NextDouble() * 3; b.Resting = true; b.Phase = 0; continue; }
             if (b.Y > h + 8 || b.X < -0.06 || b.X > 1.06) _bits[i] = NewBit(false);
         }
 
-        InvalidateVisual();
+        if (draw) InvalidateVisual();
     }
 
     // ------------------------------------------------------------------ drawing
@@ -131,6 +141,29 @@ public sealed partial class SeasonView : FrameworkElement
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2 || _kind.Length == 0) return;
         if (_bits.Count == 0 && _kind is "winter" or "spring" or "autumn") Reset();
+        // opened, the island shows the open scene from its first frame on: what has room for it, the rest as it grows. Folded, the
+        // pill's own comes when the island is nearly there; the two go over into one another.
+        if (_turned == null && (!_folded || Math.Min(w, h) <= FoldedHigh)) _turned = Environment.TickCount64;
+        double k = _turned is { } since ? Math.Clamp((Environment.TickCount64 - since) / 220.0, 0, 1) : 0;
+        if (k < 1)
+        {
+            Compact = !_folded;
+            if (k > 0.5) dc.PushOpacity(2 - 2 * k);
+            DrawAs(dc, w, h);
+            if (k > 0.5) dc.Pop();
+        }
+        Compact = _folded;
+        if (k <= 0) return;
+        if (k < 0.5) dc.PushOpacity(2 * k);
+        DrawAs(dc, w, h);
+        if (k < 0.5) dc.Pop();
+    }
+
+    /// <summary>It goes over from one look to the other: a picture more is wanted.</summary>
+    public bool Turning => _turned is not { } since || Environment.TickCount64 - since < 260;
+
+    private void DrawAs(DrawingContext dc, double w, double h)
+    {
         switch (_kind)
         {
             case "spring": DrawSpring(dc, w, h); break;

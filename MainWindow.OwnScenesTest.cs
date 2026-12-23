@@ -60,7 +60,7 @@ public partial class MainWindow
         ApplyThemePreset(BuiltInThemes.First(t => t.Id == "winter"));
         check("a theme with a scene of its own is chosen: that scene, not the background", _settings.Backdrop == "" && Season.Kind == "winter");
         Choose(0, "none");
-        check("…and none at all, if so wished", Season.Kind == "" && Season.Visibility == Visibility.Collapsed && !_seasonTimer.IsEnabled);
+        check("…and none at all, if so wished", Season.Kind == "" && Season.Visibility == Visibility.Collapsed && _seasonPace == 0);
         Choose(0, "");
         check("…and as the theme has it", Season.Kind == "winter");
         ApplyThemePreset(BuiltInThemes.First(t => t.Id == "liquid"));
@@ -160,7 +160,7 @@ public partial class MainWindow
             {
                 SeasonView Of(double w, double h, bool compact)
                 {
-                    var v = new SeasonView { Kind = kind, Width = w, Height = h, Compact = compact, Light = light, Level = 0.7, Clip = new RectangleGeometry(new Rect(0, 0, w, h), compact ? h / 2 : 26, compact ? h / 2 : 26) };
+                    var v = new SeasonView { Kind = kind, Width = w, Height = h, Folded = compact, Light = light, Level = 0.7, Clip = new RectangleGeometry(new Rect(0, 0, w, h), compact ? h / 2 : 26, compact ? h / 2 : 26) };
                     v.Measure(new Size(w, h)); v.Arrange(new Rect(0, 0, w, h));
                     for (int i = 0; i < 260; i++) v.Step(0.04);
                     return v;
@@ -171,7 +171,7 @@ public partial class MainWindow
                 {
                     Margin = new Thickness(6), Children =
                     {
-                        new Border { Background = under, CornerRadius = new CornerRadius(v.Compact ? v.Height / 2 : 26) }, v,
+                        new Border { Background = under, CornerRadius = new CornerRadius(v.Folded ? v.Height / 2 : 26) }, v,
                         new TextBlock { Text = words, Foreground = ink, FontSize = size, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
                     },
                 };
@@ -188,7 +188,7 @@ public partial class MainWindow
             for (int c = 0; c < 2; c++)
             {
                 var size = c == 0 ? new Size(620, 520) : new Size(220, 36);
-                var v = new SeasonView { Kind = kind, Width = size.Width, Height = size.Height, Compact = c == 1 };
+                var v = new SeasonView { Kind = kind, Width = size.Width, Height = size.Height, Folded = c == 1 };
                 v.Measure(size); v.Arrange(new Rect(size));
                 for (int i = 0; i < 40; i++) { v.Step(0.033); v.Arrange(new Rect(size)); }
                 var clock = Stopwatch.StartNew();

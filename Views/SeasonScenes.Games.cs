@@ -7,44 +7,57 @@ namespace DynamicIsland.Views;
 /// <summary>
 /// Own: moving backgrounds in the mood of games, every thing in them made up here: an arena of magic and gold, a dungeon with
 /// torches, a table with a map and dice, the cellar of a family of rats, a wood where the mushrooms shine. What stands still is
-/// drawn once into a picture (<see cref="Standing"/>); only what moves is drawn with every step.
+/// drawn once into pictures that hang on the island's edges and corners (<see cref="Piece"/>); only what moves is drawn with every step.
 /// </summary>
 public sealed partial class SeasonView
 {
     // ---------------------------------------------------------------- what stands still
 
-    private readonly (BitmapSource? Picture, Size For)[] _standing = new (BitmapSource?, Size)[2];   // of the open island, of the pill
-    private string _standingOf = "";
-    private Size _sizeSeen;
-    private long _sizeSince;
+    private readonly Dictionary<(string Name, bool Folded), (BitmapSource Picture, Size Size)> _pieces = [];
+    private (string Kind, double Scale) _piecesOf;
+    private bool _ahead, _madeAhead;
+
+    /// <summary>The largest the island opens to: a wall is made so large once, and the island shows the middle of it. Folded (a notice counts as that) it is lower.</summary>
+    private const double StageW = 900;
+    private double StageH => Compact ? FoldedHigh : 720;
+    private const double FoldedHigh = 230;
 
     /// <summary>
-    /// The part of a scene that doesn't move, as a picture made once for the island's size. While the island is on its way to
-    /// another size the last picture stands at the bottom of it as it is: made anew for every frame it would hold the island up.
+    /// A part of a scene that stands still, as a picture made once. Its size is its own and not the island's: with another page, or
+    /// while the island opens, it only hangs elsewhere (in a corner, from the middle of the upper or the lower edge). Nothing in it is
+    /// made anew, stretched or laid out another way: that was the background's jump.
     /// </summary>
-    private void Standing(DrawingContext dc, double w, double h, Action<DrawingContext> draw)
+    private void Piece(DrawingContext dc, string name, double w, double h, double x, double y, Action<DrawingContext> draw)
     {
-        if (_standingOf != _kind) { _standing[0] = _standing[1] = default; _standingOf = _kind; }
-        var size = new Size(Math.Ceiling(w), Math.Ceiling(h));
-        long now = Environment.TickCount64;
-        if (size != _sizeSeen) (_sizeSeen, _sizeSince) = (size, now);
-        ref var had = ref _standing[Compact ? 1 : 0];
-        bool there = now - _sizeSince > 130 || Still;
-        if (had.Picture == null && !there) { draw(dc); return; }
-        if (had.Picture == null || had.For != size && there)
+        double k = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (_piecesOf != (_kind, k)) { _pieces.Clear(); _piecesOf = (_kind, k); }
+        if (!_pieces.TryGetValue((name, Compact), out var p))
         {
-            double k = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            if (_ahead && _madeAhead) return;   // one at a time
+            _madeAhead = true;
             var v = new DrawingVisual();
             using (var on = v.RenderOpen()) draw(on);
-            var made = new RenderTargetBitmap(Math.Max(1, (int)(size.Width * k)), Math.Max(1, (int)(size.Height * k)), 96 * k, 96 * k, PixelFormats.Pbgra32);
+            var made = new RenderTargetBitmap((int)Math.Ceiling(w * k), (int)Math.Ceiling(h * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
             made.Render(v);
             made.Freeze();
-            had = (made, size);
+            _pieces[(name, Compact)] = p = (made, new Size(made.PixelWidth / k, made.PixelHeight / k));
         }
-        var (pw, ph) = (had.For.Width, had.For.Height);
-        bool near = Math.Abs(w - pw) < pw * 0.15 && Math.Abs(h - ph) < ph * 0.15;
-        dc.DrawImage(had.Picture, near ? new Rect(0, 0, w, h) : new Rect((w - pw) / 2, h - ph, pw, ph));
+        // on whole points of the screen: between them it would blur
+        dc.DrawImage(p.Picture, new Rect(Math.Round(x * k) / k, Math.Round(y * k) / k, p.Size.Width, p.Size.Height));
     }
+
+    /// <summary>One more still part of the open scene is made while nobody waits for it. False: they are all there.</summary>
+    public bool MakeAhead()
+    {
+        if (!GameScenes.Contains(_kind)) return false;
+        (_ahead, _madeAhead, Compact) = (true, false, false);
+        using (var dc = new DrawingVisual().RenderOpen()) DrawScene(dc, 640, 400);
+        _ahead = false;
+        return _madeAhead;
+    }
+
+    /// <summary>The middle of the stage on the middle of the island.</summary>
+    private static double Mid(double w) => (w - StageW) / 2;
 
     private static Geometry Outlined(Action<StreamGeometryContext> draw)
     {
@@ -62,42 +75,52 @@ public sealed partial class SeasonView
 
     private void DrawArena(DrawingContext dc, double w, double h)
     {
-        double floor = Compact ? h * 0.92 : h - Math.Clamp(h * 0.13, 26, 54);
-        Standing(dc, w, h, on =>
+        double floor = Compact ? h * 0.92 : h - 44;
+        dc.DrawRectangle(Sky(Color.FromArgb(0xB0, 0x0A, 0x1C, 0x40), Color.FromArgb(0xE0, 0x04, 0x0C, 0x1A)), null, new Rect(0, 0, w, h));
+        // spires: low ones far away all along, high ones towards the edges
+        void Spire(DrawingContext on, Random rnd, double x, double foot, double tall, bool far)
         {
-            on.DrawRectangle(Sky(Color.FromArgb(0xB0, 0x0A, 0x1C, 0x40), Color.FromArgb(0xE0, 0x04, 0x0C, 0x1A)), null, new Rect(0, 0, w, h));
-            // spires far away, standing closer to the edges
+            double half = tall * (0.075 + 0.05 * rnd.NextDouble());
+            on.DrawGeometry(Tone(far ? C(0x12, 0x2C, 0x52) : C(0x0A, 0x1A, 0x34), 0.9), null, Corners(new(x, foot - tall), new(x + half, foot - tall * 0.62), new(x + half * 0.8, foot + 4), new(x - half * 0.8, foot + 4), new(x - half, foot - tall * 0.55)));
+            // its lit side
+            on.DrawGeometry(Tone(far ? C(0x2C, 0x5A, 0x8C) : C(0x1C, 0x3C, 0x66), 0.55), null, Corners(new(x, foot - tall), new(x + half, foot - tall * 0.62), new(x + half * 0.8, foot + 4), new(x + half * 0.15, foot + 4)));
+        }
+        double high = Compact ? 22 : 190, wing = Compact ? 84 : 250;
+        Piece(dc, "far", StageW, high + 4, Mid(w), floor - high, on =>
+        {
             var rnd = new Random(5);
-            int n = Compact ? 8 : 16;
-            for (int layer = 0; layer < 2; layer++)
-                for (int i = 0; i < n; i++)
-                {
-                    double u = (i + rnd.NextDouble() * 0.7) / n, aside = Math.Abs(u - 0.5) * 2, tall = (Compact ? h * 0.62 : Math.Min(h * 0.44, 190)) * (0.25 + 0.75 * aside) * (0.6 + 0.4 * rnd.NextDouble()) * (layer == 0 ? 1 : 0.62), half = tall * (0.075 + 0.05 * rnd.NextDouble());
-                    double x = u * w;
-                    var c = layer == 0 ? C(0x12, 0x2C, 0x52) : C(0x0A, 0x1A, 0x34);
-                    on.DrawGeometry(Tone(c, 0.9), null, Corners(new(x, floor - tall), new(x + half, floor - tall * 0.62), new(x + half * 0.8, floor + 4), new(x - half * 0.8, floor + 4), new(x - half, floor - tall * 0.55)));
-                    // its lit side
-                    on.DrawGeometry(Tone(layer == 0 ? C(0x2C, 0x5A, 0x8C) : C(0x1C, 0x3C, 0x66), 0.55), null, Corners(new(x, floor - tall), new(x + half, floor - tall * 0.62), new(x + half * 0.8, floor + 4), new(x + half * 0.15, floor + 4)));
-                }
-            on.DrawRectangle(Sky(Color.FromArgb(0xE8, 0x08, 0x16, 0x2C), Color.FromArgb(0xF0, 0x04, 0x0A, 0x16)), null, new Rect(0, floor, w, h - floor + 1));
-            on.DrawRectangle(Tone(ArenaGold, 0.55), null, new Rect(0, floor - 0.5, w, 1));
-            if (Compact) return;
-            // gold in the upper corners: angles one in another, and a stone
-            foreach (int side in new[] { 0, 1 })
-            {
-                double X(double x) => side == 0 ? x : w - x;
-                for (int i = 0; i < 3; i++)
-                {
-                    double o = 15 + i * 5, len = 74 - i * 20;
-                    on.DrawGeometry(null, Line(ArenaGold, 0.42 - 0.10 * i, 1.1), Outlined(c => { c.BeginFigure(new Point(X(o), 24 + o + len * 0.6), false, false); c.LineTo(new Point(X(o), 6 + o), true, false); c.LineTo(new Point(X(o + 7), o - 1), true, false); c.LineTo(new Point(X(o + len), o - 1), true, false); }));
-                }
-                on.DrawGeometry(Tone(ArenaBlue, 0.7), Line(ArenaGold, 0.8, 1), Corners(new(X(21), 13), new(X(25), 19), new(X(21), 25), new(X(17), 19)));
-            }
+            for (double x = 8; x < StageW; x += (Compact ? 17 : 44) * (0.6 + 0.8 * rnd.NextDouble())) Spire(on, rnd, x, high, high * (0.22 + 0.18 * rnd.NextDouble()), true);
         });
+        foreach (bool right in new[] { false, true })
+            Piece(dc, right ? "right" : "left", wing, high + 4, right ? w - wing : 0, floor - high, on =>
+            {
+                var rnd = new Random(right ? 8 : 3);
+                foreach (bool far in new[] { true, false })
+                    for (int i = 0; i < 6; i++)
+                    {
+                        double u = (i + 0.7 * rnd.NextDouble()) / 6;
+                        Spire(on, rnd, right ? wing * (1 - u) : wing * u, high, high * (1 - 0.72 * u) * (0.62 + 0.38 * rnd.NextDouble()) * (far ? 1 : 0.62), far);
+                    }
+            });
+        dc.DrawRectangle(Sky(Color.FromArgb(0xE8, 0x08, 0x16, 0x2C), Color.FromArgb(0xF0, 0x04, 0x0A, 0x16)), null, new Rect(0, floor, w, Math.Max(0, h - floor + 1)));
+        dc.DrawRectangle(Tone(ArenaGold, 0.55), null, new Rect(0, floor - 0.5, w, 1));
+        // gold in the upper corners: angles one in another, and a stone
+        if (!Compact)
+            foreach (bool right in new[] { false, true })
+                Piece(dc, right ? "gold right" : "gold left", 100, 110, right ? w - 100 : 0, 0, on =>
+                {
+                    double X(double x) => right ? 100 - x : x;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        double o = 15 + i * 5, len = 74 - i * 20;
+                        on.DrawGeometry(null, Line(ArenaGold, 0.42 - 0.10 * i, 1.1), Outlined(c => { c.BeginFigure(new Point(X(o), 24 + o + len * 0.6), false, false); c.LineTo(new Point(X(o), 6 + o), true, false); c.LineTo(new Point(X(o + 7), o - 1), true, false); c.LineTo(new Point(X(o + len), o - 1), true, false); }));
+                    }
+                    on.DrawGeometry(Tone(ArenaBlue, 0.7), Line(ArenaGold, 0.8, 1), Corners(new(X(21), 13), new(X(25), 19), new(X(21), 25), new(X(17), 19)));
+                });
         double glow = 0.7 + 0.3 * Math.Sin(_t * 1.1);
         // the circle on the floor, its signs going round
         var mid = new Point(w / 2, floor + (Compact ? 0 : (h - floor) * 0.42));
-        double rx = Compact ? w * 0.34 : Math.Min(w * 0.36, 230), ry = Compact ? 4.5 : rx * 0.13;
+        double rx = Compact ? w * 0.34 : Math.Min(w * 0.36, 200), ry = Compact ? 4.5 : rx * 0.13;
         dc.DrawEllipse(SoftLight(ArenaBlue, (Compact ? 0.40 : 0.34) * glow), null, mid, rx * 1.15, Compact ? h * 0.5 : ry * 3.4);
         foreach (double k in Compact ? [1.0] : new[] { 1.0, 0.80, 0.46 })
             dc.DrawEllipse(null, Line(k == 0.80 ? ArenaGold : ArenaBlue, 0.65 * glow, k == 1 ? 1.4 : 0.9), mid, rx * k, ry * k);
@@ -119,12 +142,13 @@ public sealed partial class SeasonView
                 dc.DrawLine(Line(ArenaBlue, 0.34 * glow, 0.9), On(a, 0.46), On(b, 0.46));
             }
         }
-        // stones hanging in the air
-        int stones = Compact ? 2 : 5;
-        for (int i = 0; i < stones; i++)
+        // stones hanging in the air, each so far from its edge and over the floor
+        (double X, double Up, double Size)[] stones = Compact ? [(w * 0.10, h * 0.50, 4.2), (w * 0.90, h * 0.50, 4.2)]
+            : [(44, 112, 13), (w - 44, 140, 11), (108, 58, 7.5), (w - 102, 64, 8), (w - 28, 204, 6)];
+        for (int i = 0; i < stones.Length; i++)
         {
-            double u = Compact ? (i == 0 ? 0.10 : 0.90) : new[] { 0.07, 0.93, 0.17, 0.84, 0.955 }[i], s = Compact ? 4.2 : new[] { 13.0, 11, 7.5, 8, 6 }[i];
-            var at = new Point(w * u, (Compact ? h * 0.42 : h * new[] { 0.60, 0.52, 0.74, 0.72, 0.36 }[i]) + (Compact ? 1.4 : 5) * Math.Sin(_t * 0.9 + i * 1.9));
+            var (x, up, s) = stones[i];
+            var at = new Point(x, floor - up + (Compact ? 1.4 : 5) * Math.Sin(_t * 0.9 + i * 1.9));
             double turn = Math.Sin(_t * 0.6 + i) * 0.35;
             dc.DrawEllipse(SoftLight(ArenaBlue, 0.42 * glow), null, at, s * 2.4, s * 2.6);
             Point P2(double x, double y) => new(at.X + s * x, at.Y + s * y);
@@ -137,7 +161,7 @@ public sealed partial class SeasonView
         {
             var m = _motes[i];
             double age = Frac(m.Y + _t * 0.09 * m.Pace * (Compact ? 1.8 : 1)), a = m.Phase + _t * 0.25;
-            var at = new Point(mid.X + rx * (0.3 + 0.75 * m.X) * Math.Cos(a), mid.Y - age * h * (Compact ? 0.9 : 0.62));
+            var at = new Point(mid.X + rx * (0.3 + 0.75 * m.X) * Math.Cos(a), mid.Y - age * (Compact ? h * 0.9 : 236));
             double shine = Math.Sin(age * Math.PI) * (0.6 + 0.4 * Math.Sin(_t * 5 * m.Pace + m.Phase));
             dc.DrawEllipse(Tone(m.Hue > 0.6 ? ArenaGold : ArenaBlue, shine), null, at, 0.7 + m.Size * 0.9, 0.9 + m.Size * 1.2);
         }
@@ -145,56 +169,76 @@ public sealed partial class SeasonView
 
     // ---------------------------------------------------------------- a dungeon
 
+    private static readonly Brush MiddleShade = Shade();
+    private static Brush Shade()
+    {
+        var g = new LinearGradientBrush([new GradientStop(Color.FromArgb(0x06, 0, 0, 0), 0), new GradientStop(Color.FromArgb(0x96, 0, 0, 0), 0.5), new GradientStop(Color.FromArgb(0x06, 0, 0, 0), 1)], 0);
+        g.Freeze();
+        return g;
+    }
+
     private static readonly Color Fire = C(0xFF, 0x7A, 0x22), FireHeart = C(0xFF, 0xD8, 0x7A);
 
     private void DrawDungeon(DrawingContext dc, double w, double h)
     {
         double stone = Compact ? 9 : 26;
-        Standing(dc, w, h, on =>
+        Piece(dc, "wall", StageW, StageH, Mid(w), 0, on =>
         {
-            on.DrawRectangle(Tone(C(0x0C, 0x0A, 0x0A), 1), null, new Rect(0, 0, w, h));
+            on.DrawRectangle(Tone(C(0x0C, 0x0A, 0x0A), 1), null, new Rect(0, 0, StageW, StageH));
             var rnd = new Random(9);
-            // a wall of blocks, no two of a size, darker towards the middle, where the words are
-            int row = 0;
-            for (double y = Compact ? 0 : -8; y < h; y += stone, row++)
-                for (double x = -rnd.NextDouble() * stone * 2; x < w;)
+            // a wall of blocks, no two of a size
+            for (double y = Compact ? 0 : -8; y < StageH; y += stone)
+                for (double x = -rnd.NextDouble() * stone * 2; x < StageW;)
                 {
-                    double wide = stone * (1.3 + rnd.NextDouble() * 1.5), aside = Math.Abs((x + wide / 2) / w - 0.5) * 2, v = 0.62 + 0.38 * rnd.NextDouble();
-                    double light = (0.42 + 0.58 * aside) * v;
+                    double wide = stone * (1.3 + rnd.NextDouble() * 1.5), light = 0.62 + 0.38 * rnd.NextDouble();
                     var c = Color.FromRgb((byte)(0x3A * light), (byte)(0x32 * light), (byte)(0x2E * light));
                     on.DrawRoundedRectangle(Tone(c, 1), null, new Rect(x + 0.8, y + 0.8, wide - 1.6, stone - 1.6), Compact ? 1.4 : 3.2, Compact ? 1.4 : 3.2);
                     on.DrawLine(Line(Color.FromRgb((byte)(0x74 * light), (byte)(0x66 * light), (byte)(0x5C * light)), 0.55, Compact ? 0.6 : 1), new Point(x + 3, y + 1.6), new Point(x + wide - 4, y + 1.6));
                     if (!Compact && rnd.NextDouble() < 0.16)
                     {
                         // a crack
-                        double cx = x + wide * (0.3 + 0.4 * rnd.NextDouble());
-                        on.DrawGeometry(null, Line(Colors.Black, 0.55, 1), Outlined(g => { g.BeginFigure(new Point(cx, y + 3), false, false); g.LineTo(new Point(cx + 3, y + stone * 0.4), true, true); g.LineTo(new Point(cx - 1, y + stone * 0.6), true, true); g.LineTo(new Point(cx + 4, y + stone * 0.85), true, true); }));
+                        double cx = x + wide * (0.3 + 0.4 * rnd.NextDouble()), cy = y;
+                        on.DrawGeometry(null, Line(Colors.Black, 0.55, 1), Outlined(g => { g.BeginFigure(new Point(cx, cy + 3), false, false); g.LineTo(new Point(cx + 3, cy + stone * 0.4), true, true); g.LineTo(new Point(cx - 1, cy + stone * 0.6), true, true); g.LineTo(new Point(cx + 4, cy + stone * 0.85), true, true); }));
                     }
                     x += wide;
                 }
-            if (Compact) return;
-            // a way down, barred
-            double gw = Math.Clamp(w * 0.10, 44, 66), gh = Math.Clamp(h * 0.24, 58, 96), gx = w * 0.5 - gw / 2;
-            var arch = Outlined(g => { g.BeginFigure(new Point(gx, h + 2), true, true); g.LineTo(new Point(gx, h - gh + gw / 2), true, false); g.ArcTo(new Point(gx + gw, h - gh + gw / 2), new Size(gw / 2, gw / 2), 0, false, SweepDirection.Clockwise, true, false); g.LineTo(new Point(gx + gw, h + 2), true, false); });
-            on.DrawGeometry(Tone(C(0x04, 0x03, 0x04), 1), Line(C(0x4A, 0x40, 0x3A), 0.9, 5), arch);
-            on.DrawGeometry(null, Line(C(0x20, 0x1B, 0x19), 1, 1.4), arch);
-            // moss at the foot of the wall
-            for (int i = 0; i < 26; i++) { double x = rnd.NextDouble() * w; on.DrawEllipse(Tone(C(0x3A, 0x4C, 0x26), 0.30), null, new Point(x, h - rnd.NextDouble() * 5), 6 + rnd.NextDouble() * 14, 3 + rnd.NextDouble() * 5); }
         });
+        dc.DrawRectangle(MiddleShade, null, new Rect(0, 0, w, h));   // darker towards the middle, where the words are
+        const double gw = 60, gh = 88;   // a way down, barred
+        double gx = w / 2 - gw / 2;
+        if (!Compact)
+        {
+            Piece(dc, "moss", StageW, 16, Mid(w), h - 15, on =>
+            {
+                var rnd = new Random(31);
+                for (int i = 0; i < 38; i++) { double x = rnd.NextDouble() * StageW; on.DrawEllipse(Tone(C(0x3A, 0x4C, 0x26), 0.30), null, new Point(x, 15 - rnd.NextDouble() * 5), 6 + rnd.NextDouble() * 14, 3 + rnd.NextDouble() * 5); }
+            });
+            Piece(dc, "gate", gw + 12, gh + 6, gx - 6, h - gh - 4, on =>
+            {
+                double low = gh + 6;
+                var arch = Outlined(g => { g.BeginFigure(new Point(6, low), true, true); g.LineTo(new Point(6, 4 + gw / 2), true, false); g.ArcTo(new Point(6 + gw, 4 + gw / 2), new Size(gw / 2, gw / 2), 0, false, SweepDirection.Clockwise, true, false); g.LineTo(new Point(6 + gw, low), true, false); });
+                on.DrawGeometry(Tone(C(0x04, 0x03, 0x04), 1), Line(C(0x4A, 0x40, 0x3A), 0.9, 5), arch);
+                on.DrawGeometry(null, Line(C(0x20, 0x1B, 0x19), 1, 1.4), arch);
+            });
+        }
         double Flicker(int i) => 0.76 + 0.13 * Math.Sin(_t * 9.1 + i * 2.7) + 0.08 * Math.Sin(_t * 17.3 + i) + 0.05 * Math.Sin(_t * 31);
         if (!Compact)
         {
             // someone is behind the bars: two eyes now and then
-            double gw = Math.Clamp(w * 0.10, 44, 66), gh = Math.Clamp(h * 0.24, 58, 96), gx = w * 0.5 - gw / 2, watch = Frac(_t / 13);
+            double watch = Frac(_t / 13);
             dc.DrawEllipse(SoftLight(C(0xC8, 0x1E, 0x14), 0.30 + 0.08 * Math.Sin(_t * 1.3)), null, new Point(w / 2, h + 4), gw * 0.7, gh * 0.55);
             if (watch is > 0.3 and < 0.62 && Frac(_t * 0.31) > 0.05)
                 foreach (int side in new[] { -1, 1 }) dc.DrawEllipse(Tone(C(0xFF, 0x4A, 0x32), 0.95), null, new Point(w / 2 + side * 5.5 + 3 * Math.Sin(_t * 0.5), h - gh * 0.44), 1.9, 1.2);
-            for (int i = 0; i < 5; i++) dc.DrawLine(Line(C(0x5C, 0x54, 0x50), 0.85, 2.2), new Point(gx + gw * (i + 0.5) / 5, h - gh + gw * (0.5 - 0.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((i + 0.5) / 2.5 - 1, 2))))), new Point(gx + gw * (i + 0.5) / 5, h));
+            Piece(dc, "bars", gw, gh, gx, h - gh, on =>
+            {
+                for (int i = 0; i < 5; i++) on.DrawLine(Line(C(0x5C, 0x54, 0x50), 0.85, 2.2), new Point(gw * (i + 0.5) / 5, gw * (0.5 - 0.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((i + 0.5) / 2.5 - 1, 2))))), new Point(gw * (i + 0.5) / 5, gh));
+            });
         }
+        double torch = Compact ? h * 0.60 : Math.Min(h * 0.46, 132);
         // a torch on each side
         foreach (int side in new[] { 0, 1 })
         {
-            var at = new Point(side == 0 ? (Compact ? 13 : 24) : w - (Compact ? 13 : 24), Compact ? h * 0.60 : h * 0.46);
+            var at = new Point(side == 0 ? (Compact ? 13 : 24) : w - (Compact ? 13 : 24), torch);
             double f = Flicker(side), s = Compact ? 0.42 : 1;
             dc.DrawEllipse(SoftLight(Fire, 0.50 * f), null, at, 120 * s, (Compact ? 60 : 130) * s);
             dc.DrawEllipse(SoftLight(FireHeart, 0.34 * f), null, at, 52 * s, 56 * s);
@@ -220,7 +264,7 @@ public sealed partial class SeasonView
         {
             var m = _motes[i];
             double age = Frac(m.Y + _t * 0.12 * m.Pace * (Compact ? 1.8 : 1)), from = i % 2 == 0 ? (Compact ? 13 : 24) : w - (Compact ? 13 : 24), way = (i % 2 == 0 ? 1 : -1) * (Compact ? 40 : 130) * m.X;
-            var at = new Point(from + way * age + (Compact ? 3 : 10) * Math.Sin(_t * 1.7 * m.Pace + m.Phase), (Compact ? h * 0.55 : h * 0.44) - age * h * (Compact ? 0.6 : 0.42) + (m.Hue > 0.7 ? age * age * h * 0.5 : 0));
+            var at = new Point(from + way * age + (Compact ? 3 : 10) * Math.Sin(_t * 1.7 * m.Pace + m.Phase), torch - (Compact ? 2 : 8) - age * (Compact ? h * 0.6 : torch - 16) + (m.Hue > 0.7 ? age * age * (Compact ? h * 0.5 : 180) : 0));
             double shine = (1 - age) * (0.6 + 0.4 * Math.Sin(_t * 10 * m.Pace + m.Phase));
             dc.DrawEllipse(Tone(age < 0.4 ? C(0xFF, 0xD0, 0x70) : C(0xFF, 0x70, 0x30), shine), null, at, 0.6 + 0.8 * m.Size, 0.6 + 0.8 * m.Size);
         }
@@ -233,81 +277,97 @@ public sealed partial class SeasonView
 
     private static readonly Color MapInk = C(0xD8, 0xB0, 0x78);
 
-    /// <summary>The way on the map, in parts of the island: from the village over the hills to the cross.</summary>
-    private static Point MapWay(double u, double w, double h) => new(w * (0.10 + 0.70 * u), h * (0.80 - 0.13 * Math.Sin(u * Math.PI * 1.15) + 0.045 * Math.Sin(u * 13)));
+    /// <summary>The way on the map, from the village over the hills to the cross: so far from the middle and from the lower edge.</summary>
+    private static Point MapWay(double u, double w, double h) => new(w / 2 - 256 + 448 * u, h - 76 - 49 * Math.Sin(u * Math.PI * 1.15) + 17 * Math.Sin(u * 13));
 
     private void DrawTabletop(DrawingContext dc, double w, double h)
     {
-        Standing(dc, w, h, on =>
+        // planks, and on them an old map, all of it dark: words lie over it
+        double plank = Compact ? 12 : 44, inset = Compact ? 5 : 16;
+        Piece(dc, "planks", StageW, StageH, Mid(w), 0, on =>
         {
-            // planks, and on them an old map, all of it dark: words lie over it
-            on.DrawRectangle(Sky(C(0x24, 0x15, 0x0C), C(0x17, 0x0D, 0x08)), null, new Rect(0, 0, w, h));
+            on.DrawRectangle(Tone(C(0x1E, 0x11, 0x0A), 1), null, new Rect(0, 0, StageW, StageH));
             var rnd = new Random(12);
-            double plank = Compact ? 12 : 44;
-            for (double y = plank * 0.6; y < h; y += plank)
+            for (double y = plank * 0.6; y < StageH; y += plank)
             {
-                on.DrawLine(Line(Colors.Black, 0.5, 1.6), new Point(0, y), new Point(w, y));
-                on.DrawLine(Line(C(0x6A, 0x46, 0x2A), 0.35, 0.8), new Point(0, y + 1.4), new Point(w, y + 1.4));
-                for (int i = 0; i < (Compact ? 3 : 7); i++) { double x = rnd.NextDouble() * w; on.DrawLine(Line(C(0x5A, 0x3A, 0x22), 0.3, 0.8), new Point(x, y + plank * (0.3 + 0.5 * rnd.NextDouble())), new Point(x + 30 + 60 * rnd.NextDouble(), y + plank * (0.3 + 0.5 * rnd.NextDouble()))); }
+                on.DrawLine(Line(Colors.Black, 0.5, 1.6), new Point(0, y), new Point(StageW, y));
+                on.DrawLine(Line(C(0x6A, 0x46, 0x2A), 0.35, 0.8), new Point(0, y + 1.4), new Point(StageW, y + 1.4));
+                for (int i = 0; i < 10; i++) { double x = rnd.NextDouble() * StageW; on.DrawLine(Line(C(0x5A, 0x3A, 0x22), 0.3, 0.8), new Point(x, y + plank * (0.3 + 0.5 * rnd.NextDouble())), new Point(x + 30 + 60 * rnd.NextDouble(), y + plank * (0.3 + 0.5 * rnd.NextDouble()))); }
             }
-            double inset = Compact ? 5 : 16;
-            var sheet = Outlined(g =>
-            {
-                // its edges are worn
-                double Wear() => (rnd.NextDouble() - 0.5) * (Compact ? 1.6 : 6);
-                g.BeginFigure(new Point(inset, inset), true, true);
-                for (double x = inset; x < w - inset; x += Compact ? 9 : 22) g.LineTo(new Point(x, inset + Wear()), true, true);
-                for (double y = inset; y < h - inset; y += Compact ? 9 : 22) g.LineTo(new Point(w - inset + Wear(), y), true, true);
-                for (double x = w - inset; x > inset; x -= Compact ? 9 : 22) g.LineTo(new Point(x, h - inset + Wear()), true, true);
-                for (double y = h - inset; y > inset; y -= Compact ? 9 : 22) g.LineTo(new Point(inset + Wear(), y), true, true);
-            });
-            on.DrawGeometry(Sky(Color.FromArgb(0xFF, 0x3E, 0x2B, 0x19), Color.FromArgb(0xFF, 0x33, 0x22, 0x13)), Line(C(0x7A, 0x58, 0x36), 0.6, 1), sheet);
-            if (Compact)
-            {
-                for (int i = 0; i < 9; i++) { double x = w * (0.08 + 0.1 * i), t = 4 + 3 * rnd.NextDouble(); on.DrawGeometry(null, Line(MapInk, 0.28, 0.8), Outlined(g => { g.BeginFigure(new Point(x - t, h * 0.42), false, false); g.LineTo(new Point(x, h * 0.42 - t), true, true); g.LineTo(new Point(x + t, h * 0.42), true, true); })); }
-                return;
-            }
-            var ink = Line(MapInk, 0.34, 1.1);
-            // a coast with its water lines
-            for (int i = 0; i < 4; i++)
-                on.DrawGeometry(null, Line(MapInk, 0.34 - 0.08 * i, i == 0 ? 1.4 : 0.8), Outlined(g =>
-                {
-                    for (double u = 0; u <= 1.001; u += 0.02)
-                    {
-                        var p = new Point(w * (0.62 + 0.40 * u) + i * 4.5, 30 - i * 4.5 + h * (0.30 * u * u + 0.02 * Math.Sin(u * 17)));
-                        if (u == 0) g.BeginFigure(p, false, false); else g.LineTo(p, true, true);
-                    }
-                }));
-            // hills, firs, a village
-            foreach (var (x, y, s) in new[] { (0.40, 0.60, 13.0), (0.44, 0.585, 17), (0.49, 0.60, 12), (0.53, 0.615, 9), (0.80, 0.52, 11), (0.84, 0.535, 8) })
-            {
-                on.DrawGeometry(null, ink, Outlined(g => { g.BeginFigure(new Point(w * x - s, h * y), false, false); g.LineTo(new Point(w * x, h * y - s * 1.2), true, true); g.LineTo(new Point(w * x + s, h * y), true, true); }));
-                on.DrawLine(Line(MapInk, 0.2, 0.9), new Point(w * x + s * 0.15, h * y - s * 0.8), new Point(w * x + s * 0.45, h * y - s * 0.1));
-            }
-            for (int i = 0; i < 11; i++)
-            {
-                double x = w * (0.20 + 0.012 * i + 0.02 * rnd.NextDouble()), y = h * (0.60 + 0.07 * rnd.NextDouble()), s = 5 + 3 * rnd.NextDouble();
-                on.DrawGeometry(Tone(MapInk, 0.16), Line(MapInk, 0.3, 0.8), Corners(new(x, y - s * 1.7), new(x + s * 0.6, y), new(x - s * 0.6, y)));
-            }
-            foreach (var (dx, dy) in new[] { (0.0, 0.0), (15, 5), (-13, 7) })
-            {
-                var p = new Point(w * 0.10 + dx, h * 0.80 - 13 + dy);
-                on.DrawRectangle(null, ink, new Rect(p.X - 4, p.Y, 8, 6));
-                on.DrawGeometry(Tone(MapInk, 0.2), ink, Corners(new(p.X - 5.5, p.Y), new(p.X, p.Y - 5), new(p.X + 5.5, p.Y)));
-            }
-            // the winds' rose
-            var rose = new Point(w - 58, h * 0.30);
-            for (int i = 0; i < 8; i++)
-            {
-                double a = i * Math.PI / 4, far = i % 2 == 0 ? 21 : 12;
-                Point Q(double b, double r) => new(rose.X + Math.Cos(b) * r, rose.Y + Math.Sin(b) * r);
-                on.DrawGeometry(Tone(MapInk, i % 2 == 0 ? 0.30 : 0.16), Line(MapInk, 0.36, 0.7), Corners(Q(a, far), Q(a + 0.4, 5), rose, Q(a - 0.4, 5)));
-            }
-            on.DrawEllipse(null, Line(MapInk, 0.3, 0.8), rose, 15, 15);
         });
+        if (w > inset * 2 && h > inset * 2)
+            dc.DrawRectangle(Sky(C(0x3E, 0x2B, 0x19), C(0x33, 0x22, 0x13)), Line(C(0x7A, 0x58, 0x36), 0.6, 1), new Rect(inset, inset, w - inset * 2, h - inset * 2));
+        // its edges are worn: bites out of each, the planks showing through
+        double bite = Compact ? 2.4 : 7, step = Compact ? 9 : 22;
+        foreach (var (name, down, x, y) in new[] { ("worn above", false, Mid(w), inset - bite), ("worn below", false, Mid(w), h - inset - bite), ("worn left", true, inset - bite, 0.0), ("worn right", true, w - inset - bite, 0.0) })
+            Piece(dc, name, down ? bite * 2 : StageW, down ? StageH : bite * 2, x, y, on =>
+            {
+                var rnd = new Random(name.Length * 7 + name[^1]);
+                bool inward = name is "worn above" or "worn left";
+                on.DrawGeometry(Tone(C(0x1E, 0x11, 0x0A), 1), null, Outlined(g =>
+                {
+                    double length = down ? StageH : StageW, from = inward ? 0 : bite * 2;
+                    Point At(double along, double deep) => down ? new(deep, along) : new(along, deep);
+                    g.BeginFigure(At(0, from), true, true);
+                    for (double a = 0; a <= length; a += step * (0.7 + 0.6 * rnd.NextDouble())) g.LineTo(At(a, bite + (inward ? 1 : -1) * bite * (0.9 * rnd.NextDouble() - 0.1)), true, true);
+                    g.LineTo(At(length, from), true, true);
+                }));
+            });
+        if (Compact)
+            Piece(dc, "hills", StageW, 10, Mid(w), h * 0.42 - 8, on =>
+            {
+                var rnd = new Random(12);
+                for (double x = 12; x < StageW; x += 25) { double t = 4 + 3 * rnd.NextDouble(), at = x; on.DrawGeometry(null, Line(MapInk, 0.28, 0.8), Outlined(g => { g.BeginFigure(new Point(at - t, 8), false, false); g.LineTo(new Point(at, 8 - t), true, true); g.LineTo(new Point(at + t, 8), true, true); })); }
+            });
+        else
+        {
+            // a coast with its water lines, and the winds' rose in the sea
+            Piece(dc, "coast", 340, 190, w - 340, 0, on =>
+            {
+                for (int i = 0; i < 4; i++)
+                    on.DrawGeometry(null, Line(MapInk, 0.34 - 0.08 * i, i == 0 ? 1.4 : 0.8), Outlined(g =>
+                    {
+                        for (double u = 0; u <= 1.001; u += 0.02)
+                        {
+                            var p = new Point(96 + 256 * u + i * 4.5, 30 - i * 4.5 + 114 * u * u + 7.6 * Math.Sin(u * 17));
+                            if (u == 0) g.BeginFigure(p, false, false); else g.LineTo(p, true, true);
+                        }
+                    }));
+                var rose = new Point(282, 114);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4, far = i % 2 == 0 ? 21 : 12;
+                    Point Q(double b, double r) => new(rose.X + Math.Cos(b) * r, rose.Y + Math.Sin(b) * r);
+                    on.DrawGeometry(Tone(MapInk, i % 2 == 0 ? 0.30 : 0.16), Line(MapInk, 0.36, 0.7), Corners(Q(a, far), Q(a + 0.4, 5), rose, Q(a - 0.4, 5)));
+                }
+                on.DrawEllipse(null, Line(MapInk, 0.3, 0.8), rose, 15, 15);
+            });
+            // hills, firs, a village: along the way of the party
+            Piece(dc, "land", 640, 210, w / 2 - 320, h - 210, on =>
+            {
+                var rnd = new Random(12);
+                var ink = Line(MapInk, 0.34, 1.1);
+                foreach (var (x, y, s) in new[] { (256.0, 58.0, 13.0), (282, 52, 17), (314, 58, 12), (339, 64, 9), (512, 28, 11), (538, 33, 8) })
+                {
+                    on.DrawGeometry(null, ink, Outlined(g => { g.BeginFigure(new Point(x - s, y), false, false); g.LineTo(new Point(x, y - s * 1.2), true, true); g.LineTo(new Point(x + s, y), true, true); }));
+                    on.DrawLine(Line(MapInk, 0.2, 0.9), new Point(x + s * 0.15, y - s * 0.8), new Point(x + s * 0.45, y - s * 0.1));
+                }
+                for (int i = 0; i < 11; i++)
+                {
+                    double x = 128 + 7.7 * i + 12 * rnd.NextDouble(), y = 58 + 27 * rnd.NextDouble(), s = 5 + 3 * rnd.NextDouble();
+                    on.DrawGeometry(Tone(MapInk, 0.16), Line(MapInk, 0.3, 0.8), Corners(new(x, y - s * 1.7), new(x + s * 0.6, y), new(x - s * 0.6, y)));
+                }
+                foreach (var (dx, dy) in new[] { (0.0, 0.0), (15, 5), (-13, 7) })
+                {
+                    var p = new Point(64 + dx, 121 + dy);
+                    on.DrawRectangle(null, ink, new Rect(p.X - 4, p.Y, 8, 6));
+                    on.DrawGeometry(Tone(MapInk, 0.2), ink, Corners(new(p.X - 5.5, p.Y), new(p.X, p.Y - 5), new(p.X + 5.5, p.Y)));
+                }
+            });
+        }
         // a candle somewhere on the left
         double flame = 0.8 + 0.12 * Math.Sin(_t * 7.3) + 0.08 * Math.Sin(_t * 12.9);
-        dc.DrawEllipse(SoftLight(C(0xFF, 0xB4, 0x5A), 0.30 * flame), null, new Point(Compact ? 6 : 0, Compact ? h * 0.5 : h * 0.12), Compact ? 70 : 230, Compact ? 40 : 190);
+        dc.DrawEllipse(SoftLight(C(0xFF, 0xB4, 0x5A), 0.30 * flame), null, new Point(Compact ? 6 : 0, Compact ? h * 0.5 : 46), Compact ? 70 : 230, Compact ? 40 : 190);
         // the party goes its way, a dash after a dash
         double gone = Compact ? 1 : Math.Clamp(Frac(_t / 46) * 1.18, 0, 1);
         int dashes = Compact ? 16 : 46;
@@ -338,7 +398,7 @@ public sealed partial class SeasonView
         if (Compact) { Dice(new Point(w * 0.76, h * 0.55), 6, CharacterView.DieRuby, 0); Dice(new Point(w * 0.27, h * 0.58), 5, CharacterView.DieSea, 0.45); return; }
         Dice(new Point(w - 44, h - 42), 19, CharacterView.DieRuby, 0);
         Dice(new Point(w - 86, h - 30), 11, CharacterView.DieGold, 0.35);
-        Dice(new Point(32, h * 0.52), 13, CharacterView.DieSea, 0.7);
+        Dice(new Point(32, h - 182), 13, CharacterView.DieSea, 0.7);
     }
 
     // ---------------------------------------------------------------- a family of rats at home
@@ -398,48 +458,59 @@ public sealed partial class SeasonView
 
     private void DrawCellar(DrawingContext dc, double w, double h)
     {
-        double floor = Compact ? h - 4 : h - Math.Clamp(h * 0.075, 16, 26);
+        double floor = Compact ? h - 4 : h - 22;
         double holeX = Compact ? w - 24 : w - 84, holeR = Compact ? 7 : 24;
-        Geometry hole = Outlined(g => { g.BeginFigure(new Point(holeX - holeR, floor), true, true); g.LineTo(new Point(holeX - holeR, floor - holeR * 0.7), true, false); g.ArcTo(new Point(holeX + holeR, floor - holeR * 0.7), new Size(holeR, holeR), 0, false, SweepDirection.Clockwise, true, false); g.LineTo(new Point(holeX + holeR, floor), true, false); });
-        Standing(dc, w, h, on =>
+        dc.DrawRectangle(Sky(C(0x1C, 0x13, 0x14), C(0x2A, 0x1A, 0x14)), null, new Rect(0, 0, w, h));
+        // brick showing here and there through old plaster
+        Piece(dc, "bricks", StageW, StageH, Mid(w), 0, on =>
         {
-            on.DrawRectangle(Sky(C(0x1C, 0x13, 0x14), C(0x2A, 0x1A, 0x14)), null, new Rect(0, 0, w, h));
             var rnd = new Random(21);
-            // brick showing here and there through old plaster
             double bh = Compact ? 6 : 13, bw = bh * 2.3;
-            for (int k = 0; k < (Compact ? 5 : 9); k++)
+            for (int k = 0; k < 26; k++)
             {
-                double px = rnd.NextDouble() * w, py = rnd.NextDouble() * floor * 0.9;
+                double px = rnd.NextDouble() * StageW, py = rnd.NextDouble() * StageH;
                 for (int i = 0; i < 9; i++)
                 {
                     int row = (int)Math.Round(py / bh) + i / 3;
                     double x = Math.Round(px / bw) * bw + (i % 3) * bw + (row % 2 == 0 ? 0 : bw / 2) - bw, y = row * bh;
-                    if (rnd.NextDouble() < 0.25 || y + bh > floor) continue;
+                    if (rnd.NextDouble() < 0.25) continue;
                     on.DrawRoundedRectangle(Tone(rnd.NextDouble() < 0.5 ? C(0x5A, 0x30, 0x24) : C(0x4A, 0x28, 0x20), 0.55), null, new Rect(x + 0.7, y + 0.7, bw - 1.4, bh - 1.4), 1.2, 1.2);
                 }
             }
-            on.DrawRectangle(Sky(C(0x3A, 0x26, 0x18), C(0x22, 0x15, 0x0E)), null, new Rect(0, floor, w, h - floor + 1));
-            on.DrawRectangle(Tone(C(0x7A, 0x54, 0x36), 0.7), null, new Rect(0, floor - 0.5, w, 1.2));
-            if (Compact) { on.DrawGeometry(Tone(C(0xFF, 0xC4, 0x6A), 0.95), null, hole); return; }
-            for (double x = 30; x < w; x += 74) on.DrawLine(Line(Colors.Black, 0.4, 1), new Point(x, floor), new Point(x - 9, h));
+        });
+        dc.DrawRectangle(Sky(C(0x3A, 0x26, 0x18), C(0x22, 0x15, 0x0E)), null, new Rect(0, floor, w, h - floor + 1));
+        dc.DrawRectangle(Tone(C(0x7A, 0x54, 0x36), 0.7), null, new Rect(0, floor - 0.5, w, 1.2));
+        if (!Compact)
+        {
+            Piece(dc, "boards", StageW, 24, Mid(w), floor, on => { for (double x = 30; x < StageW; x += 74) on.DrawLine(Line(Colors.Black, 0.4, 1), new Point(x, 0), new Point(x - 9, 24)); });
             // a shelf with jars and a cheese
-            double sy = h * 0.36, sx = 14, sw = Math.Min(w * 0.17, 104);
-            on.DrawRectangle(Tone(C(0x5A, 0x3C, 0x26), 0.85), null, new Rect(sx, sy, sw, 4.5));
-            foreach (var (x, tall, c) in new[] { (8.0, 17.0, C(0x7C, 0xA8, 0x6A)), (25, 13, C(0xC2, 0x5A, 0x4A)), (41, 20, C(0x6A, 0x8C, 0xB4)) })
+            Piece(dc, "shelf", 124, 34, 14, Math.Min(h * 0.36, 138) - 26, on =>
             {
-                on.DrawRoundedRectangle(Tone(c, 0.42), Line(Colors.White, 0.16, 0.8), new Rect(sx + x, sy - tall, 12, tall), 3, 3);
-                on.DrawRectangle(Tone(C(0xB4, 0x92, 0x6A), 0.6), null, new Rect(sx + x + 1.5, sy - tall - 3, 9, 3.4));
-            }
-            if (sw > 88) Cheese(on, new Point(sx + sw - 18, sy), 11);
-            // home: a door where the light is on, crumbs before it
+                on.DrawRectangle(Tone(C(0x5A, 0x3C, 0x26), 0.85), null, new Rect(0, 26, 104, 4.5));
+                foreach (var (x, tall, c) in new[] { (8.0, 17.0, C(0x7C, 0xA8, 0x6A)), (25, 13, C(0xC2, 0x5A, 0x4A)), (41, 20, C(0x6A, 0x8C, 0xB4)) })
+                {
+                    on.DrawRoundedRectangle(Tone(c, 0.42), Line(Colors.White, 0.16, 0.8), new Rect(x, 26 - tall, 12, tall), 3, 3);
+                    on.DrawRectangle(Tone(C(0xB4, 0x92, 0x6A), 0.6), null, new Rect(x + 1.5, 26 - tall - 3, 9, 3.4));
+                }
+                Cheese(on, new Point(86, 26), 11);
+            });
+            Piece(dc, "cheese", 40, 20, w / 2 - 110, floor - 17, on => Cheese(on, new Point(20, 18), 15));
+        }
+        // home: a door where the light is on, crumbs before it
+        double before = Compact ? 4 : 74, room = holeR * 2 + before + 8, above = holeR * 1.7 + 6;
+        Piece(dc, "home", room, above + 12, holeX - holeR - before, floor - above, on =>
+        {
+            double x = before + holeR;
+            var hole = Outlined(g => { g.BeginFigure(new Point(x - holeR, above), true, true); g.LineTo(new Point(x - holeR, above - holeR * 0.7), true, false); g.ArcTo(new Point(x + holeR, above - holeR * 0.7), new Size(holeR, holeR), 0, false, SweepDirection.Clockwise, true, false); g.LineTo(new Point(x + holeR, above), true, false); });
+            if (Compact) { on.DrawGeometry(Tone(C(0xFF, 0xC4, 0x6A), 0.95), null, hole); return; }
             on.DrawGeometry(Tone(C(0x16, 0x0D, 0x0A), 1), Line(C(0x6A, 0x46, 0x2C), 1, 4), hole);
             on.DrawGeometry(Tone(C(0xFF, 0xC4, 0x6A), 0.92), null, hole);
-            on.DrawRectangle(Tone(C(0xB4, 0x6A, 0x32), 0.7), null, new Rect(holeX - holeR + 6, floor - holeR * 0.95, 9, 9));   // a picture on the wall inside
-            on.DrawRectangle(Tone(C(0x8A, 0x4A, 0x26), 0.9), null, new Rect(holeX + 2, floor - 11, 13, 2.4));
-            on.DrawLine(Line(C(0x8A, 0x4A, 0x26), 0.9, 1.8), new Point(holeX + 5, floor - 9), new Point(holeX + 5, floor));
-            on.DrawLine(Line(C(0x8A, 0x4A, 0x26), 0.9, 1.8), new Point(holeX + 12, floor - 9), new Point(holeX + 12, floor));
-            for (int i = 0; i < 7; i++) on.DrawEllipse(Tone(C(0xFF, 0xD0, 0x5A), 0.8), null, new Point(holeX - holeR - 8 - rnd.NextDouble() * 60, floor + 3 + rnd.NextDouble() * 6), 1.3, 1);
-            Cheese(on, new Point(w * 0.36, floor + 1), 15);
+            on.DrawRectangle(Tone(C(0xB4, 0x6A, 0x32), 0.7), null, new Rect(x - holeR + 6, above - holeR * 0.95, 9, 9));   // a picture on the wall inside
+            on.DrawRectangle(Tone(C(0x8A, 0x4A, 0x26), 0.9), null, new Rect(x + 2, above - 11, 13, 2.4));
+            on.DrawLine(Line(C(0x8A, 0x4A, 0x26), 0.9, 1.8), new Point(x + 5, above - 9), new Point(x + 5, above));
+            on.DrawLine(Line(C(0x8A, 0x4A, 0x26), 0.9, 1.8), new Point(x + 12, above - 9), new Point(x + 12, above));
+            var rnd = new Random(6);
+            for (int i = 0; i < 7; i++) on.DrawEllipse(Tone(C(0xFF, 0xD0, 0x5A), 0.8), null, new Point(before - 8 - rnd.NextDouble() * 60, above + 3 + rnd.NextDouble() * 6), 1.3, 1);
         });
         double warm = 0.85 + 0.08 * Math.Sin(_t * 2.1) + 0.05 * Math.Sin(_t * 5.3);
         dc.DrawEllipse(SoftLight(C(0xFF, 0xB0, 0x50), 0.42 * warm), null, new Point(holeX, floor - holeR * 0.6), Compact ? 34 : 120, Compact ? 22 : 84);
@@ -489,55 +560,76 @@ public sealed partial class SeasonView
     /// <summary>Where the mushrooms stand, how large, of which colour: thick at the ends, none under the words.</summary>
     private (double X, double S, int C)[] Mushrooms(double w) => Compact
         ? [(7, 9, 0), (15, 6, 1), (w - 9, 10, 1), (w - 19, 6.5, 2), (w - 27, 4.5, 0)]
-        : [(20, 34, 0), (46, 22, 1), (66, 13, 2), (84, 9, 0), (w - 26, 38, 1), (w - 58, 25, 0), (w - 82, 15, 2), (w - 100, 9, 1), (w * 0.38, 7, 2), (w * 0.61, 8, 0)];
+        : [(20, 34, 0), (46, 22, 1), (66, 13, 2), (84, 9, 0), (w - 26, 38, 1), (w - 58, 25, 0), (w - 82, 15, 2), (w - 100, 9, 1), (w / 2 - 77, 7, 2), (w / 2 + 70, 8, 0)];
 
     private void DrawFairyWood(DrawingContext dc, double w, double h)
     {
         var grown = Mushrooms(w);
-        Standing(dc, w, h, on =>
+        dc.DrawRectangle(Sky(C(0x0A, 0x1A, 0x26), C(0x0E, 0x2A, 0x26)), null, new Rect(0, 0, w, h));
+        dc.DrawEllipse(SoftLight(C(0x7C, 0xE8, 0xD0), 0.30), null, new Point(w * 0.52, h - 20), w * 0.42, Compact ? h * 0.6 : 230);
+        // old trunks with their roots, the far ones paler; those near stand at the sides
+        void Trunk(DrawingContext on, Random rnd, double x, double half, Color c, double bough)
         {
-            on.DrawRectangle(Sky(C(0x0A, 0x1A, 0x26), C(0x0E, 0x2A, 0x26)), null, new Rect(0, 0, w, h));
-            on.DrawEllipse(SoftLight(C(0x7C, 0xE8, 0xD0), 0.30), null, new Point(w * 0.52, h * 0.95), w * 0.42, h * 0.6);
-            var rnd = new Random(17);
-            // old trunks, the far ones paler, with their roots
-            for (int layer = 0; layer < 2; layer++)
+            double low = StageH + 2, lean = (rnd.NextDouble() - 0.5) * half * 2;
+            on.DrawGeometry(Tone(c, 0.95), null, Outlined(g =>
             {
-                var c = layer == 0 ? C(0x14, 0x34, 0x36) : C(0x07, 0x14, 0x18);
-                int n = Compact ? 7 : 8;
-                for (int i = 0; i < n; i++)
-                {
-                    double u = (i + 0.2 + 0.6 * rnd.NextDouble()) / n;
-                    if (layer == 1) { if (Math.Abs(u - 0.5) < 0.30) continue; }
-                    double x = u * w, half = (Compact ? 2.2 : 9) * (0.7 + 0.7 * rnd.NextDouble()) * (layer == 0 ? 0.7 : 1.35), lean = (rnd.NextDouble() - 0.5) * half * 2;
-                    on.DrawGeometry(Tone(c, 0.95), null, Outlined(g =>
-                    {
-                        g.BeginFigure(new Point(x - half + lean, -2), true, true);
-                        g.QuadraticBezierTo(new Point(x - half * 0.8, h * 0.6), new Point(x - half * 2.6, h + 2), true, true);
-                        g.LineTo(new Point(x + half * 2.4, h + 2), true, true);
-                        g.QuadraticBezierTo(new Point(x + half * 0.8, h * 0.6), new Point(x + half + lean, -2), true, true);
-                    }));
-                    if (Compact) continue;
-                    // a bough
-                    double by = h * (0.12 + 0.2 * rnd.NextDouble()), dir = u < 0.5 ? 1 : -1;
-                    on.DrawGeometry(null, Line(c, 0.95, half * 0.5), Outlined(g => { g.BeginFigure(new Point(x + lean * 0.7, by + 16), false, false); g.QuadraticBezierTo(new Point(x + dir * 34, by + 10), new Point(x + dir * 66, by - 10), true, true); }));
-                }
-            }
-            // ferns and the ground
-            for (int i = 0; i < (Compact ? 12 : 34); i++)
-            {
-                double x = rnd.NextDouble() * w, tall = (Compact ? 5 : 17) * (0.5 + 0.7 * rnd.NextDouble()), lean = (rnd.NextDouble() - 0.5) * tall * 1.4;
-                on.DrawGeometry(null, Line(C(0x1E, 0x5A, 0x4A), 0.8, Compact ? 0.8 : 1.4), Outlined(g => { g.BeginFigure(new Point(x, h + 1), false, false); g.QuadraticBezierTo(new Point(x, h - tall * 0.7), new Point(x + lean, h - tall), true, true); }));
-            }
-            foreach (var (x, s, c) in grown) Mushroom(on, x, h + 1, s, Caps[c], (x < w / 2 ? 1 : -1) * 0.06);
+                g.BeginFigure(new Point(x - half + lean, -2), true, true);
+                g.QuadraticBezierTo(new Point(x - half * 0.8, StageH * 0.7), new Point(x - half * 2.6, low), true, true);
+                g.LineTo(new Point(x + half * 2.4, low), true, true);
+                g.QuadraticBezierTo(new Point(x + half * 0.8, StageH * 0.7), new Point(x + half + lean, -2), true, true);
+            }));
             if (Compact) return;
-            // vines from above
-            for (int i = 0; i < 9; i++)
+            // a bough here and there, whatever part of the trunk is seen
+            for (double up = 110 + 90 * rnd.NextDouble(); up < StageH; up += 150 + 120 * rnd.NextDouble())
             {
-                double x = i < 5 ? 10 + 24 * i + 8 * rnd.NextDouble() : w - 10 - 24 * (i - 5) - 8 * rnd.NextDouble(), len = 26 + 48 * rnd.NextDouble() * (1 - i % 5 / 6.0);
-                on.DrawGeometry(null, Line(C(0x1C, 0x4C, 0x3C), 0.9, 1.3), Outlined(g => { g.BeginFigure(new Point(x, -1), false, false); g.QuadraticBezierTo(new Point(x + 5, len * 0.5), new Point(x - 1, len), true, true); }));
-                for (double y = 8; y < len; y += 7) on.DrawEllipse(Tone(C(0x2E, 0x7A, 0x58), 0.9), null, new Point(x + 3 * Math.Sin(y / len * Math.PI) + (y % 2 < 1 ? 2.4 : -2.4), y), 2.6, 1.5);
+                double by = StageH - up, dir = bough == 0 ? (rnd.NextDouble() < 0.5 ? 1 : -1) : bough;
+                on.DrawGeometry(null, Line(c, 0.95, half * 0.5), Outlined(g => { g.BeginFigure(new Point(x + lean * 0.4, by + 16), false, false); g.QuadraticBezierTo(new Point(x + dir * 34, by + 10), new Point(x + dir * 66, by - 10), true, true); }));
+            }
+        }
+        Piece(dc, "far trunks", StageW, StageH, Mid(w), h - StageH, on =>
+        {
+            var rnd = new Random(17);
+            for (double x = 20; x < StageW; x += (Compact ? 36 : 82) * (0.7 + 0.6 * rnd.NextDouble())) Trunk(on, rnd, x, (Compact ? 1.6 : 6.3) * (0.7 + 0.7 * rnd.NextDouble()), C(0x14, 0x34, 0x36), 0);
+        });
+        double wing = Compact ? 60 : 210;
+        foreach (bool right in new[] { false, true })
+            Piece(dc, right ? "right trunks" : "left trunks", wing, StageH, right ? w - wing : 0, h - StageH, on =>
+            {
+                var rnd = new Random(right ? 23 : 19);
+                foreach (double u in new[] { 0.10, 0.46 }) Trunk(on, rnd, wing * (right ? 1 - u : u), (Compact ? 3 : 12) * (0.75 + 0.5 * rnd.NextDouble()), C(0x07, 0x14, 0x18), right ? -1 : 1);
+            });
+        // ferns along the ground, the mushrooms, vines from above
+        Piece(dc, "ground", StageW, 30, Mid(w), h - 29, on =>
+        {
+            var rnd = new Random(29);
+            for (int i = 0; i < (Compact ? 44 : 50); i++)
+            {
+                double x = rnd.NextDouble() * StageW, tall = (Compact ? 5 : 17) * (0.5 + 0.7 * rnd.NextDouble()), lean = (rnd.NextDouble() - 0.5) * tall * 1.4;
+                on.DrawGeometry(null, Line(C(0x1E, 0x5A, 0x4A), 0.8, Compact ? 0.8 : 1.4), Outlined(g => { g.BeginFigure(new Point(x, 30), false, false); g.QuadraticBezierTo(new Point(x, 29 - tall * 0.7), new Point(x + lean, 29 - tall), true, true); }));
             }
         });
+        double patch = Compact ? 40 : 130, tallest = Compact ? 18 : 62;
+        foreach (bool right in new[] { false, true })
+            Piece(dc, right ? "right mushrooms" : "left mushrooms", patch, tallest, right ? w - patch : 0, h - tallest + 1, on =>
+            {
+                foreach (var (x, s, c) in Mushrooms(patch * 4)) if (right ? x > patch * 3 : x < patch) Mushroom(on, right ? x - patch * 3 : x, tallest, s, Caps[c], right ? -0.06 : 0.06);
+            });
+        if (!Compact)
+        {
+            Piece(dc, "small mushrooms", 180, 16, w / 2 - 90, h - 15, on => { Mushroom(on, 13, 16, 7, Caps[2], 0.06); Mushroom(on, 160, 16, 8, Caps[0], -0.06); });
+            foreach (bool right in new[] { false, true })
+                Piece(dc, right ? "right vines" : "left vines", 132, 84, right ? w - 132 : 0, 0, on =>
+                {
+                    var rnd = new Random(right ? 41 : 37);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        double x = 10 + 24 * i + 8 * rnd.NextDouble(), len = 26 + 48 * rnd.NextDouble() * (1 - i / 6.0);
+                        if (right) x = 132 - x;
+                        on.DrawGeometry(null, Line(C(0x1C, 0x4C, 0x3C), 0.9, 1.3), Outlined(g => { g.BeginFigure(new Point(x, -1), false, false); g.QuadraticBezierTo(new Point(x + 5, len * 0.5), new Point(x - 1, len), true, true); }));
+                        for (double y = 8; y < len; y += 7) on.DrawEllipse(Tone(C(0x2E, 0x7A, 0x58), 0.9), null, new Point(x + 3 * Math.Sin(y / len * Math.PI) + (y % 2 < 1 ? 2.4 : -2.4), y), 2.6, 1.5);
+                    }
+                });
+        }
         // their light, each breathing by itself
         for (int i = 0; i < grown.Length; i++)
         {

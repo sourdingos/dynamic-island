@@ -113,7 +113,7 @@ public partial class MainWindow : Window
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
         Island.LostMouseCapture += (_, _) => { if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input); };
-        _gaze.Tick += (_, _) => Measure("gaze", UpdateGaze);
+        _gaze.Tick += (_, _) => { Measure("gaze", UpdateGaze); SeasonBeat(); };
         _blink.Tick += (_, _) => Blink();
         // hover: not while typing (the cursor just happens to sit there), and on the tab that fits the moment
         _expandDelay.Tick += (_, _) => { _expandDelay.Stop(); if (_mode == Mode.Compact && !_dragging && !Typing) OpenSmart(); };
@@ -4043,6 +4043,7 @@ public partial class MainWindow : Window
             if (!_content.ContainsKey(view)) view.Opacity = 1;   // still coming in: it carries on
         }
 
+        Season.Folded = mode is Mode.Compact or Mode.Toast or Mode.Claude;   // from the first frame on
         MorphTo(TargetSize(mode));
         if (mode != old) { GarlandTick(); SyncSides(); }   // after the new size is set: what is round the pill goes at once, and comes back when the island is there
         UpdateEyesVisibility();
@@ -4601,7 +4602,7 @@ public partial class MainWindow : Window
         UpdateYield(cursor);
         UpdateGhost(cursor);
         if (_mode == Mode.Expanded || _tabHeld) WatchTabKey(cursor);
-        if (_mode == Mode.Compact && !_rendering && _gazeTicks % 3 != 0)
+        if (_mode == Mode.Compact && !_rendering && _gazeTicks % BeatEvery != 0)
         {
             double dx = cursor.X - (Left + Width / 2) * Dpi, dy = cursor.Y - Top * Dpi;
             if (dx * dx + dy * dy > 420 * 420) return;

@@ -13,6 +13,48 @@ namespace DynamicIsland;
 /// <summary>"--run own &lt;folder&gt; gamescenes": the five backgrounds, open and folded, in two moments each, and what a picture of them costs. "gamelooks": the tile of looks in the settings, each of them on the island, and the way back.</summary>
 public partial class MainWindow
 {
+    /// <summary>"lookmoves": what is seen on the screen as the island with a look opens, goes to another page and folds, a picture every few hundredths of a second.</summary>
+    private async Task OwnLookMovesAsync(string folder, Action<string, bool> check)
+    {
+        _settings.LiteGraphics = false;
+        ApplyGlass();
+        _pinnedOpen = false; SetMode(Mode.Compact);
+        var s = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        var wall = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = s.Left / Dpi, Top = s.Top / Dpi, Width = s.Width / Dpi, Height = s.Height / Dpi, Background = new SolidColorBrush(Color.FromRgb(0x8C, 0x9A, 0xAE)) };
+        wall.Show();
+        Native.KeepTopmost(new System.Windows.Interop.WindowInteropHelper(wall).Handle);
+        Native.KeepTopmost(_hwnd);
+        foreach (var id in new[] { "dungeon", "wood" })
+        {
+            PutOnLook(GameLooks.First(l => l.Id == id));
+            await Task.Delay(4500);
+            async Task Strip(string name, Action act)
+            {
+                var all = new List<System.Drawing.Bitmap>();
+                var clock = Stopwatch.StartNew();
+                act();
+                foreach (int at in new[] { 30, 90, 150, 220, 300, 400, 550, 900 })
+                {
+                    await Task.Delay(Math.Max(1, at - (int)clock.ElapsedMilliseconds));
+                    all.Add(Middle(900, 470));
+                }
+                Sheet(all, 4, 1).Save(Path.Combine(folder, $"moves-{id}-{name}.png"));
+                foreach (var b in all) b.Dispose();
+                await Task.Delay(600);
+            }
+            _pinnedOpen = true;
+            TabHome.IsChecked = true;
+            await Strip("1opens", Expand);
+            await Strip("2tab", () => TabCalendar.IsChecked = true);
+            await Strip("3tab", () => TabTimer.IsChecked = true);
+            _pinnedOpen = false;
+            await Strip("4folds", () => SetMode(Mode.Compact));
+        }
+        wall.Close();
+        TakeLookOff();
+        check("seen", true);
+    }
+
     private async Task OwnGameScenesAsync(string folder, Action<string, bool> check)
     {
         foreach (var kind in SeasonView.GameScenes)
@@ -20,7 +62,7 @@ public partial class MainWindow
             var sheet = new StackPanel();
             foreach (var (w, h, at) in new[] { (620.0, 380.0, 6.0), (620.0, 380.0, 19.0), (250.0, 36.0, 6.0), (250.0, 36.0, 9.0) })
             {
-                var v = new SeasonView { Kind = kind, Compact = h < 60, Width = w, Height = h };
+                var v = new SeasonView { Kind = kind, Folded = h < 60, Width = w, Height = h };
                 v.Measure(new Size(w, h)); v.Arrange(new Rect(0, 0, w, h));
                 for (double t = 0; t < at; t += 0.1) v.Step(0.1);
                 var clock = Stopwatch.StartNew();
@@ -30,11 +72,50 @@ public partial class MainWindow
             }
             ShowOnSheet(sheet, new SolidColorBrush(Color.FromRgb(0x46, 0x5A, 0x78)), Path.Combine(folder, $"game-{kind}.png"));
         }
+        // another page is another size: what stands still must stay where it was (from the middle of the upper or of the lower edge)
+        foreach (var kind in SeasonView.GameScenes)
+        {
+            BitmapSource At(double w, double h, bool folded)
+            {
+                var v = new SeasonView { Kind = kind, Folded = folded, Width = w, Height = h };
+                v.Measure(new Size(w, h)); v.Arrange(new Rect(0, 0, w, h));
+                for (double t = 0; t < 6; t += 0.1) v.Step(0.1);
+                v.InvalidateVisual(); v.UpdateLayout();
+                var b = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
+                b.Render(v);
+                return b;
+            }
+            // how much 300 points of the middle differ, hung from above and from below
+            double Differs(BitmapSource a, BitmapSource b, int high, bool below)
+            {
+                byte[] Middle(BitmapSource s)
+                {
+                    var px = new byte[300 * high * 4];
+                    s.CopyPixels(new Int32Rect(s.PixelWidth / 2 - 150, below ? s.PixelHeight - high - 2 : 2, 300, high), px, 300 * 4, 0);
+                    return px;
+                }
+                var (p, q) = (Middle(a), Middle(b));
+                long sum = 0;
+                for (int i = 0; i < p.Length; i++) sum += Math.Abs(p[i] - q[i]);
+                return sum / (double)p.Length;
+            }
+            var (small, large) = (At(640, 300, false), At(860, 560, false));
+            double above = Differs(small, large, 120, false), beneath = Differs(small, large, 120, true);
+            check($"{kind}: on a larger page the background stays where it was (differs by {above:0.0} from above, {beneath:0.0} from below)", Math.Min(above, beneath) < 3.2);
+            var (narrow, wide) = (At(200, 36, true), At(330, 36, true));
+            check($"{kind}: folded and longer, it stays too ({Differs2(narrow, wide):0.0})", Differs2(narrow, wide) < 9);
+            double Differs2(BitmapSource a, BitmapSource b)
+            {
+                byte[] Middle(BitmapSource s) { var px = new byte[80 * 30 * 4]; s.CopyPixels(new Int32Rect(s.PixelWidth / 2 - 40, 3, 80, 30), px, 80 * 4, 0); return px; }
+                var (p, q) = (Middle(a), Middle(b));
+                return p.Zip(q, (x, y) => Math.Abs(x - y)).Average();
+            }
+        }
         // what a picture of each costs once it stands
         foreach (var kind in SeasonView.GameScenes)
             foreach (var (w, h) in new[] { (620.0, 380.0), (250.0, 36.0) })
             {
-                var v = new SeasonView { Kind = kind, Compact = h < 60, Width = w, Height = h };
+                var v = new SeasonView { Kind = kind, Folded = h < 60, Width = w, Height = h };
                 var host = new Border { Child = v };
                 void Draw() { v.Step(0.05); host.Measure(new Size(w, h)); host.Arrange(new Rect(0, 0, w, h)); host.UpdateLayout(); }
                 Draw(); await Task.Delay(180); Draw();
