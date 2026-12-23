@@ -39,35 +39,13 @@ public partial class MainWindow
     /// <summary>The island's accent; while it glides to a cover's colour, the one it is going to.</summary>
     private Color AccentNow => _accentGoal ?? (FindResource("Accent") as SolidColorBrush)?.Color ?? _accentOfTheme;
 
-    /// <summary>A colour and two relatives of it, a little to each side round the circle of colours: they flow into one another and stay one colour.</summary>
-    private static Color[] Kin(Color c)
-    {
-        var (h, s, v) = Hsv(c);
-        return [c, FromHsv(h + 38, s * 0.92, Math.Min(1, v * 1.05)), FromHsv(h - 42, Math.Min(1, s * 1.05), v * 0.92)];
-    }
-
-    private static readonly Color[] Rainbow = [.. Enumerable.Range(0, 7).Select(i => FromHsv(i * 360.0 / 7, 0.72, 1))];
-
-    private static (double H, double S, double V) Hsv(Color c)
-    {
-        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0, max = Math.Max(r, Math.Max(g, b)), d = max - Math.Min(r, Math.Min(g, b));
-        double h = d == 0 ? 0 : max == r ? (g - b) / d % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
-        return (h * 60, max == 0 ? 0 : d / max, max);
-    }
-
-    private static Color FromHsv(double h, double s, double v)
-    {
-        byte Channel(double n) { double k = ((n + h / 60) % 6 + 6) % 6; return (byte)Math.Round(255 * (v - v * s * Math.Clamp(Math.Min(k, 4 - k), 0, 1))); }
-        return Color.FromRgb(Channel(5), Channel(3), Channel(1));
-    }
-
     /// <summary>The colours of a decoration made of light (none: its own).</summary>
     private Color[] GarlandTint(string kind) => !GarlandView.Tinted(kind) ? [] : _settings.DecorColor switch
     {
-        "accent" => Kin(AccentNow),
-        "cover" => _albumColor is { } cover ? Kin(cover) : [],
-        "rainbow" => Rainbow,
-        { Length: > 0 } hex when Theme.Parse(hex) is { } own => Kin(own),
+        "accent" => ColorTools.Kin(AccentNow),
+        "cover" => _albumColor is { } cover ? ColorTools.Kin(cover) : [],
+        "rainbow" => ColorTools.Rainbow,
+        { Length: > 0 } hex when Theme.Parse(hex) is { } own => ColorTools.Kin(own),
         _ => [],
     };
 

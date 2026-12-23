@@ -154,6 +154,25 @@ public class OwnDecorTests
         Assert.False(SeasonView.Known("no such thing"));
     });
 
+    [Fact]
+    public void A_colours_kin_are_near_it()
+    {
+        foreach (var hex in new uint[] { 0xFF375F, 0x30D158, 0x0A84FF, 0xFFD60A, 0x808080, 0x000000, 0xFFFFFF, 0x9A6324 })
+        {
+            var c = Color.FromRgb((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex);
+            var (h, s, v) = ColorTools.ToHsv(c);
+            Assert.InRange(h, 0, 360);
+            var back = ColorTools.FromHsv(h, s, v);
+            Assert.True(Math.Abs(back.R - c.R) <= 1 && Math.Abs(back.G - c.G) <= 1 && Math.Abs(back.B - c.B) <= 1, $"{c} came back as {back}");
+            var kin = ColorTools.Kin(c);
+            Assert.Equal(3, kin.Length);
+            Assert.Equal(c, kin[0]);
+            if (s < 0.2) continue;
+            foreach (var other in kin) { double far = Math.Abs(ColorTools.ToHsv(other).H - h); Assert.InRange(Math.Min(far, 360 - far), 0, 45); }
+        }
+        Assert.Equal(7, ColorTools.Rainbow.Distinct().Count());
+    }
+
     [Theory]
     [InlineData("\"on\"", YandexLike.Answer.On)]
     [InlineData("\"off\"", YandexLike.Answer.Off)]

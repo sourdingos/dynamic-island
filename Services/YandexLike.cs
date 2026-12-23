@@ -87,12 +87,19 @@ public sealed class YandexLike
         }
     }
 
-    private Answer Push(IReadOnlyList<IntPtr> windows, string song, IAccessible b, Answer now, Answer want, CancellationToken stop)
+    private Answer Push(IReadOnlyList<IntPtr> windows, string song, IAccessible b, Answer now, Answer want, CancellationToken stop, bool again = false)
     {
         if (now == want) return want;
         var says = StateOf(b);
         try { b.accDoDefaultAction(0); }
-        catch (Exception e) when (Gone(e)) { Log.Write("yandex like: the button didn't take the press: " + e.Message); Forget(); return Answer.NoButton; }
+        catch (Exception e) when (Gone(e))
+        {
+            Forget();
+            // not pressed: the page has put another button in its place meanwhile. That one, once
+            if (!again && Pick(windows, stop) is { } other && StateOf(other) is var state and (Answer.On or Answer.Off)) return Push(windows, song, other, state, want, stop, again: true);
+            Log.Write("yandex like: the button didn't take the press: " + e.Message);
+            return Answer.NoButton;
+        }
         bool seen = OnScreen(_of);
         // the page answers in its own time, and may put another button in place of this one; off the screen it hardly ever says so
         for (int i = 0; i < (seen ? 20 : 5) && !stop.IsCancellationRequested; i++)
@@ -324,9 +331,6 @@ public sealed class YandexLike
         foreach (var part in Parts(window)) if (NameOf(part) == name) { part.accDoDefaultAction(0); return true; }
         return false;
     }
-
-    /// <summary>Tests: is there a text with exactly these words in the page, as its tree is now?</summary>
-    internal static bool TestShows(IntPtr window, string text) => Parts(window).Any(part => NameOf(part) == text);
 
     private static IEnumerable<IAccessible> Parts(IntPtr window) => Root(window) is { } root ? Under(root, 12000) : [];
 

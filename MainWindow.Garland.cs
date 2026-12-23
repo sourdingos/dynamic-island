@@ -73,7 +73,6 @@ public partial class MainWindow
         }
         if (!show) return;
         if (Garland.Still != (GarlandPace == 0)) { ApplyGarland(); return; }   // light graphics have come or gone meanwhile
-        if (_dragging || _posActive) { HideGlows(); _glowsFadeIn = true; return; }   // carried along: the lights on the card would stay where they were
         if (!AtItsSize) { _garlandTimer.Interval = TimeSpan.FromMilliseconds(60); return; }   // back soon after it has got there
         var size = new Size(_w.Target, _h.Target);
         bool anew = size != _garlandSize;

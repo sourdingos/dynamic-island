@@ -70,7 +70,4 @@ public sealed class DurationPicker : StackPanel
             _setting = false;
         }
     }
-
-    /// <summary>The minutes get the keyboard: that is what is set most.</summary>
-    public void FocusMinutes() => Keyboard.Focus(_m);
 }

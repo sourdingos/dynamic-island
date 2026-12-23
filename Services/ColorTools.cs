@@ -52,6 +52,30 @@ public static class ColorTools
         }
         return Color.FromRgb((byte)(c.R * 0.05), (byte)(c.G * 0.05), (byte)(c.B * 0.05));
     }
+
+    /// <summary>(own) A colour and two relatives of it, a little to each side round the circle of colours: they flow into one another and stay one colour.</summary>
+    public static Color[] Kin(Color c)
+    {
+        var (h, s, v) = ToHsv(c);
+        return [c, FromHsv(h + 38, s * 0.92, Math.Min(1, v * 1.05)), FromHsv(h - 42, Math.Min(1, s * 1.05), v * 0.92)];
+    }
+
+    /// <summary>(own) Seven colours round the circle.</summary>
+    public static readonly Color[] Rainbow = [.. Enumerable.Range(0, 7).Select(i => FromHsv(i * 360.0 / 7, 0.72, 1))];
+
+    /// <summary>Hue 0…360, saturation and value 0…1.</summary>
+    public static (double H, double S, double V) ToHsv(Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0, max = Math.Max(r, Math.Max(g, b)), d = max - Math.Min(r, Math.Min(g, b));
+        double h = d == 0 ? 0 : max == r ? (g - b) / d % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return ((h * 60 + 360) % 360, max == 0 ? 0 : d / max, max);
+    }
+
+    public static Color FromHsv(double h, double s, double v)
+    {
+        byte Channel(double n) { double k = ((n + h / 60) % 6 + 6) % 6; return (byte)Math.Round(255 * (v - v * s * Math.Clamp(Math.Min(k, 4 - k), 0, 1))); }
+        return Color.FromRgb(Channel(5), Channel(3), Channel(1));
+    }
 }
 
 /// <summary>Which audio session belongs to a media player (pure matching, unit-tested).</summary>

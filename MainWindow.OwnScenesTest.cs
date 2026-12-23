@@ -145,6 +145,8 @@ public partial class MainWindow
                 foreach (var kind in new[] { "neon", "sakura", "rain", "flags", "lanterns", "night", "bubbles", "fireflies" }) sheet.Children.Add(Hung(kind, false, 2, 230, 18, noRoom: true));
             }
             ShowOnSheet(sheet, new LinearGradientBrush(Color.FromRgb(0x39, 0x4A, 0x6B), Color.FromRgb(0x55, 0x3F, 0x66), 30), Path.Combine(folder, name + ".png"));
+            var bare = FindAll<GarlandView>(sheet).Where(v => v.Kind != "rain" && v.Movers.Count + v.Glows.Count() + v.Bars.Count == 0).Select(v => v.Kind + (v.NoStrands ? " (no room below)" : ""));
+            check($"{name}: each has something that shines or moves (all but: {string.Join(", ", bare)})", !bare.Any(k => !k.EndsWith(')')));
         }
         await Task.Delay(50);
     }

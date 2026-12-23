@@ -6,12 +6,12 @@ dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true 
 function Cost($name, $more, $lite = 'false') {
   Set-Content "$env:APPDATA\DynamicIsland\settings.json" ('{"Language":"ru","Version":3,"NewYearMode":"off","Onboarded":true,"SeenVersion":"2.5.0","CaptureHidden":false,"LiteGraphics":' + $lite + $more + '}') -Encoding utf8
   $p = Start-Process "$pwd\ahead\DynamicIsland.exe" -PassThru
-  Start-Sleep 16
+  Start-Sleep 45   # its start is over: the tabs made ahead, the programs listed
   $d = Get-Process dwm | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
   $p.Refresh(); $d.Refresh(); $a = $p.TotalProcessorTime.TotalSeconds; $b = $d.TotalProcessorTime.TotalSeconds
-  Start-Sleep 15
+  Start-Sleep 20
   $p.Refresh(); $d.Refresh()
-  "cost, {0}: the program {1:0.0} % of a core, dwm {2:0.0} %, memory {3:0} MB" -f $name, (($p.TotalProcessorTime.TotalSeconds - $a) / 15 * 100), (($d.TotalProcessorTime.TotalSeconds - $b) / 15 * 100), ($p.WorkingSet64 / 1MB)
+  "cost, {0}: the program {1:0.0} % of a core, dwm {2:0.0} %, memory {3:0} MB" -f $name, (($p.TotalProcessorTime.TotalSeconds - $a) / 20 * 100), (($d.TotalProcessorTime.TotalSeconds - $b) / 20 * 100), ($p.WorkingSet64 / 1MB)
   if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
   Start-Sleep 4
 }
@@ -20,8 +20,8 @@ Cost 'nothing, light graphics' '' 'true'
 Cost 'nothing' ''
 Cost 'ten circles' $circles
 Cost 'ten circles, light graphics' $circles 'true'
-foreach ($d in 'neon', 'comet', 'halo', 'sakura', 'rain', 'night', 'halloween') { Cost "round it: $d" ",`"Decor`":`"$d`"" }
-foreach ($b in 'flow', 'aurora', 'space', 'rain', 'synth', 'signs') { Cost "inside: $b" ",`"Backdrop`":`"$b`"" }
+foreach ($d in 'neon', 'sakura', 'halloween') { Cost "round it: $d" ",`"Decor`":`"$d`"" }
+foreach ($b in 'flow', 'aurora', 'rain', 'synth') { Cost "inside: $b" ",`"Backdrop`":`"$b`"" }
 Cost 'inside: aurora, light graphics' ',"Backdrop":"aurora"' 'true'
 Cost 'nothing, once more' ''
 Get-Content $log | Where-Object { $_ -match 'FAIL|failed|Exception' } | Select-Object -Last 10

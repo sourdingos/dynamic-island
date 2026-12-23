@@ -22,7 +22,7 @@ public partial class MainWindow
         private static readonly FieldInfo? ArgsOf = typeof(DispatcherOperation).GetField("_args", BindingFlags.Instance | BindingFlags.NonPublic);
         private readonly Dispatcher _d;
         private readonly Stack<(DispatcherOperation Op, long From)> _running = new();
-        private long _frameFrom, _frameBusy, _inner;
+        private long _frameFrom, _frameBusy;
         private readonly long _t0 = Stopwatch.GetTimestamp();
         private readonly TimeSpan _cpu0 = Process.GetCurrentProcess().TotalProcessorTime, _gc0 = GC.GetTotalPauseDuration();
         private readonly TimeSpan _jit0 = System.Runtime.JitInfo.GetCompilationTime(currentThread: true);
@@ -82,7 +82,7 @@ public partial class MainWindow
             if (_running.Count == 0) return;
             var (op, from) = _running.Pop();
             long took = Stopwatch.GetTimestamp() - from;
-            if (_running.Count > 0) { _inner += took; return; }   // a piece of work inside another one is a part of it
+            if (_running.Count > 0) return;   // a piece of work inside another one is a part of it
             _busy += Ms(took);
             _frameBusy += took;
             string name = NameOf?.GetValue(op) as string ?? "?";
@@ -153,7 +153,7 @@ public partial class MainWindow
     }
 
     /// <summary>From the constructor on: the start is measured too.</summary>
-    private PerfWatch? _perfStart;
+    private readonly PerfWatch? _perfStart;
 
     private async Task RunPerfAsync(string variant)
     {

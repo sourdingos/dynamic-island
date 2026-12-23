@@ -60,11 +60,11 @@ public static class Signals
                     samples = Samples("chime");
                 }
                 var source = new Source(samples, Math.Clamp(volume, 0, 1), seconds, ring);
-                try { OnDevice(source, ring, over); }
+                try { OnDevice(source, over); }
                 catch (Exception e) when (!source.Started)
                 {
                     Log.Write("signal: " + e.GetType().Name + ": " + e.Message + "; the simple way");
-                    Simply(source, ring);
+                    Simply(source);
                 }
             }
             catch (Exception e) { Log.Write($"signal {(Path.IsPathRooted(sound) ? "file" : sound)}: {e.GetType().Name}: {e.Message}"); }
@@ -108,7 +108,7 @@ public static class Signals
         }
     }
 
-    private static void OnDevice(Source source, Ringing ring, bool over)
+    private static void OnDevice(Source source, bool over)
     {
         using var devices = new MMDeviceEnumerator();
         using (var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia))
@@ -147,7 +147,7 @@ public static class Signals
     }
 
     /// <summary>Without the sound engine's own interface (an old driver, an emulator).</summary>
-    private static void Simply(Source source, Ringing ring)
+    private static void Simply(Source source)
     {
         using var output = new WaveOut();
         using var done = new ManualResetEventSlim();

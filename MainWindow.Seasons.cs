@@ -45,8 +45,8 @@ public partial class MainWindow
         if (!Views.SeasonView.Tinted(Season.Kind)) return;
         Season.Palette = _settings.BackdropColor switch
         {
-            "accent" => Kin(AccentNow),
-            "" when _albumColor is { } cover => Kin(cover),
+            "accent" => ColorTools.Kin(AccentNow),
+            "" when _albumColor is { } cover => ColorTools.Kin(cover),
             _ => Views.SeasonView.OwnPalette,
         };
     }

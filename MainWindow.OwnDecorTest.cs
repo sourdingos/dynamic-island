@@ -69,6 +69,30 @@ public partial class MainWindow
             await Task.Delay(1500);
             check($"pushed: the lights go along with the pill (behind by {most:0.0} at most), made again {_glowRebuilds - made} times, and are back where they were", _glowRebuilds == made && most < 6 && Math.Abs(_glowsAt.OffsetX - at.OffsetX) < 0.6 && Math.Abs(_glowsAt.OffsetY - at.OffsetY) < 0.6);
         }
+        // carried across the screen: all of it goes along
+        if (Garland.GlowElsewhere)
+        {
+            var from = CursorDip();
+            _pressCursor = from; _pressWindow = new Point(_px.Value, _py.Value); _pressed = true; _dragging = true; _posActive = true;
+            _px.Use(MotionSpec.Hand); _py.Use(MotionSpec.Hand);
+            _testCursor = (from, new Vector(160, 60), DateTime.UtcNow);
+            StartRendering();
+            var way = new List<System.Drawing.Bitmap>();
+            bool seen = true;
+            double lag = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                await Task.Delay(150);
+                seen &= _glowLayer is { IsVisible: true };
+                if (GarlandAt() is { } g) lag = Math.Max(lag, Math.Abs(g.OffsetY - _glowsAt.OffsetY) + Math.Abs(g.OffsetX - _glowsAt.OffsetX));
+                way.Add(Middle(480, 150));
+            }
+            _dragging = false; _pressed = false; _testCursor = null;
+            _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
+            ClampPosition(); StartRendering();
+            Sheet(way, 3, 1).Save(System.IO.Path.Combine(folder, "decor-carried.png"));
+            check($"carried across the screen: the lights are seen all the way {seen}, behind the pill by {lag:0.0} at most", seen && lag < 6);
+        }
         wall.Close();
         _settings.Decor = _settings.DecorPace = ""; _settings.LiteGraphics = null; ApplyGarland();
     }
