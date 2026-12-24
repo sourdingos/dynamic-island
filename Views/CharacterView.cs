@@ -46,6 +46,7 @@ public sealed partial class CharacterView : FrameworkElement
         get => _kind;
         set
         {
+            if (_kind == value && !double.IsNaN(Width)) return;   // (own) asked for with every beat: the same one was drawn anew each time
             _kind = value;
             Width = value == "none" && !Placeholder ? 0 : 30;
             InvalidateVisual();
@@ -114,8 +115,11 @@ public sealed partial class CharacterView : FrameworkElement
     /// <summary>Performance test only: stop drawing.</summary>
     public static bool PerfFreeze;
 
-    /// <summary>How many times a second one that only breathes is drawn (Settings → Appearance → Animation).</summary>
-    public static double CalmRate = 15;
+    /// <summary>
+    /// How many times a second it is drawn while it only breathes: the one on the capsule as often as the user has chosen for the capsule
+    /// (Settings → Appearance → Animation), any other as it always was. In the open island each time costs a picture of all of it.
+    /// </summary>
+    public double CalmRate { get; set; } = 15;
 
     public void Tick(double dt)
     {

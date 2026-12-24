@@ -327,7 +327,7 @@ public partial class MainWindow
         }).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
             _appsBusy = false;
-            if (!t.IsFaulted && t.Result is { } running) ShowRunningApps(running);
+            if (!Failed(t) && t.Result is { } running) ShowRunningApps(running);
         }));
     }
 

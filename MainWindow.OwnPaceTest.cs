@@ -23,7 +23,7 @@ public partial class MainWindow
             var drawn = new Dictionary<int, double>();
             foreach (int rate in new[] { 0, 30, 60 })
             {
-                _settings.CapsuleFps = rate; Views.CharacterView.CalmRate = CalmRate;
+                _settings.CapsuleFps = rate; Character.CalmRate = CalmRate;
                 await Task.Delay(1500);
                 ResetCosts();
                 int from = Character.Drawn; var clock = Stopwatch.StartNew();
@@ -34,7 +34,7 @@ public partial class MainWindow
             }
             check($"the character on the capsule ({Character.Mood}), {(backdrop == "none" ? "nothing behind it" : "a live background behind it")}: {drawn[0]:0} times a second usually, {drawn[30]:0} at 30, {drawn[60]:0} at 60", drawn[0] is > 3.5 and < 18 && drawn[30] is > 18 and < 34 && (drawn[60] > drawn[30] * 1.25 || drawn[60] > 20 && System.Windows.Media.RenderCapability.Tier >> 16 == 0));   // (without a graphics card it draws as often as it can)
         }
-        _settings.Backdrop = ""; _settings.CapsuleFps = 0; Views.CharacterView.CalmRate = CalmRate; ApplyScene();
+        _settings.Backdrop = ""; _settings.CapsuleFps = 0; Character.CalmRate = CalmRate; ApplyScene();
         await Task.Delay(300);
         check("back at the usual rate the finer beat is off", !_beating);
     }
@@ -72,6 +72,8 @@ public partial class MainWindow
         }
         _settings.AnimationSpeed = 100;
         check($"it opens in {times[50]:0} ms at half speed, {times[100]:0} at the usual, {times[250]:0} at 2.5×", times[50] > times[100] * 1.45 && times[250] < times[100] * 0.68);
+        var level = _settings.MotionLevel;
+        _settings.MotionLevel = "full";   // (nothing swings as the program comes)
         ApplyMotionLevel();
         double full = (await Open()).Past;
         _settings.AnimationBounce = 40; ApplyMotionLevel();
@@ -80,6 +82,10 @@ public partial class MainWindow
         double none = (await Open()).Past;
         _settings.AnimationBounce = 100; ApplyMotionLevel();
         check($"it swings {full:0.0} px past its height as made, {some:0.0} at 40 %, {none:0.0} without bounce", full > some && some > none && none < 1);
+        _settings.MotionLevel = "off"; ApplyMotionLevel();
+        double off = (await Open()).Past;
+        check($"without motion it goes straight there ({off:0.0} px past)", off < 1);
+        _settings.MotionLevel = level; ApplyMotionLevel();
 
         await OwnBeatAsync(check);
 
@@ -143,6 +149,17 @@ public partial class MainWindow
         SettingsScroll.ScrollToVerticalOffset(SettingsScroll.VerticalOffset + PaceHost.TranslatePoint(new Point(0, -70), SettingsScroll).Y);
         await Task.Delay(500);
         Snap(folder, "pace-usual");
+        // (its rows: speed, bounce, "how does it open")
+        bool Row(int i) => PaceHost.Children[i].IsVisible;
+        foreach (var chip in new[] { MotionFull, MotionOff })
+        {
+            chip.IsChecked = true;
+            await Task.Delay(300);
+            bool can = Row(1), speeds = Row(0) && Row(2);
+            check($"motion «{chip.Content}»: how fast it opens can be chosen ({speeds}), how far it swings {(can ? "too" : "not")}", _settings.MotionLevel == (string)chip.Tag && speeds && can == (chip == MotionFull));
+        }
+        _settings.MotionLevel = level; ApplyMotionLevel(); RefreshMotionChoice(); MotionChosen?.Invoke();
+        await Task.Delay(300);
         _capsuleLoad = 1.4; _loadRate = 60;
         foreach (var chip in Within(PaceHost).OfType<RadioButton>().Where(c => (string)c.Tag == "60")) chip.IsChecked = true;
         await Task.Delay(500);

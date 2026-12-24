@@ -147,7 +147,7 @@ public partial class MainWindow
     /// <summary>A soft coloured flash around the island when something happens.</summary>
     private void PulseGlow(Color color)
     {
-        if (!_settings.Reactive || IslandShadow is not DropShadowEffect fx) return;
+        if (!_settings.Reactive || !_settings.ShowShadow || IslandShadow is not DropShadowEffect fx) return;
         _shadowColoursTill = Environment.TickCount64 + 1400;
         if (_mode == Mode.Expanded) UpdateShape(false);   // the exact one, while it glows
         var dur = TimeSpan.FromMilliseconds(1300);
@@ -655,6 +655,7 @@ public partial class MainWindow
     {
         if (Services.Motion.Reduced) { StopContent(el, 0); done(); return; }
         if (el == ExpandedView) { _openWarm = false; KeepOpenView(); }
+        if (el == ToastView && !_toastKeptWide) KeepToastWide(Island.ActualWidth);
         var m = ContentOf(el, el.Visibility == Visibility.Visible);
         m.Opacity.Use(MotionSpec.ContentOut.Faster(Services.Motion.Speed));
         m.Opacity.To(0);

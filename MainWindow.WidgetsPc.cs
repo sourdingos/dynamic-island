@@ -46,7 +46,7 @@ public partial class MainWindow
             _ = Task.Run(() => (_soundsProbe ??= new AudioService()).AppSounds()).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _soundsBusy = false;
-                if (!t.IsFaulted) _soundsNow = t.Result;
+                if (!Failed(t)) _soundsNow = t.Result;
             }));
         }
         if (!_sensorsBusy && _pcTicks % 3 == 1 && PcWants("temps", "cpu", "gpu", "system"))
@@ -55,7 +55,7 @@ public partial class MainWindow
             _ = Task.Run(HardwareSensors.Read).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _sensorsBusy = false;
-                if (!t.IsFaulted) _sensors = t.Result;
+                if (!Failed(t)) _sensors = t.Result;
             }));
         }
         if (PcWants("devices")) _ = ReadDevicesAsync(TimeSpan.FromMinutes(1));
@@ -563,7 +563,7 @@ public partial class MainWindow
                 busy = true; at = DateTime.Now;
                 _ = Task.Run(() => DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady && d.TotalSize > 0)
                     .Select(d => (d.Name.TrimEnd('\\'), (d.TotalSize - d.AvailableFreeSpace) / (double)d.TotalSize, d.AvailableFreeSpace)).ToList())
-                    .ContinueWith(t => Dispatcher.BeginInvoke(() => { busy = false; if (!t.IsFaulted) drives = t.Result; }));
+                    .ContinueWith(t => Dispatcher.BeginInvoke(() => { busy = false; if (!Failed(t)) drives = t.Result; }));
             }
             if (drives == null) return;
             var key = string.Join("|", drives.Select(d => $"{d.Name}{d.Used:0.000}"));

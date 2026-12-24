@@ -34,7 +34,7 @@ public partial class MainWindow
         if (gpuTemp is { } c) _sysHistory.GpuTemp.Add(c);
         if (_overheat.Update(gpuTemp, DateTime.Now) && !Settings.ReadOnly)
             ShowToast("", L.T("Видеокарта перегрета"), L.F("{0:0}° уже полминуты — проверьте охлаждение", gpuTemp), null, Solid(0xFF, 0x45, 0x3A), ms: 8000, keep: true);
-        if (WantsTop && Environment.TickCount64 - _cpuTopAt > 3500 && (_cpuTopAt = Environment.TickCount64) > 0) _ = Task.Run(() => _cpuTop.Sample(5)).ContinueWith(t => { if (!t.IsFaulted) _cpuTopNow = t.Result; });
+        if (WantsTop && Environment.TickCount64 - _cpuTopAt > 3500 && (_cpuTopAt = Environment.TickCount64) > 0) _ = Task.Run(() => _cpuTop.Sample(5)).ContinueWith(t => { if (!Failed(t)) _cpuTopNow = t.Result; });
     }
 
     private long _cpuTopAt, _recordedAt;

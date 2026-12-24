@@ -73,7 +73,11 @@ public partial class MainWindow
         bool Ready() => Views.SoftShadow.Made(ShadowLook(RestRadius(600))) && Views.SoftShadow.Made(ShadowLook(RestRadius(CompactHeight)));
         var lite = _settings.LiteGraphics;
         _settings.LiteGraphics = false;
+        var (shadow, reactive) = (_settings.ShowShadow, _settings.Reactive);
+        _settings.ShowShadow = _settings.Reactive = true;   // (off as the program comes)
+        ApplyLook();
         SetMode(Mode.Compact);
+        ShadowsAhead();
         for (int i = 0; i < 120 && !Ready(); i++) await Task.Delay(100);
         check($"folded, a while after the start: the shadow of the open island is ready ({IslandShadow.Color})", Ready());
         PlayMade("Кукушка", "Кино", "ru.yandex.desktop.music");
@@ -134,7 +138,10 @@ public partial class MainWindow
             check($"the ready shadow is the exact one's double, {(dark ? "dark" : "light")} (shown: {soft}; off by {(double)sum / n:0.00} of 255 on average, {worst} at worst, at {at.X},{at.Y} of {Island.ActualWidth:0}×{Island.ActualHeight:0})", soft && worst <= 10 && (double)sum / n < 1.5);
         }
         if (!_settings.DarkTheme) ToggleTheme();
+        (_settings.ShowShadow, _settings.Reactive) = (shadow, reactive);
+        ApplyLook();
         await Task.Delay(400);
+        check($"the shadow switched {(shadow ? "on" : "off")} is {(shadow ? "there" : "not there")}", (ShadowCut.Visibility == Visibility.Visible || ShadowKept.Visibility == Visibility.Visible) == shadow);
     }
 
     private async Task OwnMovesAsync(string folder, Action<string, bool> check)
@@ -149,8 +156,16 @@ public partial class MainWindow
         _pinnedOpen = false;
         SetMode(Mode.Compact);
         await Task.Delay(9000);   // the pages made ahead are done by then
-        foreach (var (name, set) in new (string, Action)[] { ("nothing on", () => { }), ("the dungeon on", () => PutOnLook(GameLooks.First(l => l.Id == "dungeon"))) })
+        void Aurora(bool on) { _settings.Backdrop = on ? "aurora" : ""; ApplyScene(); SetLook("tiles.blur", on ? "40" : ""); AtelierRefresh(all: true); }
+        // without motion, as it comes since own.9, and with all of it
+        foreach (var (name, level, set) in new (string, string, Action)[]
         {
+            ("still, plain", "off", () => { }), ("still, aurora and the plates blurred", "off", () => Aurora(true)),
+            ("moving, plain", "full", () => Aurora(false)), ("moving, the dungeon on", "full", () => PutOnLook(GameLooks.First(l => l.Id == "dungeon"))),
+        })
+        {
+            (_settings.MotionLevel, _settings.Reactive, _settings.ShowShadow) = (level, level == "full", level == "full");
+            ApplyMotionLevel(); ApplyLook();
             set();
             await Task.Delay(3000);
             _pinnedOpen = true;
@@ -164,7 +179,7 @@ public partial class MainWindow
             }
             Expand();
             await Task.Delay(1800);
-            foreach (int round in new[] { 1, 2 })
+            foreach (int round in new[] { 1, 2 }.Take(level == "off" ? 2 : 1))
                 foreach (var t in PageTabs.Where(t => t != TabChat && t != TabMusic).Append(TabSettings).Append(TabHome))
                 {
                     if (t.IsChecked == true) continue;
@@ -177,7 +192,7 @@ public partial class MainWindow
         }
         TakeLookOff();
         foreach (var kind in new[] { "opens", "folds", "round 1", "round 2" })
-            foreach (var look in new[] { "nothing on", "the dungeon on" })
+            foreach (var look in _ways.Select(w => w.What[..w.What.LastIndexOf(", ", w.What.LastIndexOf(", ", StringComparison.Ordinal) - 1, StringComparison.Ordinal)]).Distinct().ToList())
             {
                 var of = _ways.Where(w => w.What.StartsWith(look) && w.What.Contains(kind)).ToList();
                 if (of.Count == 0) continue;

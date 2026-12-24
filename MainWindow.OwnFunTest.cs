@@ -150,6 +150,7 @@ public partial class MainWindow
         check("a program of its folder is the game, whatever shop it is from", _games.ByProgram(@"D:\Games\Lighthouse\bin\game.exe") == play);
         int before = _games.On(today);
         var now = DateTime.Now;
+        _gamesByTest = true;
         for (int i = 0; i < 1500; i++) GameSecond(now.AddSeconds(i - 1500), 1, (play, 4242));
         check($"twenty five minutes of it: counted, and the planned one is being played ({play.State}, {play.Counted()} s)", play.State == "playing" && play.Counted() == 1500 && _games.On(today) + _games.On(today.AddDays(-1)) >= before + 1500 - 1);
         RenderFun();
@@ -158,7 +159,8 @@ public partial class MainWindow
         await Task.Delay(500);
         GameSecond(now, 1, null);   // its program is there no more
         await Task.Delay(700);
-        check($"it is over: a session, and a notice of how long it was ({ToastTitle.Text} / {ToastText.Text})", play.Sessions.Count == 1 && Clock.Now == null && _mode == Mode.Toast && ToastTitle.Text.Contains("25"));
+        check($"it is over: a session, and a notice of how long it was ({ToastTitle.Text} / {ToastText.Text}; {_mode}, hidden {_hidden}, a side one {_sideToast?.IsVisible == true})", play.Sessions.Count == 1 && Clock.Now == null && _mode == Mode.Toast && ToastTitle.Text.Contains("25"));
+        _gamesByTest = false;
         Snap(folder, "fun-game-over");
         _toastAction?.Invoke();
         await Task.Delay(700);

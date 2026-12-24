@@ -24,17 +24,16 @@ public partial class MainWindow
     /// </summary>
     private void FollowShadow(Geometry outline, double w, double h)
     {
+        if (!_settings.ShowShadow) { ShadowParts(Visibility.Collapsed, Visibility.Collapsed); return; }   // none: nothing is laid out, cut and drawn for it
+        ShadowHost.Width = w;
+        ShadowHost.Height = Math.Max(1, h);
         bool soft = false;
-        if (_settings.ShowShadow && !Attached && _bubbleNow.R <= 0 && _dropNow.R <= 0 && Environment.TickCount64 > _shadowColoursTill)
+        if (!Attached && _bubbleNow.R <= 0 && _dropNow.R <= 0 && Environment.TickCount64 > _shadowColoursTill)
         {
             var look = ShadowLook(Radius(Math.Min(w, h)));
             if (Views.SoftShadow.Fits(w, h, look)) { soft = ShadowSoft.Show(w, h, look); if (!soft) ShadowsAhead(); }
         }
-        if (soft != (ShadowCut.Visibility == Visibility.Visible))
-        {
-            ShadowCut.Visibility = soft ? Visibility.Visible : Visibility.Collapsed;
-            ShadowKept.Visibility = soft ? Visibility.Collapsed : Visibility.Visible;
-        }
+        if (soft) ShadowParts(Visibility.Visible, Visibility.Collapsed); else ShadowParts(Visibility.Collapsed, Visibility.Visible);
         if (soft && !SeenThrough) { ShadowCut.Clip = null; return; }   // an opaque island covers what the picture has under its rim
         // a box with the outline as a hole by the even-odd rule: the same clip as box minus outline, without working out
         // their difference every frame the island moves (a sum on the render thread, each frame)
@@ -43,6 +42,12 @@ public partial class MainWindow
         if (soft) { ShadowCut.Clip = outside; return; }
         IslandShadowPath.Data = outline;
         IslandShadowPath.Clip = outside;   // (inside the ready picture: laid over that, it was cut out again for each redraw of the island)
+    }
+
+    private void ShadowParts(Visibility ready, Visibility exact)
+    {
+        if (ShadowCut.Visibility != ready) ShadowCut.Visibility = ready;
+        if (ShadowKept.Visibility != exact) ShadowKept.Visibility = exact;
     }
 
     /// <summary>What is behind the island shows through its body.</summary>
@@ -179,6 +184,32 @@ public partial class MainWindow
         ExpandedView.Width = double.NaN;
         ExpandedView.HorizontalAlignment = HorizontalAlignment.Stretch;
         ExpandedView.Margin = OpenMargin;
+    }
+
+    // ---------------------------------------------------------------- a notice comes and goes laid out once
+
+    private bool _toastKeptWide;
+    private static readonly Thickness ToastRoom = new(12, 0, 18, 0);   // its margins in MainWindow.xaml
+
+    /// <summary>
+    /// A notice is laid out as wide as it is going to be (or was) and the island only opens over it: laid out anew at every width on the
+    /// way, its words were cut off somewhere else in each frame.
+    /// </summary>
+    private void KeepToastWide(double island)
+    {
+        _toastKeptWide = true;
+        ToastView.Width = Math.Max(1, island - ToastRoom.Left - ToastRoom.Right);
+        ToastView.HorizontalAlignment = HorizontalAlignment.Center;
+        ToastView.Margin = new Thickness(ToastRoom.Left - 400, 0, ToastRoom.Right - 400, 0);
+    }
+
+    private void LetToastGo()
+    {
+        if (!_toastKeptWide) return;
+        _toastKeptWide = false;
+        ToastView.Width = double.NaN;
+        ToastView.HorizontalAlignment = HorizontalAlignment.Stretch;
+        ToastView.Margin = ToastRoom;
     }
 
     /// <summary>

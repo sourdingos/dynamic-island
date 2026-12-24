@@ -560,7 +560,6 @@ public partial class MainWindow
     /// <summary>Applies the look choices of Settings → Appearance and Island (safe to call any time).</summary>
     private void ApplyLook()
     {
-        IslandShadowPath.Visibility = _settings.ShowShadow ? Visibility.Visible : Visibility.Hidden;
         MenuButton.Visibility = _settings.MenuButton ? Visibility.Visible : Visibility.Collapsed;
         ApplyNewYear();
         _expandDelay.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelay, 0, 800) + 1);

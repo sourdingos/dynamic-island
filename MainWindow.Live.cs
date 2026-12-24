@@ -297,7 +297,7 @@ public partial class MainWindow
             _ = Task.Run(_progress.Scan).ContinueWith(t =>
             {
                 _progressBusy = false;
-                if (t.IsFaulted) { Log.Write("progress: " + t.Exception?.InnerException?.Message); return; }
+                if (Failed(t)) { Log.Write("progress: " + t.Exception?.InnerException?.Message); return; }
                 Measure("progress watcher", () => _progress.Apply(t.Result));
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
@@ -309,7 +309,7 @@ public partial class MainWindow
         {
             // a look through the registry, one key for every program that ever used them: aside
             _privacyBusy = true;
-            _ = Task.Run(PrivacyMonitor.Read).ContinueWith(t => { _privacyBusy = false; if (!t.IsFaulted) _privacy = t.Result; }, TaskScheduler.FromCurrentSynchronizationContext());
+            _ = Task.Run(PrivacyMonitor.Read).ContinueWith(t => { _privacyBusy = false; if (!Failed(t)) _privacy = t.Result; }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         // forgotten paused media disappears after a while
@@ -335,7 +335,7 @@ public partial class MainWindow
             }).ContinueWith(t =>
             {
                 _callProbeBusy = false;
-                if (_liveDemo || t.IsFaulted) return;
+                if (_liveDemo || Failed(t)) return;
                 var (inCall, speaking) = t.Result;
                 // one missed reading is not the end of a call (the microphone stream blinks when devices switch)
                 if (inCall) { _discordInCall = true; _callMisses = 0; }

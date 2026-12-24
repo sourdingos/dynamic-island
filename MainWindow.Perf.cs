@@ -48,6 +48,9 @@ public partial class MainWindow
         }, null, 3000, 1000);
     }
 
+    /// <summary>(own) It has failed, and that has been looked at now: a failure nobody looks at is told of in the log each time the memory is swept.</summary>
+    private static bool Failed(Task t) => t.Exception != null;
+
     /// <summary>Sets up one feature; if it fails, the log says which and the rest of the island still starts.</summary>
     private void Safely(string what, Action init)
     {

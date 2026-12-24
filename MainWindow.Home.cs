@@ -269,7 +269,7 @@ public partial class MainWindow
             _ = Task.Run(() => _stats.Sample()).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _statsBusy = false;
-                if (t.IsFaulted) { if (_homeFailures.Add("stats")) Log.Write("home stats: " + t.Exception?.GetBaseException()); return; }
+                if (Failed(t)) { if (_homeFailures.Add("stats")) Log.Write("home stats: " + t.Exception?.GetBaseException()); return; }
                 RecordSystem(t.Result, _sensors?.GpuTemp);
             }));
         }

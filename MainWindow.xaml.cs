@@ -3643,6 +3643,7 @@ public partial class MainWindow : Window
 
         bool liquid = StepLiquid(dt) | StepLens(dt) | StepRings(dt);
         bool content = StepContent(dt);
+        if (_toastKeptWide && _w.IsSettled) LetToastGo();
         if (OpenViewKept && _mode == Mode.Expanded && _w.IsSettled && _h.IsSettled && !_content.ContainsKey(ExpandedView)) LetOpenViewGo();
         if (_garlandShown) FollowGlows();
 
@@ -3861,6 +3862,7 @@ public partial class MainWindow : Window
         GrowWindowFor(size);
         if (_mode == Mode.Expanded && (size.Height < _h.Value - 1 || size.Width < _w.Value - 1)) _shrankAt = Environment.TickCount64;
         if (_mode == Mode.Expanded && !double.IsNaN(ExpandedView.Width)) ExpandedView.Width = CurrentPage.Width;   // another page while the island is still opening
+        if (_mode == Mode.Toast && Math.Abs(size.Width - _w.Value) > 1) KeepToastWide(size.Width);
         bool grow = size.Width * size.Height > _w.Target * _h.Target;
         MorphSprings(grow);
         // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
@@ -3896,7 +3898,7 @@ public partial class MainWindow : Window
         Services.Motion.Level = _settings.MotionLevel ?? (_settings.Bouncy ? "full" : "calm");
         Services.Motion.Speed = Math.Clamp(_settings.AnimationSpeed, 40, 300) / 100.0;
         Services.Motion.Bounce = Math.Clamp(_settings.AnimationBounce, 0, 100) / 100.0;
-        Views.CharacterView.CalmRate = CalmRate;
+        Character.CalmRate = CalmRate;
         _y.Use(Tame(MotionSpec.Lift));
         _press.Use(Tame(MotionSpec.Press));
         _sx.Use(Tame(MotionSpec.Jelly));
@@ -3982,6 +3984,7 @@ public partial class MainWindow : Window
                 return new Size(page.Width + 28, 10 + 32 + 10 + page.DesiredSize.Height + 14);
             }
             case Mode.Toast:
+                LetToastGo();   // (own) measured as it is
                 return ToastUnfolded ? UnfoldedToast() : new Size(Math.Clamp(ToastWidth(), 260, 420), 58);
             case Mode.Claude:
             {
@@ -4642,19 +4645,16 @@ public partial class MainWindow : Window
         }
         if (buddy) Drive(ChatBuddy, ChatBuddyMood());
 
-        // the same character keeps you company in the open menu (unless it already sits on the chat)
-        bool menu = _mode == Mode.Expanded && !buddy && _settings.Character != "none";
+        // the same character keeps you company in the open menu (unless it already sits on the chat). Own: it keeps its place there
+        // while the island is folded: the header has it from the first frame of an opening on, and it goes along with the rest
+        bool menu = _settings.Character != "none" && !(_settings.Character == "clawd" && TabChat.IsChecked == true);
         var menuVis = menu ? Visibility.Visible : Visibility.Collapsed;
-        if (MenuBuddy.Visibility != menuVis)
-        {
-            MenuBuddy.Visibility = menuVis;
-            if (menu) MenuBuddy.Greet();
-        }
-        if (menu)
-        {
-            MenuBuddy.Kind = _settings.Character;
-            Drive(MenuBuddy, MenuBuddyMood());
-        }
+        if (MenuBuddy.Visibility != menuVis) MenuBuddy.Visibility = menuVis;
+        if (menu) MenuBuddy.Kind = _settings.Character;
+        menu &= _mode == Mode.Expanded;
+        if (menu && !_buddyOut) MenuBuddy.Greet();
+        _buddyOut = menu;
+        if (menu) Drive(MenuBuddy, MenuBuddyMood());
         if (_mode == Mode.Expanded && TabMusic.IsChecked == true) UpdateMusicWave(gazeDt);
         UpdateAuraMood(mood == Views.CharacterMood.Think);
         if (_mode == Mode.Expanded && TabSettings.IsChecked == true)
@@ -4662,6 +4662,8 @@ public partial class MainWindow : Window
 
         UpdateReach(cursor);
     }
+
+    private bool _buddyOut;
 
     private Views.CharacterMood MoodNow => _demoSleep || (_demoMedia == null && Native.IdleSeconds() > 120) ? Views.CharacterMood.Sleep
                  : _claudeCurrent != null ? Views.CharacterMood.Think

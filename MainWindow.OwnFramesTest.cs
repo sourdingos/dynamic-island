@@ -161,6 +161,10 @@ public partial class MainWindow
                 await Rest(0.6);
                 _pinnedOpen = false;
                 var folds = await FramesOf(eye, folder, who + "-folds", () => SetMode(Mode.Compact), pictures);
+                await Rest(0.6);
+                await FramesOf(eye, folder, who + "-notice", () => ShowToast("\uE8BD", "Анна Соколова", "Привет! Ты завтра свободна? Хотела позвать на каток", ms: 600_000), pictures);
+                await Rest(0.6);
+                await FramesOf(eye, folder, who + "-goes", () => SetMode(Mode.Compact), pictures);
                 await Rest(0.4);
             }
         }

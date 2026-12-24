@@ -1,5 +1,6 @@
 # One part of our own checks on a real Windows, or a few of them ("covers,share"), and all their pictures: check.yml, "part". (check.ps1 has everything else)
 # "ahead:moves": the same on code optimised and compiled ahead, as in the installer.
+# "before:load", "before:moves", "before:screen": the same measurement of the build before, own.8, on the same machine: to compare.
 param([string]$part, [int]$width = 1300)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
@@ -21,8 +22,18 @@ app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height
 }
 $plain = $exe
 if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
+if ($part -match 'before:') {
+  $then = '3d1756d56be7a62e0ef2555279808b2418ed16b9'; $old = "$env:TEMP\before"
+  git fetch -q --depth 1 origin $then
+  git worktree add -q $old $then
+  foreach ($f in 'MainWindow.OwnLoadTest.cs', 'MainWindow.OwnMovesTest.cs', 'MainWindow.OwnScreenTest.cs') { Copy-Item $f $old }
+  $t = "$old\MainWindow.OwnTest.cs"; $line = 'if (only == "moves") await OwnMovesAsync(folder, Check);'
+  (Get-Content $t -Raw).Replace($line, $line + ' if (only == "load") await OwnLoadAsync(folder, Check); if (only == "screen") await OwnScreenAsync(folder, Check);') | Set-Content $t -Encoding utf8
+  dotnet publish "$old\DynamicIsland.csproj" -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\before" -v q -nologo
+}
 foreach ($one in $part -split ',') {
   $exe = $plain
+  if ($one -match '^before:') { $exe = "$pwd\before\DynamicIsland.exe"; $one = $one -replace '^before:'; '=== the build before' }
   if ($one -match '^ahead:') { $exe = "$pwd\ahead\DynamicIsland.exe"; $one = $one -replace '^ahead:'; '=== compiled ahead' }
   Remove-Item "$pwd\own\*.png" -ErrorAction SilentlyContinue
   Selftest 'own' 900 @("$pwd\own", $one.Trim())

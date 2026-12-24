@@ -124,7 +124,7 @@ public partial class MainWindow
         Look(ExpandedView, null);
         if (_plateBlurBrush!.Visual == null && !ClearBlur) { _plateBlurBrush.Visual = BackLayers; PlateBlurHost.Visibility = Visibility.Visible; }
         _platesLookedAt = Stopwatch.GetTimestamp();
-        _platesRest = Stopwatch.GetElapsedTime(from, _platesLookedAt) * 25;
+        _platesRest = Stopwatch.GetElapsedTime(from, _platesLookedAt) * 50;
     }
 
     /// <summary>The blur is cut to where the plates known are now. True: they have moved.</summary>

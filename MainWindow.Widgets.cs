@@ -956,7 +956,7 @@ public partial class MainWindow
             _ = Task.Run(() => (_stats.Sample(), history ? GpuSensor.Temperature() : null)).ContinueWith(t => Dispatcher.BeginInvoke(() =>
             {
                 _statsBusy = false;
-                if (t.IsFaulted) { if (_widgetFailures.Add("stats")) Log.Write("stats: " + t.Exception?.GetBaseException()); return; }
+                if (Failed(t)) { if (_widgetFailures.Add("stats")) Log.Write("stats: " + t.Exception?.GetBaseException()); return; }
                 if (history) RecordSystem(t.Result.Item1, t.Result.Item2);
             }));
         }
@@ -979,7 +979,7 @@ public partial class MainWindow
         _ = Task.Run(NetCounters.Read).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
             _netBusy = false;
-            if (t.IsFaulted) { if (_widgetFailures.Add("net")) Log.Write("widget net: " + t.Exception?.GetBaseException().Message); return; }
+            if (Failed(t)) { if (_widgetFailures.Add("net")) Log.Write("widget net: " + t.Exception?.GetBaseException().Message); return; }
             NetCounted(t.Result.Down, t.Result.Up);
         }));
     }

@@ -125,7 +125,7 @@ public partial class MainWindow
                 : L.F("Сейчас свёрнутый остров берёт {0} процессора.", _capsuleLoad.ToString(_capsuleLoad < 10 ? "0.0" : "0", CultureInfo.CurrentCulture) + "%");
         }
         var rate = SettingsChoice(L.T("Плавность на капсуле"), "CapsuleFps", [("0", L.T("Экономная")), ("30", L.T("30 кадров")), ("60", L.T("60 кадров")), ("1000", L.T("Как у экрана"))],
-            () => CapsuleRate.ToString(CultureInfo.InvariantCulture), v => { _settings.CapsuleFps = int.Parse(v, CultureInfo.InvariantCulture); Views.CharacterView.CalmRate = CalmRate; SyncBeat(); Tell(); });
+            () => CapsuleRate.ToString(CultureInfo.InvariantCulture), v => { _settings.CapsuleFps = int.Parse(v, CultureInfo.InvariantCulture); Character.CalmRate = CalmRate; SyncBeat(); Tell(); });
         var name = (TextBlock)((DockPanel)rate).Children[0];
         name.Width = double.NaN;
         name.Margin = new Thickness(0, 0, 0, 8);

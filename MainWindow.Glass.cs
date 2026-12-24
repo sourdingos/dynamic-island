@@ -181,7 +181,7 @@ public partial class MainWindow
         Task.Run(FindNvidiaRecorder).ContinueWith(t =>
         {
             _nvidiaChecking = false;
-            if (!t.IsFaulted) _nvidiaRecorder = t.Result;
+            if (!Failed(t)) _nvidiaRecorder = t.Result;
         }, TaskScheduler.FromCurrentSynchronizationContext());
         return _nvidiaRecorder;
     }
@@ -453,7 +453,7 @@ public partial class MainWindow
             grab.ContinueWith(t =>
             {
                 _frostBusy = false;
-                if (t.IsFaulted) { Log.Write("glass: grab failed: " + t.Exception?.InnerException?.Message); return; }
+                if (Failed(t)) { Log.Write("glass: grab failed: " + t.Exception?.InnerException?.Message); return; }
                 // the island may have been dragged, hidden or switched to solid while the picture was taken
                 if (t.Result is not { } later) return;
                 _frostPixels = later;
@@ -571,10 +571,7 @@ public partial class MainWindow
     /// <summary>Called whenever the outline changes: keep frost and aura glued to the shape.</summary>
     private void ShapeChanged(Geometry g, double width)
     {
-        // the shadow follows the outline; only the part outside the island is drawn
-        ShadowHost.Width = width;
-        ShadowHost.Height = Math.Max(1, Island.Height);
-        FollowShadow(g, width, Island.Height);
+        FollowShadow(g, width, Island.Height);   // only the part outside the island is drawn
         _outlineNow = g;
         if (!ClearBlur) FrostHost.Clip = g;
         if (_platesWatched) ClipToPlates();

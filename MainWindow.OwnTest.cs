@@ -8,7 +8,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-/// <summary>"--run own &lt;folder&gt; [opening|home]": pictures of the day page, notes with reminders, a message with the sender's photo, the opening settings and Home, on made-up data.</summary>
+/// <summary>"--run own &lt;folder&gt; [opening|home]" ("base:home": with the settings the program comes with; otherwise with everything that can move and glow on): pictures of the day page, notes with reminders, a message with the sender's photo, the opening settings and Home, on made-up data.</summary>
 public partial class MainWindow
 {
     private async Task RunOwnTestAsync(string folder, string only)
@@ -30,6 +30,13 @@ public partial class MainWindow
         _settings.LiteGraphics = Lite;       // so do light graphics, with a notice, where the frames are late
         // whatever the settings file holds, it starts from how the program comes
         _settings.Ghost = false; _settings.OpenHotkey = "Ctrl+Alt+O"; _settings.HomeWidgets.Clear(); _settings.HomeButtons.Clear(); _settings.HomeMinis.Clear(); _settings.HomePlaces.Clear(); _settings.TileOrder.Clear(); _settings.DockApps.Clear();
+        bool asItComes = only.StartsWith("base:");
+        if (asItComes) only = only[5..];
+        var comes = new Settings();
+        (_settings.MotionLevel, _settings.Reactive, _settings.ShowShadow, _settings.CapsuleFps) = asItComes ? (comes.MotionLevel, comes.Reactive, comes.ShowShadow, comes.CapsuleFps) : ("full", true, true, 0);
+        ApplyMotionLevel();
+        ApplyLook();
+        SyncBeat();
         BuildHome();
         if (only is not ("" or "homes") && Environment.GetCommandLineArgs().Contains("--light")) ToggleTheme();
         _pinnedOpen = true;
@@ -83,6 +90,7 @@ public partial class MainWindow
             if (only is "" or "shadow") await SameShadowAsync(folder, Check);
             if (only == "moves") await OwnMovesAsync(folder, Check);
             if (only.StartsWith("frames")) await OwnFramesAsync(folder, only, Check);   // time stands from there on: by itself
+            if (only == "screen") await OwnScreenAsync(folder, Check);   // the mouse and the screen are taken for it
             if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
             if (only == "rooms") await OwnRoomsAsync(folder, Check);
             if (only is "" or "covers") await OwnCoversAsync(folder, Check);
@@ -90,6 +98,7 @@ public partial class MainWindow
             if (only is "" or "shelves") await OwnShelvesAsync(folder, Check);
             if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
             if (only is "busy" or "hand") await OwnBusyAsync(folder, Check);   // a measurement
+            if (only == "load") await OwnLoadAsync(folder, Check);
             if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows
             if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
         }

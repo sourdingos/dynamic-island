@@ -113,7 +113,7 @@ public partial class MainWindow
         Task.Run(ReadBrightness).ContinueWith(t =>
         {
             _brightnessBusy = false;
-            if (t.IsFaulted || t.Result < 0 || !_settings.ShowLevels) return;
+            if (Failed(t) || t.Result < 0 || !_settings.ShowLevels) return;
             int b = t.Result;
             if (_brightnessWas >= 0 && b != _brightnessWas) ShowLevel("\uE706", L.T("Яркость"), b / 100.0, "brightness");
             _brightnessWas = b;

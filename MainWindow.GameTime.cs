@@ -43,6 +43,9 @@ public partial class MainWindow
     /// <summary>Every second (from SlowTick).</summary>
     private void WatchGames()
     {
+#if DEBUG
+        if (_gamesByTest) return;
+#endif
         var now = DateTime.Now;
         double passed = (now - _gamesAt).TotalSeconds;
         _gamesAt = now;
@@ -62,6 +65,10 @@ public partial class MainWindow
     }
 
     private string _gameExe = "";
+#if DEBUG
+    /// <summary>A test plays by a clock of its own: this one would end its game with its next second.</summary>
+    private bool _gamesByTest;
+#endif
 
     private void GameSecond(DateTime now, double passed, (Game, uint)? front)
     {

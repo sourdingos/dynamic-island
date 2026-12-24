@@ -98,7 +98,12 @@ public partial class MainWindow
         List<Standing> all = GamesOpen
             ? GameShelf.Sorted(Games.Show(filter, _funWords), OrderNow).ConvertAll(g => new Standing(g.Id, g.State, () => OnShelfOf(g)))
             : MangaShelf.Sorted(Mangas.Show(filter, _funWords), OrderNow).ConvertAll(m => new Standing(m.Id, m.State, () => OnShelfOf(m)));
-        if (sameOrder) all = [.. all.OrderBy(c => _shelfOrder.IndexOf(c.Id) is >= 0 and var at ? at : int.MaxValue)];
+        if (sameOrder)
+        {
+            var stood = new Dictionary<string, int>();
+            foreach (var id in _shelfOrder) stood.TryAdd(id, stood.Count);
+            all = [.. all.OrderBy(c => stood.GetValueOrDefault(c.Id, int.MaxValue))];
+        }
         else if (_funNew.Count > 0) all = [.. all.OrderByDescending(c => _funNew.Contains(c.Id))];
         _shelfOrder = all.ConvertAll(c => c.Id);
 

@@ -39,7 +39,7 @@ public partial class MainWindow
         // a browser: the title of its window names the site. Every process is looked through for it: aside
         _ = Task.Run(() => MusicSources.Find("", MusicSources.BrowserTitleWith(m.Title))).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
-            if (_heartSong == song && !t.IsFaulted) _songFrom = t.Result;
+            if (_heartSong == song && !Failed(t)) _songFrom = t.Result;
         }));
     }
 
