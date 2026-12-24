@@ -131,6 +131,9 @@ public sealed class NotificationStack : StackPanel
         Relayout();
     }
 
+    /// <summary>(own) Is this one still there, not dismissed and not opened?</summary>
+    public bool Has(Item item) => _cards.Exists(c => !c.Leaving && ReferenceEquals(c.Item, item));
+
     /// <summary>Folds the stack (the island closed) and brings the times up to date.</summary>
     public void Refresh(bool fold)
     {

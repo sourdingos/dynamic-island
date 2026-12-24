@@ -11,11 +11,15 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     /// <summary>A row of a widget: a small cover, a name, a line under it, something at its end. A click on it does what it is there for.</summary>
-    private FrameworkElement FunRow(string cover, FrameworkElement face, string name, string line, UIElement? end, string tip, Action click)
+    /// <param name="id">the title it is of: the right button opens its menu</param>
+    /// <param name="coming">something of it is on its way: a light runs along its cover</param>
+    private FrameworkElement FunRow(string cover, FrameworkElement face, string name, string line, UIElement? end, string tip, Action click, string id = "", bool coming = false)
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), Children = { W(name, 12.5, FontWeights.SemiBold), W(line, 11, null, Dim) } };
         var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = tip };
         var thumb = Thumb(cover, face, 24, 33);
+        if (coming) thumb.Children.Add(ComingBar(24));
+        if (id.Length > 0) GiveTitleMenu(row, id);
         DockPanel.SetDock(thumb, Dock.Left);
         row.Children.Add(thumb);
         if (end != null) { DockPanel.SetDock(end, Dock.Right); row.Children.Add(end); }
@@ -76,7 +80,7 @@ public partial class MainWindow
                     play = WKey(Glyph("\uE768", 11), null, null, () => StartGame(one), 26, 26, name: L.T("Играть"));
                     play.VerticalAlignment = VerticalAlignment.Center;
                 }
-                var row = FunRow(g.Cover, GameFaceOf(g, 24), g.Name, PlayShort(g.Total()) + (now?.Game == g ? " · " + L.T("идёт") : g.Last is { } l ? " · " + AgoShort(l, DateTime.Now) : ""), play, g.Name, () => OpenFun("games", one.Id));
+                var row = FunRow(g.Cover, GameFaceOf(g, 24), g.Name, PlayShort(g.Total()) + (now?.Game == g ? " · " + L.T("идёт") : g.Last is { } l ? " · " + AgoShort(l, DateTime.Now) : ""), play, g.Name, () => OpenFun("games", one.Id), g.Id);
                 row.Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 6, 0, 0);
                 rows.Children.Add(row);
             }
@@ -148,7 +152,7 @@ public partial class MainWindow
             foreach (var m in Mangas.Show("", words).Take(Math.Max(1, most / 3)))
             {
                 var one = m;
-                AddResult(FunRow(m.Cover, CoverFace(m.Name, "", 24), m.Name, L.T("на полке") + " · " + L.F("гл. {0}", MangaShelf.Number(m.Read)), null, m.Name, () => OpenFun("manga", one.Id)));
+                AddResult(FunRow(m.Cover, CoverFace(m.Name, "", 24), m.Name, L.T("на полке") + " · " + L.F("гл. {0}", MangaShelf.Number(m.Read)), null, m.Name, () => OpenFun("manga", one.Id), m.Id));
             }
             var says = W(L.T("Ищу…"), 11.5, null, Dim);
             says.Margin = new Thickness(0, 6, 0, 0); says.TextWrapping = TextWrapping.Wrap;
@@ -176,8 +180,13 @@ public partial class MainWindow
             Border add = null!;
             add = WKey(Glyph("\uE710", 11), null, null, () =>
             {
-                if (Mangas.Same(f) == null) { AskCover(Mangas.Take(f, "reading")); KeepManga(); }
+                if (((TextBlock)add.Tag).Text == "\uE73E") return;
+                if (Mangas.Same(f) == null) NewOnShelf(Mangas.Take(f, "reading"));
                 ((TextBlock)add.Tag).Text = "\uE73E";
+                // the titles come back, the new one first among them: it was put there, and that is what one looks for
+                var back = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+                back.Tick += (_, _) => { back.Stop(); if (asked == null || asked.Token == stop) { Search(false); Tell(); } };
+                back.Start();
             }, 26, 26, name: L.T("Поставить на полку: читаю"));
             add.VerticalAlignment = VerticalAlignment.Center;
             var row = FunRow("", face, f.Shown, facts, add, f.Shown, () => { if (Mangas.Same(f) is { } there) OpenFun("manga", there.Id); else { _funAddWords = f.Shown; OpenFun("manga", "add"); } });
@@ -196,6 +205,8 @@ public partial class MainWindow
         }
         return Tell;
 
+        bool Coming(Manga m) => _coversComing.Contains(m.Id) || m.Checked == null && _mangaAsking.ContainsKey(m.Id);
+
         void Tell()
         {
             int fresh = Mangas.Titles.Sum(m => m.Fresh), titles = Mangas.Titles.Count(m => m.Fresh > 0), reading = Mangas.Titles.Count(m => m.State == "reading");
@@ -205,12 +216,13 @@ public partial class MainWindow
             ((TextBlock)again.Tag).Text = going ? "\uE711" : "\uE72C";
             again.ToolTip = going ? L.T("Остановить проверку") : L.T("Обновить всё: спросить о новых главах");
             if (most == 0) return;
-            var all = Mangas.Show("", "").Where(m => m.State == "reading" || m.Fresh > 0).ToList();
+            // one that was put there a moment ago stands first: it is looked for
+            var all = Mangas.Show("", "").Where(m => m.State == "reading" || m.Fresh > 0).OrderByDescending(m => DateTime.Now - m.Added < TimeSpan.FromMinutes(5) ? m.Added : DateTime.MinValue).ToList();
             // under the pointer the rows stand still: a second «+1» must not go to another title
             if (body.IsMouseOver) all = [.. all.OrderBy(m => order.IndexOf(m.Id) is >= 0 and var at ? at : int.MaxValue)];
             var top = all.Take(most).ToList();
             order = all.ConvertAll(m => m.Id);
-            var key = string.Join("|", top.Select(m => m.Id + m.Cover + m.Read + "/" + m.Fresh));
+            var key = string.Join("|", top.Select(m => m.Id + m.Cover + m.Read + "/" + m.Fresh + (Coming(m) ? "…" : "")));
             if (key == last) return;
             last = key;
             rows.Children.Clear();
@@ -222,8 +234,10 @@ public partial class MainWindow
                 var more = Pill(W("+1", 12, FontWeights.SemiBold), () => { Mangas.SetRead(one, Math.Floor(one.Read) + 1, DateTime.Now); Mangas.Save(); }, null, 36, 26);
                 more.ToolTip = L.T("Прочитана ещё глава");
                 more.VerticalAlignment = VerticalAlignment.Center;
-                var row = FunRow(m.Cover, CoverFace(m.Name, "", 24), m.Name, L.F("гл. {0}", MangaShelf.Number(m.Read)) + (m.Fresh > 0 ? " · " + L.F("новых {0}", m.Fresh) : ""), more, m.Link.Length > 0 ? L.T("Открыть страницу, где читаете") : m.Name,
-                    () => { if (one.Link.Length > 0) OpenPage(one.Link); else OpenFun("manga", one.Id); });
+                bool asking = m.Checked == null && _mangaAsking.ContainsKey(m.Id);
+                var line = asking ? L.T("считаю главы…") : L.F("гл. {0}", MangaShelf.Number(m.Read)) + (m.Fresh > 0 ? " · " + L.F("новых {0}", m.Fresh) : m.Out > m.Read ? " " + L.F("из {0}", m.Out) : "");
+                var row = FunRow(m.Cover, CoverFace(m.Name, "", 24), m.Name, line, more, m.Link.Length > 0 ? L.T("Открыть страницу, где читаете") : m.Name,
+                    () => { if (one.Link.Length > 0) OpenPage(one.Link); else OpenFun("manga", one.Id); }, m.Id, Coming(m));
                 row.Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 6, 0, 0);
                 rows.Children.Add(row);
             }

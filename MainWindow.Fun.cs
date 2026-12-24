@@ -18,7 +18,7 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     private const double CoverWidth = 100, CoverHeight = 138;
-    private const int ShelfRows = 4, ShelfColumns = 6;
+    private const int ShelfRows = 4;
 
     /// <summary>What the page shows: "" the shelf, "add", "setup", or the id of an opened card.</summary>
     private string _funView = "";
@@ -37,6 +37,15 @@ public partial class MainWindow
     private TextBlock? _funTitle;
     private StackPanel? _funParts;
     private DieButton? _funDie;
+    private Button? _funLook, _funStats, _funAdded;
+
+    /// <summary>Beside the title of the page where titles are added: how many there are now, and a way to them.</summary>
+    private void CountAdded()
+    {
+        if (_funAdded == null) return;
+        _funAdded.Visibility = _funView == "add" && _funNew.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _funAdded.Content = L.F("К полке · новых: {0}", _funNew.Count);
+    }
 
     private void OpenFun(string part, string view = "")
     {
@@ -79,17 +88,24 @@ public partial class MainWindow
         _funSearch.TextChanged += (_, _) => { _funWords = _funSearch.Text.Trim(); _funRows = ShelfRows; if (_funView.Length == 0) FillShelf(); };
         _funDie = new DieButton { Width = 30, Height = 30, ToolTip = L.T("Пусть решит кубик"), Margin = new Thickness(6, 0, 0, 0) };
         _funDie.Clicked += RollForOne;
+        _funLook = NoteTool("", L.T("Как показывать полку"), () => ShelfMenu(_funLook!), 30);
+        _funLook.Margin = new Thickness(2, 0, 0, 0);
+        _funStats = NoteTool("\uE9D2", L.T("Статистика по играм"), () => GoFun("stats"), 30);
+        _funStats.Margin = new Thickness(2, 0, 0, 0);
         var share = NoteTool("\uE72D", L.T("Поделиться картинкой"), () => ShareFrom(_funFilter[GamesOpen ? "games" : "manga"]), 30);
         share.Margin = new Thickness(2, 0, 0, 0);
         var setup = NoteTool("\uE713", L.T("Настройки вкладки"), () => GoFun("setup"), 30);
         setup.Margin = new Thickness(0, 0, 6, 0);
         var add = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Добавить"), Padding = new Thickness(14, 6, 14, 6), Focusable = false };
         add.Click += (_, _) => GoFun("add");
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { AtelierPlaceholder(_funSearch, L.T("Поиск на полке")), _funDie, share, setup, add } };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { AtelierPlaceholder(_funSearch, L.T("Поиск на полке")), _funDie, _funLook, _funStats, share, setup, add } };
         DockPanel.SetDock(tools, Dock.Right);
         _funTools = new DockPanel { Children = { tools, _funParts } };
         DockPanel.SetDock(_funBack, Dock.Left);
-        var head = new Grid { Height = 32, Children = { _funTools, new DockPanel { Children = { _funBack, _funTitle } } } };
+        _funAdded = new Button { Style = (Style)FindResource("ToolChip"), Focusable = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+        _funAdded.Click += (_, _) => GoFun("");
+        DockPanel.SetDock(_funAdded, Dock.Right);
+        var head = new Grid { Height = 32, Children = { _funTools, new DockPanel { Children = { _funBack, _funAdded, _funTitle } } } };
         FunPage.Children.Add(head);
         FunPage.Children.Add(_funBody);
         FunPage.PreviewKeyDown += (_, e) =>
@@ -123,6 +139,9 @@ public partial class MainWindow
         LeaveFunCard();
         BuildFunHead();
         bool shelf = _funView.Length == 0;
+        CountAdded();
+        _funLook!.Content = RackSign(RackNow.Id, null);
+        _funStats!.Visibility = GamesOpen ? Visibility.Visible : Visibility.Collapsed;
         _funTools!.Visibility = shelf ? Visibility.Visible : Visibility.Collapsed;
         ((UIElement)_funBack!.Parent).Visibility = shelf ? Visibility.Collapsed : Visibility.Visible;
         foreach (RadioButton chip in _funParts!.Children) chip.IsChecked = (string)chip.Tag == (GamesOpen ? "games" : "manga");
@@ -150,174 +169,8 @@ public partial class MainWindow
         Remeasure();
     }
 
-    // ================================================================ the shelf
-
-    private StackPanel? _shelfHost;
-
-    /// <summary>What a cover on the shelf shows, whichever half it is of.</summary>
-    /// <param name="Face">what stands in place of a cover that isn't there</param>
-    /// <param name="Share">how far it is read, 0…1 (below 0: no line)</param>
-    /// <param name="Quick">what the button on it does under the pointer, and its sign</param>
-    private sealed record OnShelf(string Id, string Name, string Line, string Cover, Func<double, FrameworkElement> Face, string State, bool Loved, bool Starred, string Badge, double Share, (string Sign, string Tip, Action Do)? Quick)
-    {
-        /// <summary>What it is there for: the game started, the page it is read on opened (null: there is no such thing).</summary>
-        public Action? Start { get; init; }
-        /// <summary>What else would change its look.</summary>
-        public string Mark { get; init; } = "";
-    }
-
-    private static string StateColor(string state) => state switch { "playing" or "reading" => "#30D158", "planned" => "#64D2FF", "finished" => "#FFD60A", "dropped" => "#8E8E93", _ => "" };
-
-    private static string StateName(string state) => state switch
-    {
-        "playing" => L.T("В процессе"), "reading" => L.T("Читаю"), "planned" => L.T("В планах"), "finished" => L.T("Готово"), "dropped" => L.T("Заброшено"), _ => "",
-    };
-
-    private string FinishedName => GamesOpen ? L.T("Пройдено") : L.T("Прочитано");
-
-    /// <summary>What goes over the shelf, drawn anew: the shelf under it stays where it is.</summary>
-    private void RefreshFunHead()
-    {
-        if (_mode == Mode.Expanded && FunPage.IsVisible && _shelfHost != null && _funBody.Children[0] is Border head) head.Child = GamesOpen ? GamesHead() : MangaHead();
-    }
-
-    /// <summary>How the covers stand now: one that was just marked read doesn't run away from under the pointer.</summary>
-    private List<string> _shelfOrder = [];
-
-    /// <param name="sameOrder">nothing was chosen anew, only something on it has changed: all stays in its place</param>
-    private void FillShelf(bool sameOrder = false)
-    {
-        if (_shelfHost == null) return;
-        double seenFrom = sameOrder ? _shelfScroll?.VerticalOffset ?? 0 : 0;
-        _shelfHost.Children.Clear();
-        string filter = _funFilter[GamesOpen ? "games" : "manga"];
-        // only those that are seen are made (a title that is seen may bring its cover from the internet)
-        List<(string Id, Func<OnShelf> Make)> all = GamesOpen ? Games.Show(filter, _funWords).ConvertAll(g => (g.Id, (Func<OnShelf>)(() => OnShelfOf(g)))) : Mangas.Show(filter, _funWords).ConvertAll(m => (m.Id, (Func<OnShelf>)(() => OnShelfOf(m))));
-        if (sameOrder) all = [.. all.OrderBy(c => _shelfOrder.IndexOf(c.Id) is >= 0 and var at ? at : int.MaxValue)];
-        _shelfOrder = all.ConvertAll(c => c.Id);
-        _shelfHost.Children.Add(ShelfFilters(filter));
-        if (all.Count == 0) { _shelfHost.Children.Add(EmptyShelf()); Remeasure(); return; }
-        int most = _funRows * ShelfColumns;
-        var rows = new WrapPanel { Margin = new Thickness(0, 0, -8, 0) };
-        foreach (var c in all.Take(most)) rows.Children.Add(ShelfCover(c.Make()));
-        var inside = new StackPanel { Children = { rows } };
-        if (all.Count > most)
-            inside.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8), Child = NoteLink(L.F("Показать ещё ({0})", all.Count - most), () => { _funRows += ShelfRows * 2; FillShelf(sameOrder: true); }) });
-        _shelfHost.Children.Add(_shelfScroll = new ScrollViewer { MaxHeight = 372, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = inside, Margin = new Thickness(0, 2, 0, 0) });
-        if (seenFrom > 0) _shelfScroll.ScrollToVerticalOffset(seenFrom);
-        Remeasure();
-    }
-
-    private ScrollViewer? _shelfScroll;
-
-    private WrapPanel ShelfFilters(string now)
-    {
-        (string Id, string Name, int Count)[] all = GamesOpen
-            ? [("", L.T("Все"), Games.Games.Count(g => !g.Ignored)), .. GameShelf.States.Select(s => (s, s == "finished" ? FinishedName : StateName(s), Games.Games.Count(g => !g.Ignored && g.State == s))), ("loved", L.T("Любимые"), Games.Games.Count(g => !g.Ignored && g.Loved))]
-            : [("", L.T("Все"), Mangas.Titles.Count), ("fresh", L.T("Новые"), Mangas.Titles.Count(m => m.Fresh > 0)), .. MangaShelf.States.Select(s => (s, s == "finished" ? FinishedName : StateName(s), Mangas.Titles.Count(m => m.State == s))),
-                ("starred", L.T("Избранное"), Mangas.Titles.Count(m => m.Starred)), ("loved", L.T("Любимое"), Mangas.Titles.Count(m => m.Loved))];
-        var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 8) };
-        foreach (var (id, name, count) in all)
-        {
-            if (count == 0 && id.Length > 0 && id != now) continue;   // nothing there: nothing to choose
-            var words = StateWords(id, id is "loved" or "starred" ? "" : name);
-            if (id is "loved" or "starred") words.Children.Insert(0, new TextBlock { Text = id == "loved" ? "\uEB52" : "\uE735", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 11, Foreground = TintText(id == "loved" ? "#FF5C8A" : "#FFD60A"), VerticalAlignment = VerticalAlignment.Center });
-            var number = new TextBlock { Text = count.ToString(), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 1, 0, 0) };
-            number.SetResourceReference(TextBlock.ForegroundProperty, "Fg3");
-            words.Children.Add(number);
-            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "FunFilter", Content = words, IsChecked = id == now, Margin = new Thickness(0, 0, 0, 2), Tag = id, ToolTip = id is "loved" or "starred" ? name : null };
-            System.Windows.Automation.AutomationProperties.SetName(chip, $"{name}, {count}");
-            chip.Checked += (_, _) => { _funFilter[GamesOpen ? "games" : "manga"] = id; _funRows = ShelfRows; Dispatcher.BeginInvoke(() => FillShelf(), DispatcherPriority.Input); };
-            row.Children.Add(chip);
-        }
-        return row;
-    }
-
-    /// <summary>A state's dot and its name.</summary>
-    private static StackPanel StateWords(string id, string name)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        if (StateColor(id) is { Length: > 0 } hex) row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = TintText(hex), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 6, 0) });
-        row.Children.Add(new TextBlock { Text = name, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-        return row;
-    }
-
-    private Border EmptyShelf()
-    {
-        bool none = GamesOpen ? Games.Games.All(g => g.Ignored) : Mangas.Titles.Count == 0;
-        var words = new TextBlock
-        {
-            Style = (Style)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Center,
-            Text = _funWords.Length > 0 ? L.T("На полке такого нет.") : !none ? L.T("Здесь пока пусто.")
-                : GamesOpen ? L.T("Просто играйте: остров сам узнает игру из любого магазина, поставит её сюда и посчитает время. Или добавьте игры сейчас.")
-                : L.T("Найдите мангу, манхву, маньхуа или книгу по названию, отметьте, докуда дочитали, и остров подскажет, когда выйдет новая глава."),
-        };
-        var inside = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { words } };
-        if (none || _funWords.Length > 0)
-        {
-            var add = new Button { Style = (Style)FindResource("AccentPill"), Content = GamesOpen ? L.T("Добавить игры") : L.T("Найти"), Padding = new Thickness(16, 7, 16, 7), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0), Focusable = false };
-            add.Click += (_, _) => { _funAddWords = _funWords; GoFun("add"); };
-            inside.Children.Add(add);
-        }
-        return new Border { Style = (Style)FindResource("Tile"), MinHeight = 150, Child = inside };
-    }
-
     /// <summary>Typed in the shelf's search and not found there: what the search for a new one begins with.</summary>
     private string _funAddWords = "";
-
-    private FrameworkElement ShelfCover(OnShelf c)
-    {
-        var shape = new RectangleGeometry(new Rect(0, 0, CoverWidth, CoverHeight), 12, 12);
-        var picture = new Image { Width = CoverWidth, Height = CoverHeight, Stretch = Stretch.UniformToFill };
-        var front = new Grid { Width = CoverWidth, Height = CoverHeight, Clip = shape, Children = { c.Face(CoverWidth), picture } };
-        if (c.Share >= 0)
-        {
-            var line = new Border { Height = 3, Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Bottom };
-            line.Child = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = CoverWidth * Math.Clamp(c.Share, 0, 1), Background = TintText(StateColor(c.State) is { Length: > 0 } s ? s : "#30D158") };
-            front.Children.Add(line);
-        }
-        var rim = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)), IsHitTestVisible = false };
-        var cover = new Grid { Width = CoverWidth, Height = CoverHeight, Children = { front, rim }, RenderTransformOrigin = new Point(0.5, 0.5), Background = Brushes.Transparent };
-        FrameworkElement Sign(string text, HorizontalAlignment side, bool icon, string hex, string tip) => new Border
-        {
-            HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6), CornerRadius = new CornerRadius(9), MinWidth = 18, Height = 18, Padding = new Thickness(icon ? 0 : 6, 0, icon ? 0 : 6, 1),
-            Background = new SolidColorBrush(icon ? Color.FromArgb(0xB0, 0x12, 0x12, 0x16) : Theme.Parse(hex) ?? Colors.Black), ToolTip = tip,
-            Child = new TextBlock { Text = text, FontSize = icon ? 9.5 : 11, FontWeight = icon ? FontWeights.Normal : FontWeights.SemiBold, FontFamily = icon ? (FontFamily)FindResource("IconFont") : FontFamily, Foreground = icon ? TintText(hex) : Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        };
-        if (c.Badge.Length > 0) cover.Children.Add(Sign(c.Badge, HorizontalAlignment.Left, false, "#30D158", L.T("Вышли новые главы")));
-        else if (StateColor(c.State) is { Length: > 0 } dot)
-            cover.Children.Add(new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(5.5), Background = TintText(dot), BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x12, 0x12, 0x16)), BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6), ToolTip = c.State == "finished" ? FinishedName : StateName(c.State) });
-        var marks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
-        if (c.Starred) { var s = Sign("\uE735", HorizontalAlignment.Right, true, "#FFD60A", L.T("Избранное")); s.Margin = new Thickness(0, 6, c.Loved ? 2 : 6, 0); marks.Children.Add(s); }
-        if (c.Loved) { var s = Sign("\uEB52", HorizontalAlignment.Right, true, "#FF5C8A", L.T("Любимое")); s.Margin = new Thickness(0, 6, 6, 0); marks.Children.Add(s); }
-        cover.Children.Add(marks);
-
-        if (c.Quick is { } quick)
-        {
-            var sign = new TextBlock { Text = quick.Sign, FontSize = quick.Sign[0] >= 0xE000 ? 12 : 13, FontWeight = FontWeights.SemiBold, FontFamily = quick.Sign[0] >= 0xE000 ? (FontFamily)FindResource("IconFont") : FontFamily, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var button = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x16, 0x16, 0x1A)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1), Child = sign, Margin = new Thickness(6, 6, 6, 9), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0, ToolTip = quick.Tip, Cursor = Cursors.Hand };
-            System.Windows.Automation.AutomationProperties.SetName(button, quick.Tip);
-            button.MouseLeftButtonDown += (_, e) => e.Handled = true;
-            button.MouseLeftButtonUp += (_, e) => { e.Handled = true; quick.Do(); };
-            cover.Children.Add(button);
-            cover.MouseEnter += (_, _) => Fade(button, 1, 120, 0);
-            cover.MouseLeave += (_, _) => Fade(button, 0, 160, 0);
-        }
-
-        var name = new TextBlock { Text = c.Name, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 6, 2, 0), ToolTip = c.Name };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-        var line2 = new TextBlock { Text = c.Line, Style = (Style)FindResource("Muted"), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 1, 2, 0) };
-        var card = new StackPanel { Width = CoverWidth, Margin = new Thickness(0, 0, 8, 12), Background = Brushes.Transparent, Cursor = Cursors.Hand, Children = { cover, name, line2 }, Tag = c.Id };
-        System.Windows.Automation.AutomationProperties.SetName(card, c.Name);
-        card.MouseLeftButtonUp += (_, _) => { if (!_justDragged) GoFun(c.Id); };
-        var lift = new ScaleTransform(1, 1);
-        cover.RenderTransform = lift;
-        void Lift(double to) { if (Services.Motion.Reduced) return; var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(150)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }; lift.BeginAnimation(ScaleTransform.ScaleXProperty, a); lift.BeginAnimation(ScaleTransform.ScaleYProperty, a); }
-        card.MouseEnter += (_, _) => Lift(1.035);
-        card.MouseLeave += (_, _) => Lift(1);
-        picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, c.Cover, CoverWidth); };
-        return card;
-    }
 
     /// <summary>In place of a cover: the program's icon on a colour of its own, or the first letters of the name.</summary>
     private FrameworkElement CoverFace(string name, string iconOf, double width = CoverWidth)

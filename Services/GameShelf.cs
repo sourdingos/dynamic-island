@@ -195,6 +195,16 @@ public sealed class GameShelf
             .OrderByDescending(g => g.Last ?? (g.State.Length > 0 ? g.Added : DateTime.MinValue)).ThenByDescending(g => g.Total()).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
+    /// <summary>In another order than the usual one ("": the last played first): "name", "time", "score", "added".</summary>
+    public static List<Game> Sorted(List<Game> games, string by) => by switch
+    {
+        "name" => [.. games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)],
+        "time" => [.. games.OrderByDescending(g => g.Total())],
+        "score" => [.. games.OrderByDescending(g => g.Score)],
+        "added" => [.. games.OrderByDescending(g => g.Added)],
+        _ => games,
+    };
+
     public static bool Fits(Game g, string filter) => filter switch { "" => true, "loved" => g.Loved, _ => g.State == filter };
 
     public void SetState(Game g, string state, DateTime now)

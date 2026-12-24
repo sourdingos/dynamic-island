@@ -26,7 +26,10 @@ public partial class MainWindow
         long all = g.Total();
         bool now = _gameClock?.Now?.Game == g;
         var line = now ? L.T("играете сейчас") : all >= 60 ? PlayShort(all) + (g.Last is { } last ? " · " + AgoShort(last, DateTime.Now) : "") : g.State == "planned" ? L.T("в планах") : ShopName(g.Shop) is { Length: > 0 } shop ? shop : L.T("ещё не играли");
-        return new(g.Id, g.Name, line, g.Cover, w => GameFaceOf(g, w), g.State, g.Loved, false, "", -1, CanStart(g) ? ("\uE768", L.T("Играть"), () => StartGame(g)) : null) { Start = CanStart(g) ? () => StartGame(g) : null, Mark = g.Icon };
+        AskGameCover(g);
+        bool coming = g.Cover.Length == 0 && (_coverNow == g || _coverless.Contains(g)) && !(g.CoverAsked is { } asked && DateTime.Now - asked < TimeSpan.FromDays(14));
+        return new(g.Id, g.Name, line, g.Cover, w => GameFaceOf(g, w), g.State, g.Loved, false, "", -1, CanStart(g) ? ("\uE768", L.T("Играть"), () => StartGame(g)) : null)
+        { Start = CanStart(g) ? () => StartGame(g) : null, Mark = g.Icon, Coming = coming, Score = g.Score };
     }
 
     /// <summary>Under its cover or in place of it: the icon is looked for only where there is no cover.</summary>
@@ -266,9 +269,13 @@ public partial class MainWindow
             var n = name.Text.Trim();
             if (n.Length == 0) { name.Focus(); return; }
             var there = Games.Games.Find(g => GameShelf.Plain(g.Name) == GameShelf.Plain(n));
-            if (there == null) Games.Games.Insert(0, new Game { Name = n, State = "planned" }); else if (there.Ignored) there.Ignored = false;
+            var g = there ?? new Game { Name = n, State = "planned" };
+            if (there == null) Games.Games.Insert(0, g);
+            g.Ignored = false;
             Games.Changed();
             Games.Save();
+            ShowNew("games", g.Id, GameShelf.Fits(g, _funFilter["games"]));
+            CountAdded();
             said.Text = there == null ? L.F("«{0}» теперь в планах.", n) : L.F("«{0}» уже на полке.", there.Name);
             said.Visibility = Visibility.Visible;
             name.Clear();
@@ -341,6 +348,8 @@ public partial class MainWindow
     {
         var g = Games.Take(f);
         g.Ignored = false;
+        ShowNew("games", g.Id, GameShelf.Fits(g, _funFilter["games"]));
+        CountAdded();
         if (g.Shop == "steam" && g.Cover.Length == 0 && SteamFiles.Root() is { } root) g.Cover = SteamFiles.Cover(root, g.ShopId) ?? "";
     }
 
@@ -358,6 +367,7 @@ public partial class MainWindow
         _lastFront = ("", null);
         Games.Changed();
         Games.Save();
+        ShowNew("games", g.Id, GameShelf.Fits(g, _funFilter["games"]));
         GoFun(g.Id);
     }
 

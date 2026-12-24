@@ -758,6 +758,8 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- (own) in a menu Windows gives a separator another style of its own, a bright line: this one goes there too -->
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator" BasedOn="{StaticResource {x:Type Separator}}"/>
 
     <Style TargetType="MenuItem">
       <Setter Property="OverridesDefaultStyle" Value="True"/>

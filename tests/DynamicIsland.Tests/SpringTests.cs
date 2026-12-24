@@ -116,10 +116,22 @@ public class SpringTests
     }
 
     [Fact]
-    public void FastIsTheOldOneSixtyFiveTimesStiffer()
+    public void PartOfTheBounceIsPartOfTheOvershoot()
     {
-        var f = MotionSpec.Width.Faster(MotionSpec.FastFactor);
-        Assert.Equal(380 * 1.65, f.Stiffness, 9);
-        Assert.Equal(24 * Math.Sqrt(1.65), f.Damping, 9);
+        double Past(MotionSpec.Preset p)
+        {
+            var s = new Spring(0, p) { Target = 100 };
+            double most = 0;
+            for (int i = 0; i < 600; i++) { s.Step(1 / 240.0); most = Math.Max(most, s.Value); }
+            return most - 100;
+        }
+        var p = MotionSpec.Height;
+        Assert.Equal(p, p.Bouncing(1));
+        Assert.Equal(p.Calm.Damping, p.Bouncing(0).Damping, 9);
+        Assert.True(Past(p.Bouncing(0)) < 1e-6);
+        Assert.InRange(Past(p.Bouncing(0.5)), 0.05, Past(p) * 0.8);
+        Assert.Equal(MotionSpec.Smooth, MotionSpec.Smooth.Bouncing(0.3));   // one that never went past stays as it is
+        // twice as fast is the same curve in half the time
+        Assert.Equal(Past(p), Past(p.Faster(2)), 1);
     }
 }

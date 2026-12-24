@@ -205,11 +205,16 @@
         </Grid>
 
         <!-- ================= TOAST ================= -->
-        <Grid x:Name="ToastView" Height="58" VerticalAlignment="Top" Margin="12,0,18,0" Visibility="Collapsed"
+        <Grid x:Name="ToastView" VerticalAlignment="Top" Margin="12,0,18,0" Visibility="Collapsed"
               Opacity="0" Cursor="Hand" MouseLeftButtonUp="Toast_Click" Background="Transparent">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="58"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
           <Border x:Name="ToastBadge" Width="36" Height="36" CornerRadius="18" Background="{DynamicResource ChipBg}">
             <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
@@ -222,6 +227,10 @@
             <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="ToastText" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
+          <!-- (own) a notice of several things unfolds into a list of them: MainWindow.Unfold.cs -->
+          <Button x:Name="ToastUnfold" Grid.Column="2" Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="11" Content="&#xE70D;"
+                  Margin="8,0,-6,0" ToolTip="Показать список" Visibility="Collapsed" Click="ToastUnfold_Click"/>
+          <Border x:Name="ToastMore" Grid.Row="1" Grid.ColumnSpan="3" Width="366" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed" Cursor="Arrow"/>
         </Grid>
 
         <!-- ================= CLAUDE CODE ================= -->

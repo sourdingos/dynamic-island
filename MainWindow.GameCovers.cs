@@ -23,7 +23,8 @@ public partial class MainWindow
     /// <summary>Looked after already since the start.</summary>
     private readonly HashSet<string> _coversDone = [];
     private bool _findingCovers;
-    private DateTime _coversShown;
+    /// <summary>The one a cover is being looked for now.</summary>
+    private Game? _coverNow;
     /// <summary>What the search in the settings goes through: done, of how many, found.</summary>
     private (int Done, int Of, int Found) _coversGo;
 
@@ -50,15 +51,18 @@ public partial class MainWindow
         {
             while (_coverless.TryDequeue(out var g))
             {
-                try { if (await FindCover(g)) { _coversGo.Found++; ShowCovers(); } }
+                _coverNow = g;
+                try { if (await FindCover(g)) _coversGo.Found++; }
                 catch (Exception ex) { Log.Write("covers: " + ex.GetType().Name + ": " + ex.Message); }
+                _coverNow = null;
+                if (FunPage.IsVisible && GamesOpen && _mode == Mode.Expanded) RedrawOnShelf(g.Id);   // (the widgets see to it themselves)
                 _coversGo.Done++;
                 CoversMoved?.Invoke();
             }
         }
         finally { _findingCovers = false; }
         Games.Save();
-        ShowCovers(last: true);
+        RefreshFunHead();
         CoversMoved?.Invoke();
     }
 
@@ -98,14 +102,6 @@ public partial class MainWindow
         if (await CoverArt.UprightAsync(bytes) is not { } ready || CoverArt.Keep(g.Id, ready) is not { Length: > 0 } file) return false;
         g.Cover = file;
         return true;
-    }
-
-    /// <summary>The shelf shows what has come: not for each game, that would make it flicker. (The widgets see to it themselves.)</summary>
-    private void ShowCovers(bool last = false)
-    {
-        if (!last && DateTime.Now - _coversShown < TimeSpan.FromSeconds(1.5) || !FunPage.IsVisible || !GamesOpen || _mode != Mode.Expanded) return;
-        _coversShown = DateTime.Now;
-        if (_funView.Length == 0) { RefreshFunHead(); FillShelf(sameOrder: true); }
     }
 
     // ================================================================ chosen by the player

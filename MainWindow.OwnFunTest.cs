@@ -19,12 +19,14 @@ public partial class MainWindow
     private sealed class MadeUpNet(Func<string, string, object> say) : HttpMessageHandler
     {
         public readonly List<string> Asked = [];
+        /// <summary>How long each answer takes, ms.</summary>
+        public Func<string, int> Wait { get; init; } = _ => 30;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage ask, CancellationToken stop)
         {
             var url = Uri.UnescapeDataString(ask.RequestUri!.ToString());
             Asked.Add(url);
             var body = ask.Content == null ? "" : await ask.Content.ReadAsStringAsync(stop);
-            await Task.Delay(30, stop);
+            await Task.Delay(Wait(url), stop);
             var said = say(url, body);
             if (said is byte[] picture) { var c = new ByteArrayContent(picture); c.Headers.ContentType = new("image/png"); return new(HttpStatusCode.OK) { Content = c }; }
             return new(said is int code ? (HttpStatusCode)code : HttpStatusCode.OK) { Content = new StringContent(said as string ?? "") };
@@ -89,7 +91,7 @@ public partial class MainWindow
         }
         RenderFun();
         await Shot("fun-games");
-        check($"a shelf of covers, six in a row ({FindAll<Image>(FunPage).Count(i => i.Source != null)} pictures there)", FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == made.Length);
+        check($"a shelf of covers, six in a row ({FindAll<Image>(FunPage).Count(i => i.Source != null)} pictures there)", _onShelf.Count == made.Length);
         // a long shelf: as after taking all of Steam
         var many = Enumerable.Range(0, 400).Select(i => new Game { Name = "Игра номер " + i, Shop = "steam", Before = 60 + i, Last = today.AddDays(-30 - i), Cover = _games.Games[i % 3 == 0 ? 0 : 1].Cover }).ToList();
         _games.Games.AddRange(many);
@@ -97,22 +99,22 @@ public partial class MainWindow
         RenderFun();
         FunPage.UpdateLayout();
         long took = watch.ElapsedMilliseconds;
-        check($"a shelf of {_games.Games.Count} is there in {took} ms, {FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string)} covers of it at first", took < 600 && FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == ShelfRows * ShelfColumns);
+        check($"a shelf of {_games.Games.Count} is there in {took} ms, {_onShelf.Count} covers of it at first", took < 600 && _onShelf.Count == RackNow.First);
         _games.Games.RemoveAll(many.Contains);
         RenderFun();
         var filters = FindAll<RadioButton>(_shelfHost!).ToList();
         filters[2].IsChecked = true;
         await Task.Delay(400);
-        check($"a filter leaves its own ({_funFilter["games"]})", _funFilter["games"] == "planned" && FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == 3);
+        check($"a filter leaves its own ({_funFilter["games"]})", _funFilter["games"] == "planned" && _onShelf.Count == 3);
         _funFilter["games"] = ""; _funSearch!.Text = "порт";
         await Task.Delay(300);
-        check("the search too", FindAll<StackPanel>(_shelfHost!).Count(p => p.Tag is string) == 1);
+        check("the search too", _onShelf.Count == 1);
         _funSearch.Clear();
         await Task.Delay(200);
 
         // ---- the card of one
         var one = _games.Games[0];
-        Click(FindAll<StackPanel>(_shelfHost!).First(p => p.Tag as string == one.Id));
+        Click(_onShelf[one.Id].View);
         await Shot("fun-game-card", 900);
         check("a cover opens its card", _funView == one.Id && FindAll<TextBox>(FunPage).Any(t => t.Text == one.Name));
         Button StateOf(string id) => FindAll<Button>(FunPage).First(b => b.IsVisible && b.Tag as string == id);
@@ -221,7 +223,7 @@ public partial class MainWindow
             ("Тысяча ступеней", "manhwa", "ongoing", "reading", 118, 0, 121, true, false, 31), ("Повар при дворе дракона", "manhwa", "ongoing", "reading", 45, 0, 45, false, true, 32), ("Письма с севера", "manga", "finished", "finished", 64, 64, 64, false, true, 33),
             ("Монета и меч", "manhua", "ongoing", "reading", 210.5, 0, 214, false, false, 34), ("Дом у третьей реки", "novel", "finished", "planned", 0, 32, 0, false, false, 35), ("Старый город", "manga", "paused", "dropped", 12, 0, 40, false, false, 36), ("Синий автобус", "manga", "ongoing", "planned", 0, 0, 18, true, false, -1),
         ];
-        foreach (var s in shelf) _mangas.Titles.Add(new Manga { Name = s.Name, Kind = s.Kind, Stage = s.Stage, State = s.State, Read = s.Read, Chapters = s.Chapters, Starred = s.Star, Loved = s.Heart, Cover = s.Cover > 0 ? Cover(s.Cover) : "", News = s.Newest > 0 ? [new MangaNews { Source = "MangaUpdates", Chapter = s.Newest }] : [], Added = today.AddDays(-30), Checked = null, Ids = new() { ["dex"] = "-", ["mu"] = "-" } });
+        foreach (var s in shelf) _mangas.Titles.Add(new Manga { Name = s.Name, Kind = s.Kind, Stage = s.Stage, State = s.State, Read = s.Read, Chapters = s.Chapters, Starred = s.Star, Loved = s.Heart, Cover = s.Cover > 0 ? Cover(s.Cover) : "", News = s.Newest > 0 ? [new MangaNews { Source = "MangaUpdates", Chapter = s.Newest }] : [], Added = today.AddDays(-30), Checked = null, Looked = DateTime.Now, Ids = new() { ["dex"] = "-", ["mu"] = "-", ["lib"] = "-", ["rlib"] = "-" } });
         _mangas.SetRead(title, 44, DateTime.Now);
         title.Link = "https://read.example/lantern";
         GoFun("");

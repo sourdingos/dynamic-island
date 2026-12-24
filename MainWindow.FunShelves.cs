@@ -102,7 +102,7 @@ public partial class MainWindow
             var all = FunTitles(id);
             var (rows, cols, wide, named) = ShelfLayout(w, h, all.Count, o.Under == "none" ? 0 : 18, must: o.Under == "time");
             var seen = all.Take(rows * cols).ToList();
-            var key = o.Click + o.Under + string.Join("|", seen.Select(c => c.Id + c.Name + c.Cover + c.Badge + (o.Under == "time" ? c.Line : "") + c.Mark));
+            var key = o.Click + o.Under + string.Join("|", seen.Select(c => c.Id + c.Name + c.Cover + c.Badge + (o.Under == "time" ? c.Line : "") + c.Mark + c.Coming));
             if (key == last) return;
             last = key;
             stage.Children.Clear();
@@ -126,6 +126,7 @@ public partial class MainWindow
         double high = wide * CoverHeight / CoverWidth, r = Math.Clamp(wide * 0.12, 6, 14);
         bool tiny = wide < 46;
         var cover = Thumb(c.Cover, c.Face(wide), wide, high, r);
+        if (c.Coming) cover.Children.Add(ComingBar(wide));
         cover.Background = Brushes.Transparent;
         if (c.Badge.Length > 0)
             cover.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(tiny ? 3 : 5), CornerRadius = new CornerRadius(8), MinWidth = 16, Height = tiny ? 14 : 16, Padding = tiny ? new Thickness(3, 0, 3, 0.5) : new Thickness(5, 0, 5, 1), Background = TintText("#30D158"), Child = new TextBlock { Text = c.Badge, FontSize = tiny ? 9 : 10.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
@@ -150,6 +151,7 @@ public partial class MainWindow
         var one = new StackPanel { Width = wide, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, last ? 0 : 8, 0), ToolTip = starts ? L.T("Играть") + ": " + c.Name : c.Name, Children = { cover } };
         if (named) { var words = W(o.Under == "time" ? c.Line : c.Name, 10.5, null, o.Under == "time" ? Dim : null); words.Margin = new Thickness(1, 3, 1, 0); words.Height = 15; one.Children.Add(words); }
         System.Windows.Automation.AutomationProperties.SetName(one, c.Name);
+        GiveTitleMenu(one, c.Id);
         Clickable(one, starts ? c.Start! : open);
         return one;
     }

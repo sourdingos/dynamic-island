@@ -66,7 +66,7 @@ public class MangaTests
         using var s = new MangaSources(net);
         var (found, silent) = await s.SearchAsync("berserk", default);
         Assert.Equal("Berserk", found.Single().Shown);
-        Assert.Equal(["MangaBaka", "MangaDex", "Shikimori"], silent.Order());
+        Assert.Equal(["MangaBaka", "MangaDex", "MangaLib", "Shikimori"], silent.Order());
         int before = net.Asked.Count(u => u.Contains("mangabaka"));
         await s.SearchAsync("berserk", default);   // "too often": it is left alone for a while
         Assert.Equal(before, net.Asked.Count(u => u.Contains("mangabaka")));
@@ -107,13 +107,32 @@ public class MangaTests
     // ================================================================ what is new
 
     private const string Dex = "801513ba-a712-498c-8f57-cae55b38cc92";
+    /// <summary>MangaLib has no paper on what it answers: written after what programs that read it make of it.</summary>
+    private const string LibBerserk = """
+        { "data": [
+            { "id": 90, "name": "Berserk Boy", "rus_name": "Берсерк-мальчик", "eng_name": "Berserk Boy", "slug_url": "90--berserk-boy", "type": { "id": 1, "label": "Манга" }, "status": { "id": 1, "label": "Онгоинг" }, "releaseDate": "1989" },
+            { "id": 91, "name": "Berserk", "rus_name": "Берсерк", "eng_name": "Berserk", "slug_url": "91--berserk", "type": { "id": 1, "label": "Манга" }, "status": { "id": 2, "label": "Завершён" }, "releaseDate": "2016" },
+            { "id": 33, "name": "Berserk", "rus_name": "Берсерк", "eng_name": "Berserk", "slug_url": "33--berserk", "cover": { "default": "https://cover.example/33.jpg" }, "type": { "id": 1, "label": "Манга" }, "status": { "id": 1, "label": "Онгоинг" }, "releaseDate": "1989 г." } ],
+          "meta": { "has_next_page": false } }
+        """;
+    private const string LibChapters = """
+        { "data": [
+            { "id": 1, "volume": "1", "number": "1", "name": "", "branches": [] },
+            { "id": 2, "volume": "42", "number": "377.5", "name": "", "branches": [
+                { "id": 8, "created_at": "2026-12-22T12:00:00.000000Z", "teams": [ { "name": "Вторые" } ] }, { "id": 7, "created_at": "2026-12-21T12:00:00.000000Z", "teams": [ { "name": "Первые" }, { "name": "Друзья" } ] } ] },
+            { "id": 3, "volume": "42", "number": "376", "name": "", "branches": [] },
+            { "id": 4, "volume": "42", "number": "360", "name": "", "branches": [] },
+            { "id": 5, "volume": "99", "number": "2027", "name": "Каникулы!", "branches": [] } ] }
+        """;
 
     private static (int, string) Newest(string url, string body)
     {
         string Feed(string n, string language) => $$"""{ "result": "ok", "data": [ { "id": "c-{{language}}", "attributes": { "chapter": "{{n}}", "translatedLanguage": "{{language}}", "readableAt": "2026-12-20T10:00:00+00:00" }, "relationships": [ { "type": "scanlation_group", "attributes": { "name": "Group {{language}}" } } ] } ] }""";
         if (url.Contains("/feed")) return url.Contains("translatedLanguage[]=ru") ? (200, Feed("362.5", "ru")) : url.Contains("translatedLanguage[]=en") ? (200, Feed("375", "en")) : (200, """{ "data": [] }""");
         if (url.Contains("api.mangadex.org/manga?")) return (200, DexBerserk);
-        if (url.EndsWith("/series/51239621230")) return (200, """{ "series_id": 51239621230, "title": "Berserk", "url": "https://www.mangaupdates.com/series/njeqwry", "latest_chapter": 376, "completed": false }""");
+        if (url.EndsWith("/series/51239621230")) return (200, """{ "series_id": 51239621230, "title": "Berserk", "url": "https://www.mangaupdates.com/series/njeqwry", "latest_chapter": 376, "completed": false, "status": "42 Volumes (Ongoing)\n\n**381 Chapters** (Ongoing)\n(1~94: The Golden Age)" }""");
+        if (url.Contains("cdnlibs.org/api/manga?")) return (200, LibBerserk);
+        if (url.Contains("cdnlibs.org") && url.EndsWith("/33--berserk/chapters")) return (200, LibChapters);
         if (url.EndsWith("/series/search")) return (200, """{ "results": [ { "record": { "series_id": 5, "title": "Berserk Boy", "type": "Manga" }, "hit_title": "Berserk Boy" }, { "record": { "series_id": 51239621230, "title": "Berserk", "type": "Manga" }, "hit_title": "Berserk" } ] }""");
         return (404, "");
     }
@@ -127,20 +146,94 @@ public class MangaTests
         var m = shelf.Take(new MangaFound { Name = "Berserk", Russian = "Берсерк", Kind = "manga", Ids = new() { ["mal"] = "2" } }, "reading");
         var c = await s.CheckAsync(m, ["ru", "en"], lookAgain: false, default);
         Assert.Empty(c.Silent);
-        Assert.Equal(["MangaDex en 375", "MangaDex ru 362.5", "MangaUpdates  376"], c.News.Select(n => $"{n.Source} {n.Language} {MangaShelf.Number(n.Chapter)}").Order());
+        Assert.Equal(["MangaDex en 375", "MangaDex ru 362.5", "MangaLib ru 377.5", "MangaUpdates  376"], c.News.Select(n => $"{n.Source} {n.Language} {MangaShelf.Number(n.Chapter)}").Order());
+        // who was the first with the newest one, and where it is; a notice called "chapter 2027" is no chapter
+        var lib = c.News.First(n => n.Source == "MangaLib");
+        Assert.Equal(("Первые, Друзья", "https://mangalib.me/ru/33--berserk/read/v42/c377.5"), (lib.By, lib.Link));
         Assert.Equal("Group ru", c.News.First(n => n.Language == "ru").By);
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero).LocalDateTime, c.News.First(n => n.Language == "ru").At);
-        Assert.Equal((Dex, "51239621230"), (c.More!.Ids["dex"], c.More.Ids["mu"]));
+        Assert.Equal((Dex, "51239621230", "33--berserk", 381), (c.More!.Ids["dex"], c.More.Ids["mu"], c.More.Ids["lib"], c.More.Original));   // of namesakes the one of 1989
         shelf.Learn(m, c.More);
         m.News = c.News;
         m.Read = 362.5;
+        Assert.Equal((377.5, 15, 377, 381), (m.Newest, m.Fresh, m.Out, m.Original));
+        // one that the reader doesn't believe counts no more, and isn't asked
+        m.Doubted.Add("MangaLib");
         Assert.Equal((376, 14), (m.Newest, m.Fresh));
+        net.Asked.Clear();
+        await s.CheckAsync(m, ["ru"], false, default);
+        Assert.DoesNotContain(net.Asked, u => u.Contains("cdnlibs"));
+        m.Doubted.Clear();
 
         // its numbers are known now: nothing is looked for a second time
         net.Asked.Clear();
         await s.CheckAsync(m, ["ru"], false, default);
+        Assert.Equal(3, net.Asked.Count);
+        Assert.DoesNotContain(net.Asked, u => u.Contains("title=") || u.Contains("q="));
+        // switched off for all titles; its translations are Russian, so without that language it isn't asked either
+        net.Asked.Clear();
+        await s.CheckAsync(m, ["ru"], false, default, off: ["MangaLib", "MangaDex"]);
+        Assert.Equal("https://api.mangaupdates.com/v1/series/51239621230", net.Asked.Single());
+        net.Asked.Clear();
+        await s.CheckAsync(m, ["en"], false, default);
+        Assert.DoesNotContain(net.Asked, u => u.Contains("cdnlibs"));
+    }
+
+    [Fact]
+    public async Task MangaLib_by_its_other_address_its_page_and_its_books()
+    {
+        var net = new Net((url, body) => url.Contains("cdnlibs.org") ? (502, "") : url.Contains("api.mangalib.me") ? url.Contains("/chapters") ? (200, LibChapters) : (200, LibBerserk) : (404, ""));
+        using var s = new MangaSources(net);
+        Assert.Equal("33--berserk", (await s.SearchAsync("берсерк", default)).Found.First(f => f.Year == 1989 && f.Name == "Berserk").Ids["lib"]);
+        // the title's own page there: its number is in the address, nothing is looked for
+        var m = new Manga { Name = "Как угодно", State = "reading", Link = "https://mangalib.me/ru/manga/33--berserk?section=chapters", Ids = new() { ["dex"] = "-", ["mu"] = "-" } };
+        net.Asked.Clear();
+        var c = await s.CheckAsync(m, ["ru"], false, default);
+        Assert.Equal(("MangaLib", 377.5), (c.News.Single().Source, c.News[0].Chapter));
+        Assert.All(net.Asked, u => Assert.EndsWith("/33--berserk/chapters", u));
+        // a book is asked about at its sister site
+        var book = new Manga { Name = "Берсерк обжорства", Kind = "novel", State = "reading", Ids = new() { ["dex"] = "-", ["mu"] = "-" } };
+        net.Asked.Clear();
+        c = await s.CheckAsync(book, ["ru"], false, default);
+        Assert.Contains(net.Asked, u => u.Contains("site_id[]=3"));
+        Assert.Equal("-", c.More!.Ids["rlib"]);
+    }
+
+    [Theory]
+    [InlineData("https://mangalib.me/ru/manga/33--berserk", "lib", "33--berserk")]
+    [InlineData("https://mangalib.me/33--berserk/v42/c377", "lib", "33--berserk")]
+    [InlineData("https://ranobelib.me/ru/book/7--a-b-c?x=1", "rlib", "7--a-b-c")]
+    [InlineData("https://www.mangaupdates.com/series/njeqwry/berserk", "mu", "51239621230")]
+    public void Pages_of_catalogues_are_known_by_their_address(string link, string site, string id) => Assert.Equal(id, MangaSources.IdsOf(link)[site]);
+
+    [Fact]
+    public async Task What_the_catalogues_say_now_of_many_at_once()
+    {
+        var net = new Net((url, body) => body.Contains("mangas(ids") ? (200, """{ "data": { "mangas": [ { "id": "2", "name": "Berserk", "russian": "Берсерк", "kind": "manga", "status": "released", "chapters": 390, "synonyms": [] }, { "id": "9", "name": "Nine", "kind": "manga", "status": "ongoing", "chapters": 0, "synonyms": [] } ] } }""")
+            : body.Contains("id_in: [44]") ? (200, """{ "data": { "Page": { "media": [ { "id": 44, "title": { "romaji": "Four" }, "status": "FINISHED", "chapters": 12, "countryOfOrigin": "KR" } ] } } }""") : (500, ""));
+        using var s = new MangaSources(net);
+        List<Manga> titles = [new() { Name = "Берсерк", Ids = new() { ["shiki"] = "2", ["al"] = "30002" } }, new() { Name = "Nine", Ids = new() { ["shiki"] = "9" } }, new() { Name = "Four", Ids = new() { ["al"] = "44" } }, new() { Name = "Нигде", Ids = new() { ["shiki"] = "-" } }];
+        var anew = await s.AnewAsync(titles, default);
+        Assert.Equal(["finished 390", "ongoing 0", "finished 12", ""], titles.Select(m => anew.TryGetValue(m.Id, out var f) ? $"{f.Stage} {f.Chapters}" : ""));
         Assert.Equal(2, net.Asked.Count);
-        Assert.DoesNotContain(net.Asked, u => u.Contains("title="));
+        // nobody answers: nothing is learnt, nothing breaks
+        using var none = new MangaSources(new Net((_, _) => (503, "")));
+        Assert.Empty(await none.AnewAsync(titles, default));
+    }
+
+    [Fact]
+    public void One_that_is_far_ahead_is_taken_and_pointed_out()
+    {
+        var m = new Manga { Name = "x", Read = 10, News = [new() { Source = "MangaDex", Chapter = 14 }, new() { Source = "MangaUpdates", Chapter = 12 }, new() { Source = "MangaLib", Chapter = 90 }] };
+        Assert.Equal((90, 80), (m.Out, m.Fresh));
+        Assert.Equal(["MangaLib"], m.News.Where(m.FarAhead).Select(n => n.Source));
+        m.Doubted.Add("MangaLib");
+        Assert.Equal((14, 4), (m.Out, m.Fresh));
+        Assert.DoesNotContain(m.News, m.FarAhead);
+        // alone, there is nobody to compare it with
+        Assert.False(new Manga { News = [new() { Source = "MangaLib", Chapter = 90 }] } is var one && one.FarAhead(one.News[0]));
+        // a catalogue may know of more chapters than anybody has translated
+        Assert.Equal(120, new Manga { Chapters = 120, Stage = "finished", News = [new() { Chapter = 90 }] }.Out);
     }
 
     [Fact]
@@ -150,7 +243,7 @@ public class MangaTests
         using var s = new MangaSources(net);
         var m = new Manga { Name = "Своя история", Names = ["My Own Story"], State = "reading" };
         var c = await s.CheckAsync(m, ["ru"], false, default);
-        Assert.Equal(("-", "-"), (c.More!.Ids["dex"], c.More.Ids["mu"]));
+        Assert.Equal(("-", "-", "-"), (c.More!.Ids["dex"], c.More.Ids["mu"], c.More.Ids["lib"]));
         Assert.Empty(c.News);
         Shelf().Learn(m, c.More);
         net.Asked.Clear();
@@ -165,7 +258,7 @@ public class MangaTests
     {
         var net = new Net((url, body) => url.StartsWith("https://read.example/") ? (200, "<a href='/title/chapter-101'>Глава 101</a><a>Глава 100</a><a>Глава 99</a> <span>© 2026</span>") : Newest(url, body));
         using var s = new MangaSources(net);
-        var m = new Manga { Name = "Berserk", State = "reading", Link = "https://read.example/title", Ids = new() { ["dex"] = "-", ["mu"] = "-" } };
+        var m = new Manga { Name = "Berserk", State = "reading", Link = "https://read.example/title", Ids = new() { ["dex"] = "-", ["mu"] = "-", ["lib"] = "-" } };
         var c = await s.CheckAsync(m, ["ru"], false, default);
         Assert.Equal(("read.example", 101.0), (c.News.Single().Source, c.News[0].Chapter));
         Assert.Contains("read.example", c.Asked);
@@ -187,6 +280,13 @@ public class MangaTests
     [InlineData("Главный герой 100 раз читал. Архив: 2019, 2020", null)]
     [InlineData("", null)]
     public void The_newest_chapter_of_a_page(string html, double? newest) => Assert.Equal(newest, PageChapters.Newest(html));
+
+    [Theory]
+    [InlineData("https://read.example/lantern_keeper", "<a href=\"/lantern_keeper/vol12/123\">12 - 123</a><a href='/lantern_keeper/vol12/122'>", 123.0)]
+    [InlineData("https://read.example/manga/lantern", "<a href=\"/manga/lantern/3/45\">Том 3. Глава сорок пять</a> <a href=\"/manga/lantern/3/44\"> <a href=\"/manga/other/9/900\">", 45.0)]
+    [InlineData("https://read.example/manga/lantern/", "<a href=\"/manga/lantern/v2/ch17.5#1\">", 17.5)]
+    [InlineData("https://read.example/", "<a href=\"/2026/12\">", null)]
+    public void Links_that_go_on_from_the_page_lead_to_its_chapters(string page, string html, double? newest) => Assert.Equal(newest, PageChapters.Newest(html, page));
 
     // ================================================================ a reader's list
 
@@ -268,6 +368,10 @@ public class MangaTests
         Assert.Equal(2, s.Titles[1].Fresh);
         Assert.Equal(["Вышла новая"], s.Show("", "NEW").Select(m => m.Name));
         Assert.Equal(["Кончена"], s.Show("starred", "").Select(m => m.Name));
+        // in another order
+        Assert.Equal(["Брошена", "В планах", "Вышла новая", "Кончена", "Читаю"], MangaShelf.Sorted(s.Show("", ""), "name").Select(m => m.Name));
+        Assert.Equal("Вышла новая", MangaShelf.Sorted(s.Show("", ""), "fresh")[0].Name);
+        Assert.Equal(["Вышла новая", "Читаю", "В планах", "Кончена", "Брошена"], MangaShelf.Sorted(s.Show("", ""), "").Select(m => m.Name));
         Assert.Equal(["Читаю", "Вышла новая"], s.ToCheck().Select(m => m.Name));
     }
 

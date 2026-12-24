@@ -9,15 +9,21 @@ using System.Text.RegularExpressions;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// Own: the open catalogues of manga and what they are asked: Shikimori (Russian names), MangaDex, AniList and MangaBaka to find a
-/// title; MangaDex, MangaUpdates and the page the reader reads on for the newest chapter; Shikimori and AniList for a reader's own
-/// public list. No key and no account anywhere. Nothing here runs by itself: each request is the answer to something the reader did
-/// (or to the check once a day, if it was switched on). One that doesn't answer is named, the others are used.
+/// Own: the open catalogues of manga and what they are asked: Shikimori and MangaLib (Russian names), MangaDex, AniList and MangaBaka
+/// to find a title; MangaDex, MangaUpdates, MangaLib and the page the reader reads on for the newest chapter, all of them each time;
+/// Shikimori and AniList for a reader's own public list. No key and no account anywhere. Nothing here runs by itself: each request is
+/// the answer to something the reader did (or to the check once a day, if it was switched on). One that doesn't answer is named, the
+/// others are used.
 /// </summary>
 public sealed class MangaSources : IDisposable
 {
     public const string UserAgent = "AtollOwn/2.5 (personal desktop app)";
     private static readonly string[] Shikimori = ["https://shikimori.io", "https://shikimori.one"];
+    /// <summary>MangaLib and its sister for books, RanobeLib: what their own pages ask (there is no paper on it, so it may change), and its other address.</summary>
+    private static readonly string[] Lib = ["https://api.cdnlibs.org", "https://api.mangalib.me"];
+
+    /// <summary>Who is asked for titles, and who for new chapters (and the reader's own page), by the names they are shown under.</summary>
+    public static readonly string[] ForTitles = ["Shikimori", "MangaDex", "AniList", "MangaBaka", "MangaLib"], ForChapters = ["MangaDex", "MangaUpdates", "MangaLib"];
 
     private readonly HttpClient _http;
     private readonly bool _paced;
@@ -37,14 +43,14 @@ public sealed class MangaSources : IDisposable
     /// <summary>The least time between two requests to one site: what each allows, and a little more.</summary>
     private static int Gap(string host) => host switch
     {
-        "api.mangadex.org" => 260, "graphql.anilist.co" => 2100, "api.mangabaka.org" => 600, "api.mangaupdates.com" => 700, _ => host.StartsWith("shikimori", StringComparison.Ordinal) ? 700 : 400,
+        "api.mangadex.org" => 260, "graphql.anilist.co" => 2100, "api.mangabaka.org" => 600, "api.mangaupdates.com" => 700, "api.cdnlibs.org" or "api.mangalib.me" => 1100, _ => host.StartsWith("shikimori", StringComparison.Ordinal) ? 700 : 400,
     };
 
     private readonly Dictionary<string, (SemaphoreSlim Gate, DateTime Free)> _hosts = [];
     /// <summary>Those that said "too many requests": left alone till then.</summary>
     private readonly Dictionary<string, DateTime> _tired = [];
 
-    private async Task<string> Ask(string url, string? body, CancellationToken stop)
+    private async Task<string> Ask(string url, string? body, CancellationToken stop, (string Name, string Value)? header = null)
     {
         var host = new Uri(url).Host;
         SemaphoreSlim gate;
@@ -62,6 +68,7 @@ public sealed class MangaSources : IDisposable
             if (_paced && wait > TimeSpan.Zero) await Task.Delay(wait, stop);
             using var ask = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, url);
             if (body != null) ask.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            if (header is { } h) ask.Headers.TryAddWithoutValidation(h.Name, h.Value);
             using var answer = await _http.SendAsync(ask, stop);
             lock (_hosts)
             {
@@ -74,9 +81,9 @@ public sealed class MangaSources : IDisposable
         finally { gate.Release(); }
     }
 
-    private async Task<JsonElement> Json(string url, string? body, CancellationToken stop)
+    private async Task<JsonElement> Json(string url, string? body, CancellationToken stop, (string Name, string Value)? header = null)
     {
-        using var doc = JsonDocument.Parse(await Ask(url, body, stop));
+        using var doc = JsonDocument.Parse(await Ask(url, body, stop, header));
         return doc.RootElement.Clone();
     }
 
@@ -134,7 +141,7 @@ public sealed class MangaSources : IDisposable
         }
         var lists = await Task.WhenAll(
             Try("Shikimori", () => ShikimoriSearch(words, stop)), Try("MangaDex", () => DexSearch(words, 16, stop)),
-            Try("AniList", () => AniListSearch(words, stop)), Try("MangaBaka", () => BakaSearch(words, stop)));
+            Try("AniList", () => AniListSearch(words, stop)), Try("MangaBaka", () => BakaSearch(words, stop)), Try("MangaLib", () => LibSearch(words, novel: false, stop)));
         return new(MangaMatch.Together(lists, words), silent);
     }
 
@@ -281,6 +288,47 @@ public sealed class MangaSources : IDisposable
         return "";
     }
 
+    // ---------------------------------------------------------------- MangaLib, RanobeLib
+
+    private async Task<JsonElement> LibAsk(string path, bool novel, CancellationToken stop)
+    {
+        for (int i = 0; ; i++)
+            try { return await Json(Lib[i] + path, null, stop, ("Site-Id", novel ? "3" : "1")); }
+            catch (HttpRequestException ex) when (i + 1 < Lib.Length && ex.StatusCode is null or >= HttpStatusCode.InternalServerError) { /* its other address */ }
+    }
+
+    private async Task<List<MangaFound>> LibSearch(string words, bool novel, CancellationToken stop) =>
+        [.. Each(await LibAsk($"/api/manga?site_id[]={(novel ? 3 : 1)}&q={Uri.EscapeDataString(words)}", novel, stop), "data").Where(e => S(e, "slug_url").Length > 0).Take(16).Select(e => FromLib(e, novel))];
+
+    internal static MangaFound FromLib(JsonElement e, bool novel)
+    {
+        string name = S(e, "name"), english = S(e, "eng_name");
+        return new MangaFound
+        {
+            Name = english.Length > 0 ? english : name, Russian = S(e, "rus_name"), Names = [.. new[] { name }.Where(n => n.Length > 0 && n != english)],
+            Kind = novel ? "novel" : S(e, "type", "label").ToLowerInvariant() switch { "манга" => "manga", "манхва" => "manhwa", "маньхуа" => "manhua", _ => "" },
+            Stage = S(e, "status", "label").ToLowerInvariant().Replace('ё', 'е') switch { "онгоинг" => "ongoing", "завершен" => "finished", "приостановлен" => "paused", "выпуск прекращен" => "cancelled", "анонс" => "announced", _ => "" },
+            Year = int.TryParse(new string([.. S(e, "releaseDate").Where(char.IsAsciiDigit).Take(4)]), out int y) && y is > 1900 and < 2100 ? y : 0,
+            Covers = One(S(e, "cover", "default")), Ids = Ids((novel ? "rlib" : "lib", S(e, "slug_url"))),
+        };
+    }
+
+    /// <summary>Its chapters are all named; the newest is the one with the largest number.</summary>
+    private async Task<MangaNews?> LibNewest(string slug, bool novel, CancellationToken stop)
+    {
+        var all = Each(await LibAsk($"/api/manga/{Uri.EscapeDataString(slug)}/chapters", novel, stop), "data").ToList();
+        // (a notice of the translators' is sometimes put there as "chapter 999")
+        if (PageChapters.Top(all.Select(c => D(c, "number"))) is not { } n) return null;
+        var best = all.Find(c => D(c, "number") == n);
+        var by = Each(best, "branches").OrderBy(b => S(b, "created_at"), StringComparer.Ordinal).FirstOrDefault();   // who was the first with it
+        string volume = S(best, "volume"), site = novel ? "https://ranobelib.me" : "https://mangalib.me";
+        return new MangaNews
+        {
+            Source = "MangaLib", Chapter = n, Language = "ru", At = Day(S(by, "created_at")), By = string.Join(", ", Each(by, "teams").Select(t => S(t, "name")).Where(t => t.Length > 0)),
+            Link = volume.Length > 0 ? $"{site}/ru/{slug}/read/v{volume}/c{S(best, "number")}" : $"{site}/ru/{(novel ? "book" : "manga")}/{slug}",
+        };
+    }
+
     // ================================================================ is there a new chapter
 
     /// <param name="More">What was learnt of the title on the way (its numbers in the catalogues, whether it is over).</param>
@@ -288,9 +336,11 @@ public sealed class MangaSources : IDisposable
     /// <param name="Asked">Who was asked and answered, with something or with nothing.</param>
     public sealed record Checked(List<MangaNews> News, MangaFound? More, List<string> Silent, List<string> Asked);
 
-    /// <summary>Asks MangaDex (in each of these languages), MangaUpdates and the reader's own page. <paramref name="lookAgain"/>: look for it also where it wasn't found the last time.</summary>
-    public async Task<Checked> CheckAsync(Manga m, IReadOnlyList<string> languages, bool lookAgain, CancellationToken stop)
+    /// <summary>Asks MangaDex (in each of these languages), MangaUpdates, MangaLib and the reader's own page, all of them: none has everything. <paramref name="lookAgain"/>: look for it also where it wasn't found the last time.</summary>
+    /// <param name="off">those of <see cref="ForChapters"/> the reader has switched off</param>
+    public async Task<Checked> CheckAsync(Manga m, IReadOnlyList<string> languages, bool lookAgain, CancellationToken stop, IReadOnlyCollection<string>? off = null)
     {
+        bool On(string name) => off?.Contains(name) != true && !m.Doubted.Contains(name);
         var news = new List<MangaNews>();
         List<string> silent = [], asked = [];
         var more = new MangaFound { Ids = [] };
@@ -307,7 +357,7 @@ public sealed class MangaSources : IDisposable
         var fromLink = IdsOf(m.Link);
 
         string dex = fromLink.GetValueOrDefault("dex", Known("dex")), mu = fromLink.GetValueOrDefault("mu", Known("mu"));
-        await Try("MangaDex", async () =>
+        if (On("MangaDex")) await Try("MangaDex", async () =>
         {
             if (dex.Length == 0)
             {
@@ -320,19 +370,52 @@ public sealed class MangaSources : IDisposable
             foreach (var language in languages) if (await DexNewest(dex, language, stop) is { } n) news.Add(n);
         });
         await Task.WhenAll(
-            Try("MangaUpdates", async () =>
+            !On("MangaUpdates") ? Task.CompletedTask : Try("MangaUpdates", async () =>
             {
-                if (mu.Length == 0) more.Ids["mu"] = mu = await FindOnMu(m, stop) ?? "-";
-                if (mu == "-") return;
-                var (n, over) = await MuNewest(mu, stop);
-                if (n != null) lock (news) news.Add(n);
-                if (over && n != null) more = more with { Stage = "finished", Chapters = (int)n.Chapter };
+                if (mu.Length == 0) lock (news) more.Ids["mu"] = "-";
+                if (mu.Length == 0 && await FindOnMu(m, stop) is { } it) lock (news) more.Ids["mu"] = mu = it;
+                if (mu is "-" or "") return;
+                var (n, over, original) = await MuNewest(mu, stop);
+                lock (news)
+                {
+                    if (n != null) news.Add(n);
+                    if (over && n != null) more = more with { Stage = "finished", Chapters = (int)n.Chapter };
+                    if (original > 0) more = more with { Original = original };
+                }
+            }),
+            !On("MangaLib") || !languages.Contains("ru") ? Task.CompletedTask : Try("MangaLib", async () =>
+            {
+                bool novel = m.Kind == "novel" || fromLink.ContainsKey("rlib");
+                var key = novel ? "rlib" : "lib";
+                var slug = fromLink.GetValueOrDefault(key, Known(key));
+                if (slug.Length == 0)
+                {
+                    slug = (await FindOnLib(m, m.Year > 0 ? m.Year : more.Year, novel, stop))?.Ids[key] ?? "-";
+                    lock (news) more.Ids[key] = slug;
+                }
+                if (slug != "-" && await LibNewest(slug, novel, stop) is { } n) lock (news) news.Add(n);
             }),
             m.Link.Length == 0 || fromLink.Count > 0 ? Task.CompletedTask : Try(HostOf(m.Link), async () =>
             {
-                if (PageChapters.Newest(await Ask(m.Link, null, stop)) is { } n) lock (news) news.Add(new MangaNews { Source = HostOf(m.Link), Chapter = n, Link = m.Link });
+                if (PageChapters.Newest(await Ask(m.Link, null, stop), m.Link) is { } n) lock (news) news.Add(new MangaNews { Source = HostOf(m.Link), Chapter = n, Link = m.Link });
             }));
-        return new(news, more.Ids.Count > 0 || more.Stage.Length > 0 ? more : null, silent, asked);
+        return new(news, more.Ids.Count > 0 || more.Stage.Length > 0 || more.Original > 0 ? more : null, silent, asked);
+    }
+
+    /// <summary>What the catalogues say now of titles put on the shelf long ago (is it over, how many chapters in all, a cover): by their numbers, fifty in a request. A title's <see cref="Manga.Id"/> → that.</summary>
+    public async Task<Dictionary<string, MangaFound>> AnewAsync(IReadOnlyList<Manga> titles, CancellationToken stop)
+    {
+        var all = new Dictionary<string, MangaFound>();
+        async Task From(string site, Func<string, Task<IEnumerable<MangaFound>>> ask)
+        {
+            var there = titles.Where(m => !all.ContainsKey(m.Id) && m.Ids.GetValueOrDefault(site, "") is { Length: > 0 } id && id.All(char.IsAsciiDigit)).ToLookup(m => m.Ids[site]);
+            foreach (var some in there.Select(g => g.Key).Chunk(50))
+                try { foreach (var f in await ask(string.Join(',', some))) foreach (var m in there[f.Ids.GetValueOrDefault(site, "")]) all[m.Id] = f; }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested) { Log.Write($"manga: anew: {site}: {ex.GetType().Name}: {ex.Message}"); return; }
+        }
+        await From("shiki", async ids => (await ShikiMangas($"ids: \"{ids}\", limit: 50", $"limit=50&ids={ids}", stop)).Select(FromShiki));
+        await From("al", async ids => Each(await Json("https://graphql.anilist.co", Query($"{{ Page(perPage: 50) {{ media(id_in: [{ids}], type: MANGA) {{ {AniFields} }} }} }}"), stop), "data", "Page", "media").Select(FromAniList));
+        return all;
     }
 
     private static bool Is(Manga m, MangaFound f) => MangaMatch.SameIds(m.Ids, f.Ids) is var same && (same == true || same == null && MangaMatch.OneKind(m.Kind, f.Kind) && m.Names.Prepend(m.Name).Any(n => MangaMatch.HasName(f, n)));
@@ -351,6 +434,15 @@ public sealed class MangaSources : IDisposable
         return null;
     }
 
+    /// <summary>It knows Russian names too: the name on the shelf is asked for first. Of namesakes the one of that year; one that is years away is another title.</summary>
+    private async Task<MangaFound?> FindOnLib(Manga m, int year, bool novel, CancellationToken stop)
+    {
+        int Years(MangaFound f) => year == 0 || f.Year == 0 ? 0 : Math.Abs(year - f.Year);
+        foreach (var name in ToAsk(m).Prepend(m.Name).Distinct().Take(2))
+            if ((await LibSearch(name, novel, stop)).Where(f => Is(m, f) && Years(f) <= 4).MinBy(Years) is { } found) return found;
+        return null;
+    }
+
     private async Task<string?> FindOnMu(Manga m, CancellationToken stop)
     {
         foreach (var name in ToAsk(m))
@@ -364,8 +456,8 @@ public sealed class MangaSources : IDisposable
 
     private async Task<MangaNews?> DexNewest(string id, string language, CancellationToken stop)
     {
-        var a = await Json($"https://api.mangadex.org/manga/{id}/feed?limit=1&translatedLanguage[]={language}&order[chapter]=desc&includes[]=scanlation_group{DexRatings}&contentRating[]=pornographic", null, stop);
-        var c = Each(a, "data").FirstOrDefault();
+        var a = await Json($"https://api.mangadex.org/manga/{id}/feed?limit=5&translatedLanguage[]={language}&order[chapter]=desc&includes[]=scanlation_group{DexRatings}&contentRating[]=pornographic", null, stop);
+        var c = Each(a, "data").MaxBy(x => D(x, "attributes", "chapter"));   // (those without a number may stand first)
         double n = D(c, "attributes", "chapter");
         if (n <= 0) return null;
         return new MangaNews
@@ -375,11 +467,15 @@ public sealed class MangaSources : IDisposable
         };
     }
 
-    private async Task<(MangaNews?, bool Over)> MuNewest(string id, CancellationToken stop)
+    /// <summary>"200 Chapters (Ongoing)" among what is written there of the original by hand.</summary>
+    private static readonly Regex MuOriginal = new(@"^\W*(\d{1,4})\+?\s+(?:chapters?|chs?\.?|episodes?)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+    private async Task<(MangaNews?, bool Over, int Original)> MuNewest(string id, CancellationToken stop)
     {
         var a = await Json("https://api.mangaupdates.com/v1/series/" + id, null, stop);
         double n = D(a, "latest_chapter");
-        return (n <= 0 ? null : new MangaNews { Source = "MangaUpdates", Chapter = n, Link = S(a, "url") }, At(a, "completed").ValueKind == JsonValueKind.True);
+        return (n <= 0 ? null : new MangaNews { Source = "MangaUpdates", Chapter = n, Link = S(a, "url") }, At(a, "completed").ValueKind == JsonValueKind.True,
+            MuOriginal.Matches(S(a, "status")).Select(m => int.Parse(m.Groups[1].Value)).DefaultIfEmpty(0).Max());
     }
 
     // ================================================================ a reader's own list
@@ -431,10 +527,12 @@ public sealed class MangaSources : IDisposable
 
     private static readonly Regex DexLink = new(@"^https?://(?:www\.)?mangadex\.org/title/([0-9a-f-]{36})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex MuLink = new(@"^https?://(?:www\.)?mangaupdates\.com/series/([0-9a-z]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex LibLink = new(@"^https?://(?:www\.)?(mangalib|ranobelib)\.\w+/(?:[a-z]{2}/)?(?:(?:manga|book)/)?(\d+--[^/?#]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>A page of a catalogue that can be asked properly is not read as a page.</summary>
     internal static Dictionary<string, string> IdsOf(string link) =>
         DexLink.Match(link) is { Success: true } d ? new() { ["dex"] = d.Groups[1].Value.ToLowerInvariant() }
+        : LibLink.Match(link) is { Success: true } l ? new() { [l.Groups[1].Value.StartsWith('r') ? "rlib" : "lib"] = Uri.UnescapeDataString(l.Groups[2].Value) }
         : MuLink.Match(link) is { Success: true } u && MuNumber(u.Groups[1].Value) is { Length: > 0 } mu ? new() { ["mu"] = mu } : [];
 }
 
@@ -447,16 +545,27 @@ public static class PageChapters
         new($@"(?<!\p{{L}})(?:глав[аыу]|гл\.|chapter|chap\.?|ch\.|эпизод|episode|ep\.|выпуск|часть)\s*[#№:–—-]?\s*{Number}", RegexOptions.Compiled | RegexOptions.IgnoreCase),
         new($@"[/_-](?:chapter|glava|ch|episode|ep)[-_/]?(\d{{1,4}})(?=[""'/?#&\s_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
         new($@"""(?:chapter|chapter_?number|chap_?num|last_?chapter|latest_?chapter)""\s*:\s*""?{Number}""?", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        new(@"/vol\d{1,3}/(\d{1,4})(?=[""'/?#&\s])", RegexOptions.Compiled | RegexOptions.IgnoreCase),   // readmanga and those made like it: /name/vol12/123
     ];
 
-    public static double? Newest(string html)
+    /// <param name="address">the page's own: links that go on from it to a number ("/manga/name" → "/manga/name/3/45") lead to its chapters</param>
+    public static double? Newest(string html, string address = "")
     {
         html = WebUtility.HtmlDecode(Regex.Replace(html, @"<!--.*?-->|</?(?:span|b|strong|i|em)\b[^>]*>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase));
         var all = new SortedSet<double>();
-        foreach (var way in Ways)
+        IEnumerable<Regex> ways = Ways;
+        if (Uri.TryCreate(address, UriKind.Absolute, out var at) && at.AbsolutePath.TrimEnd('/') is { Length: > 2 } path)
+            ways = ways.Append(new Regex(Regex.Escape(Uri.UnescapeDataString(path)) + @"(?:/v?\d{1,3})?/[a-z-]{0,12}?(\d{1,4}(?:\.\d{1,2})?)(?=[""'/?#&\s])", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2)));
+        foreach (var way in ways)
             foreach (Match m in way.Matches(html))
                 if (double.TryParse(m.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0) all.Add(n);
-        // a year or somebody's else number stands far above the rest; the chapters of one title stand close together
+        return Top(all);
+    }
+
+    /// <summary>The largest of these, but for a year or somebody else's number: it stands far above the rest, and the chapters of one title stand close together.</summary>
+    internal static double? Top(IEnumerable<double> numbers)
+    {
+        var all = new SortedSet<double>(numbers.Where(n => n > 0));
         while (all.Count > 1)
         {
             double top = all.Max, next = all.Where(n => n < top).Max();

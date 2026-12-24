@@ -126,6 +126,7 @@ public partial class MainWindow
     private async Task OwnMovesAsync(string folder, Action<string, bool> check)
     {
         _settings.LiteGraphics = false;
+        Services.Motion.TestSystemReduced = false;   // a server's Windows asks for no motion
         ApplyGlass();
         FillShelves(folder, 40, 25);
         _settings.HomeWidgets.Clear();

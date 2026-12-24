@@ -117,9 +117,10 @@ public partial class MainWindow
         Click(Named(L.T("Поставить на полку")));
         await Task.Delay(500);
         check($"…and put on the shelf from there ({Mangas.Titles[^1].Name}, {Mangas.Titles[0].Name})", Mangas.Titles.Count == was + 1 && Mangas.Titles.Any(m => m is { Name: "Хранитель фонаря", State: "reading" }));
-        Click(Named(L.T("Найти мангу")));
         await Task.Delay(300);
-        check("closed again: the titles are back", FindAll<TextBox>(tile).All(t => !t.IsVisible));
+        Snap(folder, "shelves-added");
+        var shown = FindAll<TextBlock>(tile).Where(t => t.IsVisible && Mangas.Titles.Any(m => m.Name == t.Text)).Select(t => t.Text).ToList();
+        check($"the search closes by itself, the titles are back, the new one first ({string.Join(", ", shown.Take(3))})", FindAll<TextBox>(tile).All(t => !t.IsVisible) && shown.Count > 0 && shown[0] == "Хранитель фонаря");
         net.Asked.Clear();
         Click(Named(L.T("Обновить всё")));
         await Task.Delay(150);

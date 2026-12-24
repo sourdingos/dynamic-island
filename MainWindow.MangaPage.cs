@@ -9,8 +9,8 @@ using DynamicIsland.Views;
 namespace DynamicIsland;
 
 /// <summary>
-/// Own: «Развлечения» → Манга: what is read and how far, titles found in open catalogues, new chapters looked for in several places
-/// (<see cref="MangaSources"/>). The internet is asked only for what the reader has just asked for, or as often as he has said.
+/// Own: «Развлечения» → Манга: what is read and how far, a title's card, finding titles in open catalogues, how all of it is set up.
+/// What comes from outside is in MainWindow.MangaCheck.cs.
 /// </summary>
 public partial class MainWindow
 {
@@ -34,114 +34,13 @@ public partial class MainWindow
     private OnShelf OnShelfOf(Manga m)
     {
         var read = MangaShelf.Number(m.Read);
-        var line = m.Read > 0 ? m.Chapters > 0 ? L.F("гл. {0} из {1}", read, m.Chapters) : L.F("гл. {0}", read) : m.State == "planned" ? L.T("в планах") : m.Chapters > 0 ? L.F("глав: {0}", m.Chapters) : KindName(m.Kind).ToLower(Loc.Culture);
-        double of = Math.Max(m.Chapters, m.Newest);
+        bool asked = m.Checked == null && _mangaAsking.ContainsKey(m.Id);   // for the first time: till then nobody knows how many there are
+        var line = asked ? L.T("считаю главы…") : m.Read > 0 ? m.Out >= m.Read ? L.F("гл. {0} из {1}", read, m.Out) : L.F("гл. {0}", read)
+            : m.Out > 0 ? L.F("глав: {0}", m.Out) : m.State == "planned" ? L.T("в планах") : KindName(m.Kind).ToLower(Loc.Culture);
         AskCover(m);
-        return new(m.Id, m.Name, line, m.Cover, w => CoverFace(m.Name, "", w), m.State, m.Loved, m.Starred, m.Fresh > 0 ? "+" + m.Fresh : "", m.Read > 0 && of > 0 ? m.Read / of : -1,
-            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); Mangas.Save(); RefreshFunHead(); FillShelf(sameOrder: true); })) { Start = m.Link.Length > 0 ? () => OpenPage(m.Link) : null };
-    }
-
-    // ================================================================ covers
-
-    private int _coversAsked;
-    private readonly Queue<Manga> _coversWanted = new();
-
-    /// <summary>A title seen for the first time brings its cover from where it was found, a few at a time. Only while the shelf is looked at.</summary>
-    private void AskCover(Manga m)
-    {
-        if (m.Cover.Length > 0 || m.CoverFrom.Count == 0 || OffLine || !FunPage.IsVisible && !HomePage.IsVisible || _coversWanted.Contains(m)) return;
-        _coversWanted.Enqueue(m);
-        while (_coversAsked < 3 && _coversWanted.Count > 0) _ = BringCover(_coversWanted.Dequeue());
-    }
-
-    private async Task BringCover(Manga m)
-    {
-        _coversAsked++;
-        var from = m.CoverFrom;
-        m.CoverFrom = [];
-        try
-        {
-            foreach (var url in from)
-                if (await Catalogues.PictureAsync(url, CancellationToken.None) is { Length: > 0 } bytes && await Task.Run(() => CoverArt.Keep(m.Id, bytes)) is { Length: > 0 } file) { m.Cover = file; break; }
-            if (m.Cover.Length > 0) KeepManga();   // had none: it is asked again the next time the shelf is opened
-        }
-        catch (Exception ex) { Log.Write("manga: cover: " + ex.GetType().Name); }
-        finally { _coversAsked--; }
-        if (_coversWanted.Count > 0) _ = BringCover(_coversWanted.Dequeue());
-        else if (_coversAsked == 0 && FunPage.IsVisible && !GamesOpen) { if (_funView.Length == 0) FillShelf(sameOrder: true); else if (_funView == m.Id) RedrawCard(); }
-    }
-
-    // ================================================================ is there anything new
-
-    private CancellationTokenSource? _mangaStop;
-    private (int Done, int Of) _mangaGoes;
-
-    /// <summary>Asks about these titles, a few at once (each site is still asked one thing after another, at its own pace).</summary>
-    /// <param name="lookAgain">also where a title was not found the last time</param>
-    /// <returns>titles with chapters that were not known before</returns>
-    private async Task<List<Manga>> CheckManga(List<Manga> titles, bool lookAgain)
-    {
-        if (_mangaStop != null || titles.Count == 0) return [];
-        var stop = _mangaStop = new CancellationTokenSource();
-        _mangaGoes = (0, titles.Count);
-        _mangaSilent = [];
-        var news = new List<Manga>();
-        var next = new Queue<Manga>(titles);
-        async Task One()
-        {
-            while (!stop.IsCancellationRequested && next.TryDequeue(out var m))
-            {
-                try
-                {
-                    double before = m.Newest;
-                    var languages = _settings.MangaLanguages.ToList();
-                    var c = await Task.Run(() => Catalogues.CheckAsync(m, languages, lookAgain, stop.Token));   // a page read whole is not for the island's own thread
-                    if (c.More != null) Mangas.Learn(m, c.More);
-                    // who did not answer now, or knows nothing of it now, is believed as of the last time
-                    m.News = [.. m.News.Where(n => c.News.All(x => x.Source != n.Source || x.Language != n.Language)), .. c.News];
-                    if (c.Asked.Count > 0) m.Checked = DateTime.Now;
-                    if (m.Newest > before && m.Fresh > 0) news.Add(m);
-                    _mangaSilent = [.. _mangaSilent.Union(c.Silent)];
-                    Mangas.Changed();
-                }
-                catch (OperationCanceledException) { break; }
-                catch (Exception ex) { Log.Write("manga: check: " + ex.GetType().Name + ": " + ex.Message); }
-                _mangaGoes = (_mangaGoes.Done + 1, _mangaGoes.Of);
-                if (!GamesOpen) RefreshFunHead();
-            }
-        }
-        await Task.WhenAll(One(), One(), One());
-        _mangaStop = null;
-        if (titles.Count > 1 && !stop.IsCancellationRequested) { _settings.MangaAsked = DateTime.Now; _settings.Save(); }
-        Mangas.Save();
-        return news;
-    }
-
-    private List<string> _mangaSilent = [];
-
-    private async void CheckAllManga()
-    {
-        var titles = Mangas.ToCheck();
-        if (titles.Count == 0) { ShowToast("\uE736", L.T("Проверять пока нечего"), L.T("Отметьте то, что читаете, словом «Читаю» или звёздочкой"), ms: 3500); return; }
-        var going = CheckManga(titles, lookAgain: false);
-        if (FunPage.IsVisible) RenderFun();   // (asked from a widget the page isn't there)
-        await going;
-        if (FunPage.IsVisible && !GamesOpen && _funView.Length == 0) RenderFun();
-    }
-
-    /// <summary>Every second (from SlowTick): the check by itself, if the reader has asked for it. Never beside a game.</summary>
-    private async void WatchManga()
-    {
-        if (_settings.MangaEvery <= 0 || _slowCount % 60 != 40 || Settings.ReadOnly || App.TestRun || _liveDemo || _gameFront || _mangaStop != null) return;
-        if (_settings.MangaAsked is { } last && DateTime.Now - last < TimeSpan.FromHours(_settings.MangaEvery)) return;
-        var titles = Mangas.ToCheck();
-        if (titles.Count == 0) return;
-        _settings.MangaAsked = DateTime.Now;   // without the internet too: again after as many hours, not every minute
-        var news = await CheckManga(titles, lookAgain: false);
-        if (news.Count == 0 || _shutDown) return;
-        var names = string.Join(", ", news.Take(2).Select(m => m.Name)) + (news.Count > 2 ? " " + L.F("и ещё {0}", news.Count - 2) : "");
-        Chime("done");
-        ShowToast("\uE736", L.T("Вышли новые главы"), names, () => { _funFilter["manga"] = "fresh"; OpenFun("manga", news.Count == 1 ? news[0].Id : ""); }, TintText("#30D158"), ms: 6000, keep: true);
+        return new(m.Id, m.Name, line, m.Cover, w => CoverFace(m.Name, "", w), m.State, m.Loved, m.Starred, m.Fresh > 0 ? "+" + m.Fresh : "", m.Read > 0 && m.Out > 0 ? m.Read / m.Out : -1,
+            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); TitleChanged(); }))
+        { Start = m.Link.Length > 0 ? () => OpenPage(m.Link) : null, Coming = asked || _coversComing.Contains(m.Id), Score = m.Score };
     }
 
     // ================================================================ over the shelf
@@ -155,7 +54,7 @@ public partial class MainWindow
         big.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         if (fresh == 0) big.FontSize = 19;
         var under = going ? L.F("Спрашиваю: {0} из {1}", _mangaGoes.Done, _mangaGoes.Of)
-            : (fresh > 0 ? L.F("тайтлов: {0} · ", titles) : "") + (last is { } at ? L.F("проверено {0} в {1:HH:mm}", AgoWords(at, DateTime.Now), at) : L.T("новые главы ищутся на MangaDex, MangaUpdates и на вашей странице"));
+            : (fresh > 0 ? L.F("тайтлов: {0} · ", titles) : "") + (last is { } at ? L.F("проверено {0} в {1:HH:mm}", AgoWords(at, DateTime.Now), at) : L.F("спрошу всех сразу ({0} и вашу страницу) и возьму наибольшее", string.Join(", ", MangaSources.ForChapters)));
         if (!going && _mangaSilent.Count > 0 && last != null) under += " · " + L.F("не ответили: {0}", string.Join(", ", _mangaSilent));
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Style = (Style)FindResource("Caption"), Text = L.T("Новые главы") }, big, new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11.5, Text = under, TextWrapping = TextWrapping.Wrap } } };
         var go = new Button { Style = (Style)FindResource(going ? "ToolChip" : "AccentPill"), Content = going ? L.T("Остановить") : L.T("Проверить"), Padding = new Thickness(18, 8, 18, 8), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Focusable = false, IsEnabled = going || Mangas.Titles.Count > 0 };
@@ -202,7 +101,7 @@ public partial class MainWindow
         DockPanel.SetDock(marks, Dock.Right);
 
         var other = m.Names.FirstOrDefault(n => n.All(c => c < 0x250) && MangaMatch.Plain(n) != MangaMatch.Plain(m.Name)) ?? "";
-        var facts = new[] { KindName(m.Kind), StageName(m.Stage), m.Year > 0 ? m.Year.ToString() : "", m.Chapters > 0 ? L.F("глав: {0}", m.Chapters) : "" }.Where(f => f.Length > 0);
+        var facts = new[] { KindName(m.Kind), StageName(m.Stage), m.Year > 0 ? m.Year.ToString() : "", m.Out > 0 ? L.F("глав: {0}", m.Out) : "", m.Original > m.Out ? L.F("в оригинале {0}", m.Original) : "" }.Where(f => f.Length > 0);
 
         var beside = new StackPanel { Children = { new DockPanel { Children = { marks, name } } } };
         if (other.Length > 0) beside.Children.Add(new TextBlock { Style = (Style)FindResource("Muted"), Text = other, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = string.Join("\n", m.Names.Take(12)) });
@@ -266,7 +165,7 @@ public partial class MainWindow
     /// <summary>How far it is read: a step back, the number, a step on, and a line of how much that is.</summary>
     private StackPanel ReadCounter(Manga m)
     {
-        double of = Math.Max(m.Chapters, Math.Floor(m.Newest));
+        double of = m.Out;
         var number = new TextBox { Style = (Style)FindResource("SoftBox"), Width = 66, Height = 34, FontSize = 16, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 7, Text = MangaShelf.Number(m.Read) };
         System.Windows.Automation.AutomationProperties.SetName(number, L.T("Прочитано глав"));
         var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 8, 0, 0), Visibility = of > 0 ? Visibility.Visible : Visibility.Collapsed };
@@ -294,7 +193,7 @@ public partial class MainWindow
             b.SetResourceReference(BackgroundProperty, "ChipBg");
             return b;
         }
-        var words = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Text = m.Chapters > 0 ? L.F("из {0} глав", m.Chapters) : of > 0 ? L.F("вышло {0}", MangaShelf.Number(m.Newest)) : L.T("глав прочитано") };
+        var words = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Text = of > 0 && of >= m.Read ? L.F("из {0} глав", MangaShelf.Number(of)) : L.T("глав прочитано") };
         words.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0), Children = { Step("\uE738", L.T("На главу назад"), -1), new Border { Child = number, Margin = new Thickness(6, 0, 6, 0) }, Step("\uE710", L.T("Прочитана ещё глава"), 1), words } };
         if (m.Fresh > 0)
@@ -310,13 +209,13 @@ public partial class MainWindow
     private StackPanel NewsOf(Manga m)
     {
         var said = new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
-        var check = new Button { Style = (Style)FindResource("ToolChip"), Content = L.T("Проверить"), Focusable = false, IsEnabled = _mangaStop == null };
+        var check = new Button { Style = (Style)FindResource("ToolChip"), Content = L.T("Проверить"), Focusable = false, IsEnabled = !_mangaAsking.ContainsKey(m.Id) };
         check.Click += async (_, _) =>
         {
             LeaveFunCard();   // the address of a page typed a moment ago is asked too
             check.IsEnabled = false;
             said.Text = L.T("Спрашиваю…");
-            await CheckManga([m], lookAgain: true);
+            await AskChapters(m);
             if (_funView == m.Id && FunPage.IsVisible) RedrawCard();
         };
         DockPanel.SetDock(check, Dock.Right);
@@ -329,14 +228,29 @@ public partial class MainWindow
             words.SetResourceReference(TextBlock.ForegroundProperty, Math.Floor(n.Chapter) > Math.Floor(m.Read) ? "Fg" : "Fg2");
             words.Inlines.Add(what);
             if (about.Length > 0) { var dim = new System.Windows.Documents.Run("   " + about) { FontSize = 11 }; dim.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Fg3"); words.Inlines.Add(dim); }
-            var row = new Border { Child = words, Background = Brushes.Transparent, Padding = new Thickness(0, 4, 0, 4), Cursor = n.Link.Length > 0 ? Cursors.Hand : null, ToolTip = n.Link.Length > 0 ? L.T("Открыть в браузере") : null };
+            // the reader may know better: this one means another title, or counts in its own way
+            bool counts = m.Counts(n);
+            var eye = NoteTool(counts ? "\uE7B3" : "\uED1A", counts ? L.F("Не учитывать {0} для этого тайтла", n.Source) : L.F("{0} не учитывается. Нажмите, чтобы учитывать", n.Source), () =>
+            {
+                if (!m.Doubted.Remove(n.Source)) m.Doubted.Add(n.Source);
+                KeepManga();
+                RedrawCard();
+            }, 24);
+            eye.FontSize = 12;
+            eye.Opacity = counts ? 0.45 : 0.9;
+            DockPanel.SetDock(eye, Dock.Right);
+            if (!counts) { words.TextDecorations = TextDecorations.Strikethrough; words.Opacity = 0.6; }
+            var row = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1), Cursor = n.Link.Length > 0 ? Cursors.Hand : null, Children = { eye, words } };
+            words.VerticalAlignment = VerticalAlignment.Center;
+            if (n.Link.Length > 0) words.ToolTip = L.T("Открыть в браузере");
             var url = n.Link;
-            if (url.Length > 0) row.MouseLeftButtonUp += (_, _) => { if (!_justDragged) OpenPage(url); };
+            if (url.Length > 0) words.MouseLeftButtonUp += (_, _) => { if (!_justDragged) OpenPage(url); };
             all.Children.Add(row);
+            if (m.FarAhead(n)) all.Children.Add(new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3), Text = L.T("Намного больше, чем у остальных. Если это другой тайтл с тем же названием, уберите источник глазом справа.") });
         }
-        said.Text = _mangaStop != null ? L.T("Идёт проверка…") : m.Checked is { } when
-            ? (m.News.Count == 0 ? L.T("Ни в одном из источников главы не нашлись. Укажите ниже страницу, где читаете.") + " " : "") + L.F("Проверено {0} в {1:HH:mm}.", AgoWords(when, DateTime.Now), when) + (_mangaSilent.Count > 0 ? " " + L.F("Не ответили: {0}.", string.Join(", ", _mangaSilent)) : "")
-            : L.T("Кнопка спросит MangaDex, MangaUpdates и страницу, где вы читаете.");
+        said.Text = _mangaAsking.ContainsKey(m.Id) ? L.T("Идёт проверка…") : m.Checked is { } when
+            ? (m.News.Count == 0 ? L.T("Ни в одном из источников главы не нашлись. Укажите ниже страницу, где читаете.") + " " : m.News.Count > 1 ? L.T("Берётся наибольшее число.") + " " : "") + L.F("Проверено {0} в {1:HH:mm}.", AgoWords(when, DateTime.Now), when) + (_mangaSilent.Count > 0 ? " " + L.F("Не ответили: {0}.", string.Join(", ", _mangaSilent)) : "")
+            : L.F("Кнопка спросит {0} и страницу, где вы читаете.", string.Join(", ", MangaSources.ForChapters));
         said.Margin = new Thickness(0, 4, 0, 0);
         all.Children.Add(said);
         return all;
@@ -360,7 +274,7 @@ public partial class MainWindow
             _findStop?.Cancel();
             var stop = _findStop = new CancellationTokenSource();
             results.Children.Clear();
-            results.Children.Add(SettingsHint(L.T("Ищу в Shikimori, MangaDex, AniList и MangaBaka…")));
+            results.Children.Add(SettingsHint(L.F("Ищу: {0}…", string.Join(", ", MangaSources.ForTitles))));
             Remeasure();
             MangaSources.Answer a;
             try { a = await Task.Run(() => Catalogues.SearchAsync(q, stop.Token)); }
@@ -370,10 +284,10 @@ public partial class MainWindow
             foreach (var f in a.Found.Take(14)) results.Children.Add(FoundRow(f, stop.Token));
             if (a.Found.Count == 0)
             {
-                results.Children.Add(SettingsHint(a.Silent.Count == 4 ? L.T("Ни один каталог не ответил: проверьте интернет.") : L.T("Ничего не нашлось. Попробуйте английское или оригинальное название.")));
+                results.Children.Add(SettingsHint(a.Silent.Count == MangaSources.ForTitles.Length ? L.T("Ни один каталог не ответил: проверьте интернет.") : L.T("Ничего не нашлось. Попробуйте английское или оригинальное название.")));
                 results.Children.Add(ByHand(q));
             }
-            else results.Children.Add(new WrapPanel { Margin = new Thickness(0, 6, 0, 0), Children = { new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Text = L.T("Данные: Shikimori, MangaDex, AniList, MangaBaka.") + (a.Silent.Count > 0 ? " " + L.F("Не ответили: {0}.", string.Join(", ", a.Silent)) : "") }, ByHand(q) } });
+            else results.Children.Add(new WrapPanel { Margin = new Thickness(0, 6, 0, 0), Children = { new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Text = L.F("Данные: {0}.", string.Join(", ", MangaSources.ForTitles)) + (a.Silent.Count > 0 ? " " + L.F("Не ответили: {0}.", string.Join(", ", a.Silent)) : "") }, ByHand(q) } });
             Remeasure();
         }
         find.Click += (_, _) => Find();
@@ -436,7 +350,7 @@ public partial class MainWindow
     private Button ByHand(string name) => NoteLink(L.F("Добавить «{0}» без каталога", name), () =>
     {
         var m = Mangas.Take(new MangaFound { Name = name }, "reading");
-        KeepManga();
+        NewOnShelf(m);
         GoFun(m.Id);
     }, new Thickness(4, 0, 0, 0));
 
@@ -477,7 +391,7 @@ public partial class MainWindow
             foreach (var (state, text) in new[] { ("reading", L.T("Читаю")), ("planned", L.T("В планы")) })
             {
                 var b = new Button { Style = (Style)FindResource("ToolChip"), Content = text, Margin = new Thickness(0, 0, 4, 0), Focusable = false };
-                b.Click += (_, _) => { AskCover(Mangas.Take(f, state)); KeepManga(); Paint(); };
+                b.Click += (_, _) => { NewOnShelf(Mangas.Take(f, state)); Paint(); CountAdded(); };
                 buttons.Children.Add(b);
             }
         }
@@ -502,16 +416,34 @@ public partial class MainWindow
             };
             languages.Children.Add(chip);
         }
+        var sources = new WrapPanel();
+        foreach (var name in MangaSources.ForChapters)
+        {
+            var chip = new CheckBox { Style = (Style)FindResource("ChipToggle"), Content = name, IsChecked = !_settings.MangaOff.Contains(name), Margin = new Thickness(0, 0, 6, 6) };
+            chip.Click += (_, _) =>
+            {
+                if (chip.IsChecked == true) _settings.MangaOff.Remove(name);
+                else
+                {
+                    if (!_settings.MangaOff.Contains(name)) _settings.MangaOff.Add(name);
+                    foreach (var m in Mangas.Titles) if (m.News.RemoveAll(n => n.Source == name) > 0) Mangas.Changed();   // what it said counts no more
+                    Mangas.Save();
+                }
+                _settings.Save();
+            };
+            sources.Children.Add(chip);
+        }
         return new StackPanel
         {
             Children =
             {
                 SettingsTile(L.T("ПРОВЕРКА НОВЫХ ГЛАВ"),
-                    SettingsChoice(L.T("Проверять"), "MangaEvery", [("0", L.T("Только кнопкой")), ("24", L.T("Раз в день")), ("6", L.T("Каждые 6 часов"))], () => _settings.MangaEvery.ToString(), v => _settings.MangaEvery = int.Parse(v)),
-                    SettingsHint(L.T("Спрашивается про то, что вы читаете, и про избранное. О новых главах остров скажет сам. Во время полноэкранной игры он молчит и ничего не проверяет.")),
+                    MangaCheckRows("")),
+                SettingsTile(L.T("ГДЕ СПРАШИВАТЬ О ГЛАВАХ"), sources,
+                    SettingsHint(L.T("Каждый раз спрашиваются все, берётся наибольшее число: одни сайты узнают о главе раньше, другие позже. MangaDex: переводы на выбранных языках. MangaUpdates: английские переводы, есть почти всё. MangaLib: русские переводы. И страница, где вы читаете, если указать её в карточке тайтла: работает почти с любым сайтом.")),
                     new TextBlock { Style = (Style)FindResource("Body"), Text = L.T("На каких языках искать главы"), Margin = new Thickness(0, 4, 0, 8) }, languages),
                 SettingsTile(L.T("ОТКУДА ДАННЫЕ"),
-                    SettingsHint(L.T("Названия и обложки: Shikimori, MangaDex, AniList и MangaBaka. Новые главы: MangaDex, MangaUpdates и страница, где вы читаете, если вы её указали. Аккаунты и ключи не нужны.")),
+                    SettingsHint(L.F("Названия и обложки: {0}. Главы: {1} и страница, где вы читаете, если вы её указали. Аккаунты и ключи не нужны.", string.Join(", ", MangaSources.ForTitles), string.Join(", ", MangaSources.ForChapters))),
                     SettingsHint(L.T("Сайты получают только название или номер тайтла и имя программы. Полка хранится на этом компьютере."))),
                 ShelvesTile(manga: true),
             },

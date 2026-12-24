@@ -378,6 +378,9 @@ public sealed class Settings
     // ---- (own) «Развлечения»: MainWindow.Fun.cs, MainWindow.GameTime.cs, MainWindow.MangaPage.cs
     /// <summary>The half that is open: games, manga.</summary>
     public string FunPart { get; set; } = "games";
+    /// <summary>How each half's shelf is shown (MainWindow.Shelf.cs: Racks) and in what order: "games", "manga" → that; the usual ones aren't written.</summary>
+    public Dictionary<string, string> ShelfLook { get; set; } = [];
+    public Dictionary<string, string> ShelfOrder { get; set; } = [];
     /// <summary>Time in games is counted (GameClock); for as long as a game is open, or only while it is played.</summary>
     public bool TrackGames { get; set; } = true;
     public bool GamesWhileOpen { get; set; }
@@ -389,6 +392,10 @@ public sealed class Settings
     public bool GamesFromSteam { get; set; }
     /// <summary>In which languages new chapters are looked for (MangaDex).</summary>
     public List<string> MangaLanguages { get; set; } = ["ru", "en"];
+    /// <summary>Who is not asked for new chapters (MangaSources.ForChapters).</summary>
+    public List<string> MangaOff { get; set; } = [];
+    /// <summary>After a check that went by itself: a notice of what is new, one for all of it.</summary>
+    public bool MangaNotify { get; set; } = true;
     /// <summary>New chapters are looked for by itself every so many hours (0: only when asked), and when that was last done.</summary>
     public int MangaEvery { get; set; }
     public DateTime? MangaAsked { get; set; }

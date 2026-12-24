@@ -29,6 +29,8 @@ public sealed record MangaFound
     public int Year { get; init; }
     /// <summary>In all, once it is finished (0: not known).</summary>
     public int Chapters { get; init; }
+    /// <summary>In the original, translated or not (0: not known).</summary>
+    public int Original { get; init; }
     /// <summary>Addresses of its cover, the likeliest to be read first.</summary>
     public List<string> Covers { get; init; } = [];
     public string Cover => Covers.Count > 0 ? Covers[0] : "";
@@ -69,9 +71,27 @@ public sealed class Manga
     public DateTime? Finished { get; set; }
     public List<MangaNews> News { get; set; } = [];
     public DateTime? Checked { get; set; }
+    /// <summary>When it was last looked for by its name where it hadn't been found.</summary>
+    public DateTime? Looked { get; set; }
+    /// <summary>How many chapters the original has, as far as MangaUpdates knows (0: it doesn't say).</summary>
+    public int Original { get; set; }
+    /// <summary>Sources the reader doesn't believe for this title: they mean another one, or count in their own way.</summary>
+    public List<string> Doubted { get; set; } = [];
 
-    /// <summary>The newest chapter anybody has told of (0: nobody has).</summary>
-    public double Newest => News.Count == 0 ? 0 : News.Max(n => n.Chapter);
+    /// <summary>The newest chapter anybody has told of (0: nobody has): each source knows of some titles later than the others, so the largest number is the right one.</summary>
+    public double Newest => News.Where(Counts).Select(n => n.Chapter).DefaultIfEmpty(0).Max();
+
+    public bool Counts(MangaNews n) => !Doubted.Contains(n.Source);
+
+    /// <summary>Far above what all the others say. It is taken all the same (one is often long behind), but the reader is told: it may be another title of the same name.</summary>
+    public bool FarAhead(MangaNews n)
+    {
+        double others = News.Where(o => o.Source != n.Source && Counts(o)).Select(o => o.Chapter).DefaultIfEmpty(0).Max();
+        return Counts(n) && others > 0 && n.Chapter > others * 1.5 && n.Chapter - others > 15;
+    }
+
+    /// <summary>How many there are to read: the newest one out, or all of them, where a catalogue knows of more.</summary>
+    public int Out => Math.Max(Chapters, (int)Math.Floor(Newest));
 
     /// <summary>Whole chapters out and not read yet. A title given up on, or one without a word of how far it is read, has none to tell of.</summary>
     public int Fresh => State == "dropped" || Read <= 0 ? 0 : Math.Max(0, (int)(Math.Floor(Newest) - Math.Floor(Read)));
@@ -94,7 +114,7 @@ public sealed class MangaShelf
     {
         _file = new ShelfFile<Manga>(file, "manga");
         Titles = _file.Read();
-        foreach (var m in Titles) { m.CoverFrom ??= []; m.Names ??= []; m.Ids ??= []; m.News ??= []; m.Name ??= ""; m.Note ??= ""; m.Link ??= ""; m.Cover ??= ""; m.State ??= ""; m.Kind ??= ""; m.Stage ??= ""; }
+        foreach (var m in Titles) { m.CoverFrom ??= []; m.Names ??= []; m.Ids ??= []; m.News ??= []; m.Name ??= ""; m.Note ??= ""; m.Link ??= ""; m.Cover ??= ""; m.State ??= ""; m.Kind ??= ""; m.Stage ??= ""; m.Doubted ??= []; }
     }
 
     public static string DefaultFile => ShelfFile<Manga>.In("manga.json");
@@ -130,6 +150,7 @@ public sealed class MangaShelf
         if (f.Stage.Length > 0) m.Stage = f.Stage;
         if (m.Year == 0) m.Year = f.Year;
         if (f.Chapters > 0) m.Chapters = f.Chapters;
+        if (f.Original > 0) m.Original = f.Original;
         if (m.Cover.Length == 0 && m.CoverFrom.Count == 0) m.CoverFrom = [.. f.Covers.Take(4)];
         _dirty = true;
     }
@@ -141,7 +162,7 @@ public sealed class MangaShelf
         if (chapter > m.Read && m.State is "" or "planned" && chapter > 0) m.State = "reading";
         if (chapter > m.Read) m.Last = now;
         m.Read = chapter;
-        if (m.Chapters > 0 && m.Stage == "finished" && chapter >= m.Chapters && m.State == "reading") SetState(m, "finished", now);
+        if (m.Chapters > 0 && m.Stage == "finished" && chapter >= m.Out && m.State == "reading") SetState(m, "finished", now);
         _dirty = true;
     }
 
@@ -149,7 +170,7 @@ public sealed class MangaShelf
     {
         m.State = state;
         m.Finished = state == "finished" ? m.Finished ?? now : null;
-        if (state == "finished" && m.Chapters > 0 && m.Read < m.Chapters) m.Read = m.Chapters;
+        if (state == "finished" && m.Chapters > 0 && m.Read < m.Out) m.Read = m.Out;
         _dirty = true;
     }
 
@@ -161,10 +182,20 @@ public sealed class MangaShelf
             .OrderByDescending(m => m.Fresh > 0).ThenByDescending(m => m.Last ?? m.Added).ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
+    /// <summary>In another order than the usual one ("": the last read first, those with new chapters before them): "name", "score", "fresh", "added".</summary>
+    public static List<Manga> Sorted(List<Manga> titles, string by) => by switch
+    {
+        "name" => [.. titles.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)],
+        "score" => [.. titles.OrderByDescending(m => m.Score)],
+        "fresh" => [.. titles.OrderByDescending(m => m.Fresh)],
+        "added" => [.. titles.OrderByDescending(m => m.Added)],
+        _ => titles,
+    };
+
     public static bool Fits(Manga m, string filter) => filter switch { "" => true, "starred" => m.Starred, "loved" => m.Loved, "fresh" => m.Fresh > 0, _ => m.State == filter };
 
     /// <summary>Worth asking about: read now, or starred; not one that is over and read to its end.</summary>
-    public List<Manga> ToCheck() => [.. Titles.Where(m => (m.State == "reading" || m.Starred && m.State != "dropped") && !(m.Stage == "finished" && m.Chapters > 0 && m.Read >= m.Chapters)).OrderBy(m => m.Checked ?? DateTime.MinValue)];
+    public List<Manga> ToCheck() => [.. Titles.Where(m => (m.State == "reading" || m.Starred && m.State != "dropped") && !(m.Stage == "finished" && m.Chapters > 0 && m.Read >= m.Out)).OrderBy(m => m.Checked ?? DateTime.MinValue)];
 
     /// <summary>"45", "12.5".</summary>
     public static string Number(double chapter) => chapter.ToString("0.#", CultureInfo.InvariantCulture);

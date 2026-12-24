@@ -3983,7 +3983,7 @@ public partial class MainWindow : Window
                 return new Size(page.Width + 28, 10 + 32 + 10 + page.DesiredSize.Height + 14);
             }
             case Mode.Toast:
-                return new Size(Math.Clamp(ToastWidth(), 260, 420), 58);
+                return ToastUnfolded ? UnfoldedToast() : new Size(Math.Clamp(ToastWidth(), 260, 420), 58);
             case Mode.Claude:
             {
                 ClaudeView.Measure(new Size(ClaudeView.Width, double.PositiveInfinity));
@@ -4706,7 +4706,8 @@ public partial class MainWindow : Window
 
     /// <param name="keep">A notification (a message, Claude, a timer, a download…), not an answer to what the user just
     /// did: it also goes on the Home page's stack, shown or not.</param>
-    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false, Color? glow = null, ImageSource? from = null)
+    /// <param name="list">(own) what it unfolds into, made when it does</param>
+    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false, Color? glow = null, ImageSource? from = null, Func<UIElement>? list = null)
     {
         Views.NotificationStack.Item? kept = null;
         if (keep)
@@ -4734,6 +4735,7 @@ public partial class MainWindow : Window
             return;
         }
         _toastKept = kept;
+        FoldToast(list);
         ToastIcon.Text = glyph;
         ToastFrom.Source = from;   // the messenger's logo on the sender's photo
         ToastFrom.Visibility = from != null ? Visibility.Visible : Visibility.Collapsed;
@@ -4755,6 +4757,7 @@ public partial class MainWindow : Window
     private void Toast_Click(object sender, MouseButtonEventArgs e)
     {
         if (_justDragged) return;
+        if (e != null && _toastList != null) { UnfoldToast(!ToastUnfolded); return; }   // (own) what it tells of is under it
         var a = _toastAction;
         _toastAction = null;
         if (_toastKept != null) HomeMissed.Forget(_toastKept);   // seen and acted on: not missed
