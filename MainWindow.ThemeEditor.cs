@@ -177,7 +177,7 @@ public partial class MainWindow
             share.Click += (_, _) =>
             {
                 try { Clipboard.SetText(ThemeCode(own)); } catch { return; }
-                ShowToast("", L.T("Код темы скопирован"), L.T("Отправьте его другу или в Telegram-канал"));
+                ShowToast("", L.T("Код темы скопирован"), L.T("Отправьте его другу: он вставит код у себя"));
             };
             var del = new MenuItem { Header = L.T("Удалить тему") };
             del.Click += (_, _) =>
