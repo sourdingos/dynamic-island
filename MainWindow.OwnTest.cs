@@ -45,47 +45,53 @@ public partial class MainWindow
             told = now;
         };
         notices.Start();
-        if (only is "" or "opening") await OwnOpeningAsync(folder, Check);
-        if (only is "" or "home" or "homes") await OwnHomeAsync(folder, Check, sheets: only == "homes");
-        if (only is "" or "time") await OwnTimeAsync(folder, Check);
-        if (only is "" or "keys") await OwnKeysAsync(folder, Check);
-        if (only is "" or "todo") await OwnTodoAsync(folder, Check);
-        if (only is "" or "scenes") await OwnScenesAsync(folder, Check);
-        if (only is "" or "decors") await OwnDecorsAsync(folder, Check);
-        if (only is "" or "looks") await OwnLooksAsync(folder, Check);
-        if (only is "" or "decormoves") await OwnDecorMovesAsync(folder, Check);
-        if (only is "" or "like") await OwnLikeAsync(folder, Check);
-        if (only == "likepage") await OwnLikePageAsync(folder, Check);   // needs browsers: a real Windows
-        if (only is "" or "files") await OwnFilesAsync(folder, Check);
-        if (only is "" or "sides") await OwnSidesAsync(folder, Check);
-        if (only is "" or "sides" or "circles") await OwnCirclesAsync(folder, Check);
-        if (only is "" or "notes") await OwnNotesAsync(folder, Check);
-        if (only is "" or "characters") await OwnCharactersAsync(folder, Check);
-        if (only is "" or "gamescenes") await OwnGameScenesAsync(folder, Check);
-        if (only is "" or "gamelooks") await OwnGameLooksAsync(folder, Check);
-        if (only is "" or "fun") await OwnFunAsync(folder, Check);
-        if (only is "" or "manga") await OwnMangaAsync(folder, Check);
-        if (only is "" or "stats") await OwnStatsAsync(folder, Check);
-        if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
-        if (only == "tones") await OwnPlateColoursAsync(folder, Check);   // a piece of "plates"
-        if (only is "" or "decor") await OwnDecorAsync(folder, Check);
-        if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
-        if (only is "tabs" or "hand") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
-        if (only == "capture") await OwnCaptureAsync(folder, Check);
-        if (only is "pokes" or "hand") await OwnPokesAsync(folder, Check);
-        if (only is "leaves" or "hand") await OwnLeavesAsync(folder, Check);
-        if (only is "" or "pace") await OwnPaceAsync(folder, Check);
-        if (only is "" or "shadow") await SameShadowAsync(folder, Check);
-        if (only == "moves") await OwnMovesAsync(folder, Check);
-        if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
-        if (only == "rooms") await OwnRoomsAsync(folder, Check);
-        if (only is "" or "covers") await OwnCoversAsync(folder, Check);
-        if (only is "" or "share") await OwnShareAsync(folder, Check);
-        if (only is "" or "shelves") await OwnShelvesAsync(folder, Check);
-        if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
-        if (only is "busy" or "hand") await OwnBusyAsync(folder, Check);   // a measurement
-        if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows
-        if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
+        // "scenes+pace": one after another in one program, as all of them are run
+        foreach (var some in only.Split('+')) await Parts(some);
+        async Task Parts(string only)
+        {
+            if (only is "" or "opening") await OwnOpeningAsync(folder, Check);
+            if (only is "" or "home" or "homes") await OwnHomeAsync(folder, Check, sheets: only == "homes");
+            if (only is "" or "time") await OwnTimeAsync(folder, Check);
+            if (only is "" or "keys") await OwnKeysAsync(folder, Check);
+            if (only is "" or "todo") await OwnTodoAsync(folder, Check);
+            if (only is "" or "scenes") await OwnScenesAsync(folder, Check);
+            if (only is "" or "decors") await OwnDecorsAsync(folder, Check);
+            if (only is "" or "looks") await OwnLooksAsync(folder, Check);
+            if (only is "" or "decormoves") await OwnDecorMovesAsync(folder, Check);
+            if (only is "" or "like") await OwnLikeAsync(folder, Check);
+            if (only == "likepage") await OwnLikePageAsync(folder, Check);   // needs browsers: a real Windows
+            if (only is "" or "files") await OwnFilesAsync(folder, Check);
+            if (only is "" or "sides") await OwnSidesAsync(folder, Check);
+            if (only is "" or "sides" or "circles") await OwnCirclesAsync(folder, Check);
+            if (only is "" or "notes") await OwnNotesAsync(folder, Check);
+            if (only is "" or "characters") await OwnCharactersAsync(folder, Check);
+            if (only is "" or "gamescenes") await OwnGameScenesAsync(folder, Check);
+            if (only is "" or "gamelooks") await OwnGameLooksAsync(folder, Check);
+            if (only is "" or "fun") await OwnFunAsync(folder, Check);
+            if (only is "" or "manga") await OwnMangaAsync(folder, Check);
+            if (only is "" or "stats") await OwnStatsAsync(folder, Check);
+            if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
+            if (only == "tones") await OwnPlateColoursAsync(folder, Check);   // a piece of "plates"
+            if (only is "" or "decor") await OwnDecorAsync(folder, Check);
+            if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
+            if (only is "tabs" or "hand") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
+            if (only == "capture") await OwnCaptureAsync(folder, Check);
+            if (only is "pokes" or "hand") await OwnPokesAsync(folder, Check);
+            if (only is "leaves" or "hand") await OwnLeavesAsync(folder, Check);
+            if (only is "" or "pace") await OwnPaceAsync(folder, Check);
+            if (only == "beat") await OwnBeatAsync(Check);   // a piece of "pace"
+            if (only is "" or "shadow") await SameShadowAsync(folder, Check);
+            if (only == "moves") await OwnMovesAsync(folder, Check);
+            if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
+            if (only == "rooms") await OwnRoomsAsync(folder, Check);
+            if (only is "" or "covers") await OwnCoversAsync(folder, Check);
+            if (only is "" or "share") await OwnShareAsync(folder, Check);
+            if (only is "" or "shelves") await OwnShelvesAsync(folder, Check);
+            if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
+            if (only is "busy" or "hand") await OwnBusyAsync(folder, Check);   // a measurement
+            if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows
+            if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
+        }
         if (only.Length > 0) { Log.Write($"own: done, {bad} failed"); Application.Current.Shutdown(); return; }
 
         // ---- the day

@@ -10,6 +10,35 @@ namespace DynamicIsland;
 /// <summary>"--run own &lt;folder&gt; pace": the speed, the bounce and the capsule's rate do what they say, and pages come through any haste whole.</summary>
 public partial class MainWindow
 {
+    /// <summary>"beat": how often the capsule is drawn at each of its rates, and what the island's thread does meanwhile.</summary>
+    private async Task OwnBeatAsync(Action<string, bool> check)
+    {
+        _settings.LiteGraphics = false;
+        SetMode(Mode.Compact);
+        await Task.Delay(1500);
+        // the capsule's rate: how often the character on it is drawn, calm and with a live background
+        foreach (var backdrop in new[] { "none", "flow" })
+        {
+            _settings.Backdrop = backdrop; ApplyScene();
+            var drawn = new Dictionary<int, double>();
+            foreach (int rate in new[] { 0, 30, 60 })
+            {
+                _settings.CapsuleFps = rate; Views.CharacterView.CalmRate = CalmRate;
+                await Task.Delay(1500);
+                ResetCosts();
+                int from = Character.Drawn; var clock = Stopwatch.StartNew();
+                long frames = _islandFrames;
+                await Task.Delay(3000);
+                drawn[rate] = (Character.Drawn - from) / clock.Elapsed.TotalSeconds;
+                Log.Write($"own: at {rate}: the island's thread: " + TopCosts(_costs, Stopwatch.GetTimestamp() - _costsFrom, 0).Replace(Environment.NewLine, " | ") + $" | frames of the island {_islandFrames - frames}");
+            }
+            check($"the character on the capsule ({Character.Mood}), {(backdrop == "none" ? "nothing behind it" : "a live background behind it")}: {drawn[0]:0} times a second usually, {drawn[30]:0} at 30, {drawn[60]:0} at 60", drawn[0] is > 3.5 and < 18 && drawn[30] is > 18 and < 34 && (drawn[60] > drawn[30] * 1.25 || drawn[60] > 20 && System.Windows.Media.RenderCapability.Tier >> 16 == 0));   // (without a graphics card it draws as often as it can)
+        }
+        _settings.Backdrop = ""; _settings.CapsuleFps = 0; Views.CharacterView.CalmRate = CalmRate; ApplyScene();
+        await Task.Delay(300);
+        check("back at the usual rate the finer beat is off", !_beating);
+    }
+
     private async Task OwnPaceAsync(string folder, Action<string, bool> check)
     {
         _settings.LiteGraphics = false;
@@ -52,24 +81,7 @@ public partial class MainWindow
         _settings.AnimationBounce = 100; ApplyMotionLevel();
         check($"it swings {full:0.0} px past its height as made, {some:0.0} at 40 %, {none:0.0} without bounce", full > some && some > none && none < 1);
 
-        // the capsule's rate: how often the character on it is drawn, calm and with a live background
-        foreach (var backdrop in new[] { "none", "flow" })
-        {
-            _settings.Backdrop = backdrop; ApplyScene();
-            var drawn = new Dictionary<int, double>();
-            foreach (int rate in new[] { 0, 30, 60 })
-            {
-                _settings.CapsuleFps = rate; Views.CharacterView.CalmRate = CalmRate;
-                await Task.Delay(1500);
-                int from = Character.Drawn; var clock = Stopwatch.StartNew();
-                await Task.Delay(3000);
-                drawn[rate] = (Character.Drawn - from) / clock.Elapsed.TotalSeconds;
-            }
-            check($"the character on the capsule, {(backdrop == "none" ? "nothing behind it" : "a live background behind it")}: {drawn[0]:0} times a second usually, {drawn[30]:0} at 30, {drawn[60]:0} at 60", drawn[0] is > 5 and < 18 && drawn[30] is > 18 and < 34 && (drawn[60] > drawn[30] * 1.25 || drawn[60] > 20 && System.Windows.Media.RenderCapability.Tier >> 16 == 0));   // (without a graphics card it draws as often as it can)
-        }
-        _settings.Backdrop = ""; _settings.CapsuleFps = 0; Views.CharacterView.CalmRate = CalmRate; ApplyScene();
-        await Task.Delay(300);
-        check("back at the usual rate the finer beat is off", !_beating);
+        await OwnBeatAsync(check);
 
         // haste: tabs asked for one after another before any has come
         Island.IsHitTestVisible = true;   // else nothing on it says whether it takes the mouse

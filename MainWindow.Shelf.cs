@@ -196,13 +196,14 @@ public partial class MainWindow
         light.RenderTransform = move;
         var bar = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, ClipToBounds = true, Background = new SolidColorBrush(Color.FromArgb(0x90, 0, 0, 0)), Child = light, IsHitTestVisible = false, Uid = "coming" };
         if (Services.Motion.Reduced) return bar;
-        bar.Loaded += (_, _) =>
+        // only while it is seen: on a page that is put away it would go on and keep the whole island awake
+        bar.IsVisibleChanged += (_, _) =>
         {
+            if (!bar.IsVisible) { move.BeginAnimation(TranslateTransform.XProperty, null); return; }
             var a = new DoubleAnimation(-width * 0.42, width, TimeSpan.FromMilliseconds(1100)) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
             Timeline.SetDesiredFrameRate(a, 30);
             move.BeginAnimation(TranslateTransform.XProperty, a);
         };
-        bar.Unloaded += (_, _) => move.BeginAnimation(TranslateTransform.XProperty, null);
         return bar;
     }
 

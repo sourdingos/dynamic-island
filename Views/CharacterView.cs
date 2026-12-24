@@ -153,7 +153,8 @@ public sealed partial class CharacterView : FrameworkElement
         bool eyes = _kind != "pulse";
         bool lively = _emoteLeft > 0 || _kind == "d20" && _real - _rollAt < 3.2 || _happy > 0 || !_jump.IsSettled || Mood == CharacterMood.Music || _beat > 0.02
                       || eyes && (_blink > 0 || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015);
-        double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / CalmRate;
+        // asleep it needs less still, unless the user has asked for more of all of it
+        double interval = lively ? 0 : Mood == CharacterMood.Sleep && CalmRate <= 15 ? 1 / 8.0 : 1 / CalmRate;
         if (_sinceDraw + 1e-6 < interval) return;
         _sinceDraw = 0;
         _drawnLookX = _lookX;
