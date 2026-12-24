@@ -118,7 +118,8 @@ public partial class MainWindow
 
     private void KeepPage(FrameworkElement page)
     {
-        if (page.CacheMode == null && !HasNativeWindow(page)) page.CacheMode = new BitmapCache { RenderAtScale = Dpi * UiScale, SnapsToDevicePixels = true };
+        // (not snapped to whole pixels: at the end of its way, a hair's breadth from its place, that put it a pixel off till it was let go)
+        if (page.CacheMode == null && !HasNativeWindow(page)) page.CacheMode = new BitmapCache { RenderAtScale = Dpi * UiScale };
     }
 
     private void DueFrame(object? sender, EventArgs e)
@@ -144,6 +145,7 @@ public partial class MainWindow
         SwapPages(next, _pageDueSlide);
         if (_mode != Mode.Expanded) { next.CacheMode = null; return; }
         Reveal(next, 0.98, _pageDueSlide, 0, () => { if (_shownPage == next) next.CacheMode = null; });
+        if (_platesWatched) { FindPlates(); FollowPlates(); }
         Kick(1.5);
         MorphTo(TargetSize(Mode.Expanded));
     }
@@ -157,7 +159,8 @@ public partial class MainWindow
 
     /// <summary>
     /// On its way in and out the open view is laid out as wide as it will be (or was), drawn once, and only laid over the island after
-    /// that: the island opens over it like a curtain. Let go as it arrives (<see cref="LetOpenViewGo"/>).
+    /// that: the island opens over it like a curtain, in every level of motion. (Laid out in a narrow island its header lay over
+    /// itself for some frames.) Let go once it and the outline have arrived (<see cref="LetOpenViewGo"/>).
     /// </summary>
     private void KeepOpenView()
     {
@@ -167,6 +170,8 @@ public partial class MainWindow
         ExpandedView.Margin = OpenMarginFree;   // never narrower than itself: nothing to cut, nothing to lay out again
         ExpandedView.CacheMode = new BitmapCache { RenderAtScale = Dpi * UiScale };
     }
+
+    private bool OpenViewKept => ExpandedView.CacheMode != null;
 
     private void LetOpenViewGo()
     {
@@ -182,7 +187,7 @@ public partial class MainWindow
     /// </summary>
     private void WarmOpenView()
     {
-        if (Lite || Services.Motion.Reduced || _mode != Mode.Compact || _hidden || _dragging || _editMode || _content.ContainsKey(ExpandedView)) return;
+        if (Lite || _mode != Mode.Compact || _hidden || _dragging || _editMode || _content.ContainsKey(ExpandedView)) return;
         _openWarmTill = Environment.TickCount64 + 4000;
         if (_openWarm) return;
         if (ExpandedView.Visibility == Visibility.Visible || HasNativeWindow(CurrentPage)) return;
@@ -202,7 +207,6 @@ public partial class MainWindow
     {
         if (_mode != Mode.Compact || _rendering || Island.IsMouseOver) return;
         ShadowsAhead();
-        if (!Lite && !Services.Motion.Reduced) MakeChromatic();
         WarmOpenView();
     }
 

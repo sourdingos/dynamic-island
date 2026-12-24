@@ -84,6 +84,32 @@ public partial class MainWindow
         Offers()[0].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
         await Task.Delay(500);
         check("a click takes it", Of(2).Cover.Length > 0);
+
+        // a tile with it is made larger, step by step: with every size the cover is there from the first moment on, and the last one is sharp
+        var stand = new Grid { Width = 200, Height = 260, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+        IslandContent.Children.Add(stand);
+        Image Put(double wide)
+        {
+            stand.Children.Clear();
+            var thumb = Thumb(Of(0).Cover, new Border { Background = Brushes.Red }, wide, wide * 1.38);
+            stand.Children.Add(thumb);
+            return thumb.Children.OfType<Image>().Single();
+        }
+        Put(60);
+        await Task.Delay(600);
+        var bare = new List<double>();
+        Image last = null!;
+        for (double wide = 61; wide <= 118; wide += 3)
+        {
+            last = Put(wide);
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+            if (last.Source == null || last.HasAnimatedProperties) bare.Add(wide);
+            await Task.Delay(12);
+        }
+        check($"a cover being made larger is never away{(bare.Count > 0 ? ": it was at " + string.Join(", ", bare) : "")}", bare.Count == 0);
+        await Task.Delay(700);
+        check($"once it stays, it is read for its size ({(last.Source as BitmapSource)?.PixelWidth} for {last.Width:0})", last.Source is BitmapSource sharp && Math.Abs(sharp.PixelWidth - Math.Ceiling(last.Width * Math.Max(1, Dpi))) <= 1);
+        IslandContent.Children.Remove(stand);
         GoFun("setup");
         await Task.Delay(500);
         Snap(folder, "covers-setup");

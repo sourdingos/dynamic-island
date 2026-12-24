@@ -3284,9 +3284,6 @@ public partial class MainWindow : Window
                     PerfNoResize = true; Height = FullWindowHeight;
                     await Run("window not resized");
                     PerfNoResize = false;
-                    PerfNoChromatic = true;
-                    await Run("no colour split");
-                    PerfNoChromatic = false;
                     ShadowHost.Visibility = Visibility.Collapsed; ShadowHost.SetBinding(VisibilityProperty, new System.Windows.Data.Binding());
                     await Run("no shadow");
                     _settings.LiteGraphics = true; ApplyGlass();
@@ -3646,6 +3643,7 @@ public partial class MainWindow : Window
 
         bool liquid = StepLiquid(dt) | StepLens(dt) | StepRings(dt);
         bool content = StepContent(dt);
+        if (OpenViewKept && _mode == Mode.Expanded && _w.IsSettled && _h.IsSettled && !_content.ContainsKey(ExpandedView)) LetOpenViewGo();
         if (_garlandShown) FollowGlows();
 
         // the size has arrived: fit the window to it now, even if the outline keeps moving with the music
@@ -4033,14 +4031,13 @@ public partial class MainWindow : Window
         {
             if (m == mode || view.Visibility != Visibility.Visible) continue;
             var v = view;
-            MorphOut(v, () => { if (_mode != m) v.Visibility = Visibility.Collapsed; });
+            MorphOut(v, () => { if (_mode != m) v.Visibility = Visibility.Collapsed; if (m == Mode.Expanded) ApplyPlateBlur(); });
         }
 
         if (old != mode)
         {
             var to = TargetSize(mode);
             MorphPush(grow: to.Width * to.Height > _w.Target * _h.Target);
-            if (mode != Mode.Compact) PlayChromatic(mode == Mode.Toast ? 5 : 8); // the "print" shimmer when it opens
             MorphIn(views[mode]);
             Kick(mode == Mode.Compact ? 2.5 : 3.5);
         }
@@ -4143,12 +4140,14 @@ public partial class MainWindow : Window
         var next = CurrentPage;
         if (next != NotesPage) EndNoteEdit();
         if (next != FunPage) LeaveFunCard();
-        HidePlateBlur();
+        _platesDue = true;
         HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (!DrawAhead(next, slide))
         {
             SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
             Reveal(next, 0.98, slide, 0);
+            // (own) without motion all of it is at its place at once, and the island only opens (or closes) over it
+            if (Services.Motion.Reduced && _mode == Mode.Expanded && !HasNativeWindow(next)) KeepOpenView();
         }
         UpdatePageDots();
         FitTabStrip();   // each page has its own width
@@ -4443,8 +4442,9 @@ public partial class MainWindow : Window
     private void Handle_MouseEnter(object sender, MouseEventArgs e)
     {
         var ease = new SpringEase { DampingRatio = 0.55 };
-        HandlePill.BeginAnimation(WidthProperty, new DoubleAnimation(84, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
-        HandlePill.BeginAnimation(HeightProperty, new DoubleAnimation(9, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
+        var grow = TimeSpan.FromMilliseconds(Services.Motion.Reduced ? 1 : 420);
+        HandlePill.BeginAnimation(WidthProperty, new DoubleAnimation(84, grow) { EasingFunction = ease });
+        HandlePill.BeginAnimation(HeightProperty, new DoubleAnimation(9, grow) { EasingFunction = ease });
         HandlePill.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)));
     }
 
@@ -4452,8 +4452,9 @@ public partial class MainWindow : Window
     {
         _handlePressed = false;
         var ease = new SpringEase { DampingRatio = 0.6 };
-        HandlePill.BeginAnimation(WidthProperty, new DoubleAnimation(56, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
-        HandlePill.BeginAnimation(HeightProperty, new DoubleAnimation(6, TimeSpan.FromMilliseconds(420)) { EasingFunction = ease });
+        var shrink = TimeSpan.FromMilliseconds(Services.Motion.Reduced ? 1 : 420);
+        HandlePill.BeginAnimation(WidthProperty, new DoubleAnimation(56, shrink) { EasingFunction = ease });
+        HandlePill.BeginAnimation(HeightProperty, new DoubleAnimation(6, shrink) { EasingFunction = ease });
         HandlePill.BeginAnimation(OpacityProperty, new DoubleAnimation(0.85, TimeSpan.FromMilliseconds(220)));
     }
 

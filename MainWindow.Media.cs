@@ -515,7 +515,7 @@ public partial class MainWindow
         LyricNext.Text = Line(index + 1);
         LyricNext2.Text = Line(index + 2);
 
-        if (forward)
+        if (forward && !Services.Motion.Reduced)
         {
             var dur = TimeSpan.FromMilliseconds(260);
             LyricCur.BeginAnimation(OpacityProperty, new DoubleAnimation(0.15, 1, dur));

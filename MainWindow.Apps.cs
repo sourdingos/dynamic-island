@@ -225,6 +225,7 @@ public partial class MainWindow
 
         void Spring(double s, double y)
         {
+            if (Services.Motion.Reduced) { StandStill(scale); lift.BeginAnimation(TranslateTransform.YProperty, null); return; }
             var ease = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut };
             var d = TimeSpan.FromMilliseconds(260);
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(s, d) { EasingFunction = ease });

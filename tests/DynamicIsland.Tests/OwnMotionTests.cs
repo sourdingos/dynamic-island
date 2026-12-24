@@ -67,7 +67,7 @@ public class OwnMotionTests
     {
         var s = new Settings { OwnVersion = 7, FastAnimations = true, ExpandOnHover = true };
         s.BringOwn();
-        Assert.Equal((130, 8, true), (s.AnimationSpeed, s.OwnVersion, s.ExpandOnHover));   // what was chosen in 6 and 7 stays
+        Assert.Equal((130, 9, true), (s.AnimationSpeed, s.OwnVersion, s.ExpandOnHover));   // what was chosen in 6 and 7 stays
         s.AnimationSpeed = 100;
         s.BringOwn();
         Assert.Equal(100, s.AnimationSpeed);   // once only
@@ -80,5 +80,32 @@ public class OwnMotionTests
         Assert.Equal((250, 0, "week"), (odd.AnimationSpeed, odd.AnimationBounce, odd.GameSpan));
         Assert.Empty(odd.MangaOff);
         Assert.Empty(odd.ShelfLook);
+    }
+
+    /// <summary>own.9 comes without a shadow, motion and playing along, with 30 pictures a second on the capsule: over what an older file holds, once, and nothing else of it is touched.</summary>
+    [Fact]
+    public void Four_settings_come_with_own_9()
+    {
+        static (bool, int, string?, bool) Four(Settings s) => (s.ShowShadow, s.CapsuleFps, s.MotionLevel, s.Reactive);
+        Assert.Equal((false, 30, "off", false), Four(new Settings()));
+        foreach (int version in new[] { 0, 5, 8 })
+        {
+            var his = new Settings
+            {
+                OwnVersion = version, ShowShadow = true, CapsuleFps = 1000, MotionLevel = "full", Reactive = true,
+                AnimationSpeed = 170, AnimationBounce = 40, LiquidWaves = true, MusicWaves = false, Aura = "ocean", Backdrop = "rain", Decor = "leaves", Character = "rat", Roundness = 40, IdleOpacity = 60,
+            };
+            var was = System.Text.Json.JsonSerializer.SerializeToNode(his)!.AsObject();
+            his.BringOwn();
+            Assert.Equal((false, 30, "off", false), Four(his));
+            var now = System.Text.Json.JsonSerializer.SerializeToNode(his)!.AsObject();
+            string[] changed = [.. now.Where(p => !System.Text.Json.Nodes.JsonNode.DeepEquals(p.Value, was[p.Key])).Select(p => p.Key).Order()];
+            string[] expected = ["CapsuleFps", "MotionLevel", "OwnVersion", "Reactive", "ShowShadow"];
+            Assert.Equal(expected, changed);
+            // what is chosen from here on stays
+            (his.ShowShadow, his.CapsuleFps, his.MotionLevel, his.Reactive) = (true, 60, "calm", true);
+            his.BringOwn();
+            Assert.Equal((true, 60, "calm", true), Four(his));
+        }
     }
 }

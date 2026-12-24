@@ -253,7 +253,7 @@ public partial class MainWindow
                     await Until(0.12);
                     _pinnedOpen = true;
                     TabHome.IsChecked = true;
-                    Expand();                         // the soft blur + colour split + spring
+                    Expand();                         // the soft blur + spring
                     await Until(0.55);
                     _pinnedOpen = false;
                     SetMode(Mode.Compact);

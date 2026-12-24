@@ -360,7 +360,7 @@ App.xaml               styles and shared resources (dark / light theme)
 MainWindow.xaml        the island: compact view, notifications, all pages
 MainWindow.*.cs        logic in parts: Media, Weather, Actions, Chat, Live, Tools, Liquid, Glass,
                        Command, TextShelf, Buddy, Settings, Claude, Demo
-Views/                 characters, screenshot editor, region picker / colour picker, chromatic effect
+Views/                 characters, screenshot editor, region picker / colour picker
 Services/              music, weather, lyrics, capture and OCR, recording, calendar, notifications,
                        clipboard, system load, Do Not Disturb, Claude Code hooks and bridge, safe link opening
 Assets/                icon and the Claude Code bridge script

@@ -250,23 +250,25 @@ public partial class MainWindow
             words.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter && words.Text.Trim() is { Length: > 0 } t) { e.Handled = true; p.Text = t; MinisChanged(); } };
             all.Children.Add(words);
         }
+        string look = kind == null ? "" : kind.AllLooks.Contains(p.Look) ? p.Look : kind.UsualLook(alone);
         if (kind is { AllLooks.Length: > 1 })
         {
-            string now = kind.AllLooks.Contains(p.Look) ? p.Look : kind.UsualLook(alone);
             var looks = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             foreach (var l in kind.AllLooks)
             {
-                var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MiniLook", Content = LookName(l), IsChecked = l == now, Margin = new Thickness(0, 0, 4, 4), Tag = l };
+                var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MiniLook", Content = LookName(l), IsChecked = l == look, Margin = new Thickness(0, 0, 4, 4), Tag = l };
                 chip.Checked += (_, _) => { p.Look = l; MinisChanged(); };
                 looks.Children.Add(chip);
             }
             all.Children.Add(looks);
         }
         TextBlock Of(string text) => new() { Style = (Style)FindResource("Muted"), Text = text, Margin = new Thickness(0, 4, 0, 6) };
-        if (kind != null && p.Id != "text" && !p.Id.StartsWith(OpenPart, StringComparison.Ordinal))
+        if (kind != null && look != "text" && !p.Id.StartsWith(OpenPart, StringComparison.Ordinal))
         {
+            // the usual one: its own, where it shows it (lit, as a ring, a graph…), else the text's
+            var usual = kind.Now().Ink is { } own ? TintText(own.ToString()) : kind.Group == MiniSwitches || kind.Id is LikePart or "todo" or "unread" or "manga" || look is "ring" or "num" or "graph" or "leaf" or "dial" ? TintText(kind.Color) : (Brush)FindResource("Fg");
             all.Children.Add(Of(L.T("Цвет значка")));
-            all.Children.Add(new ColorChooser(MiniColors.Select(hex => ColorChooser.Ready(hex)).Prepend(("", L.T("Обычный цвет"), TintText(kind.Color))),
+            all.Children.Add(new ColorChooser(MiniColors.Select(hex => ColorChooser.Ready(hex)).Prepend(("", L.T("Обычный цвет"), usual)),
                 () => p.Color, hex => { p.Color = hex; MinisRepainted(); }) { Margin = new Thickness(0, 0, 0, 6) });
         }
         if (kind != null && alone)

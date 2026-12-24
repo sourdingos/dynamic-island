@@ -144,40 +144,6 @@ public partial class MainWindow
         if (changed) StartRendering();
     }
 
-    /// <summary>For a split second the island splits into red / green / blue, like a misaligned print.</summary>
-    private Views.ChromaticEffect? _chromatic;
-    private bool _chromaticTried;
-
-    private static bool PerfNoChromatic;
-
-    private void PlayChromatic(double px = 7)
-    {
-        if (Lite || PerfNoChromatic) return;
-        MakeChromatic();
-        if (_chromatic == null || IslandBody.ActualWidth < 10) return;
-
-        double peak = px / Math.Max(200, IslandBody.ActualWidth);
-        IslandBody.Effect = _chromatic;
-        var anim = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(peak, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(45)), new CubicEase { EasingMode = EasingMode.EaseOut }));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(-peak * 0.35, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120)), new SineEase()));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(230)), new CubicEase { EasingMode = EasingMode.EaseOut }));
-        anim.Completed += (_, _) => { if (IslandBody.Effect == _chromatic) IslandBody.Effect = null; }; // back to crisp
-        _chromatic.BeginAnimation(Views.ChromaticEffect.AmountProperty, anim);
-    }
-
-    /// <summary>The effect itself, once: its shader is compiled (own: soon after the start, not as the island opens for the first time).</summary>
-    private void MakeChromatic()
-    {
-        if (_chromaticTried) return;
-        _chromaticTried = true;
-        _chromatic = Views.ChromaticEffect.TryCreate();
-        // WPF leaves two kernel events behind each time a ps_2_0 shader comes back onto its render thread (its
-        // software stand-in is made again; the lens's ps_3_0 has none): taken off after every opening and notice,
-        // that was ~2 handles a time for good. A second user that is never drawn keeps it there.
-        if (_chromatic != null) Root.Children.Add(new System.Windows.Controls.Border { Visibility = Visibility.Collapsed, Effect = Views.ChromaticEffect.TryCreate() });
-    }
-
     /// <summary>A soft coloured flash around the island when something happens.</summary>
     private void PulseGlow(Color color)
     {
@@ -591,6 +557,15 @@ public partial class MainWindow
     private void Reveal(FrameworkElement el, double fromScale = 0.94, double slideX = 0, int delayMs = 0, Action? there = null)
     {
         el.Visibility = Visibility.Visible;
+        el.Effect = null;
+        if (Services.Motion.Reduced)   // (own) no motion: it is simply there
+        {
+            el.BeginAnimation(OpacityProperty, null);
+            el.Opacity = 1;
+            el.RenderTransform = Transform.Identity;
+            there?.Invoke();
+            return;
+        }
         var st = new ScaleTransform(fromScale, fromScale);
         var tt = new TranslateTransform(slideX, 0);
         el.RenderTransformOrigin = new Point(0.5, 0);
@@ -615,8 +590,7 @@ public partial class MainWindow
             BeginTime = begin,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         });
-
-        el.Effect = null;   // (it used to come out of a blur as well: over a whole page that was a third of the time each frame has)
+        // (it used to come out of a blur as well: over a whole page that was a third of the time each frame has)
     }
 
     /// <summary>The press lets go: the island springs back to full size.</summary>
@@ -664,7 +638,7 @@ public partial class MainWindow
     private void StopContent(FrameworkElement el, double opacity)
     {
         if (_content.Remove(el, out var m) && m.Blur != null && el.Effect == m.Blur) el.Effect = null;
-        if (el == ExpandedView) LetOpenViewGo();
+        if (el == ExpandedView && opacity <= 0) LetOpenViewGo();   // (shown, it is kept till the outline is there: RenderFrame)
         var st = MorphScale(el);
         el.BeginAnimation(OpacityProperty, null);
         st.BeginAnimation(ScaleTransform.ScaleXProperty, null);
@@ -701,7 +675,7 @@ public partial class MainWindow
         {
             _openWarm = false;
             ExpandedView.IsHitTestVisible = true;
-            if (!Services.Motion.Reduced) KeepOpenView();
+            KeepOpenView();
         }
         el.Visibility = Visibility.Visible;
         if (Services.Motion.Reduced) { StopContent(el, 1); return; }
@@ -743,7 +717,7 @@ public partial class MainWindow
         foreach (var m in arrived)
         {
             _content.Remove(m.View);
-            if (m.View == ExpandedView) LetOpenViewGo();   // there: drawn as it is again
+            if (m.View == ExpandedView && m.Opacity.Target <= 0) LetOpenViewGo();   // (come, it is let go once the outline is there too: RenderFrame)
             if (m.Blur != null && m.View.Effect == m.Blur) m.View.Effect = null;
             if (m.Opacity.Target <= 0) m.Gone?.Invoke();
         }

@@ -174,7 +174,7 @@ public partial class MainWindow
         SetMode(Mode.Compact);
         await Task.Delay(600);
 
-        // the colour split, caught mid-way through opening
+        // caught mid-way through opening
         TabHome.IsChecked = true;
         Expand();
         await Task.Delay(55);

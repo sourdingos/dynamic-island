@@ -137,7 +137,12 @@ public partial class MainWindow
 
         _keyTimer.Stop();
         _keyTimer.Start();
-        if (again) { _keyPill.BeginAnimation(OpacityProperty, null); _keyPill.Opacity = 1; return; }
+        if (again || Services.Motion.Reduced)
+        {
+            _keyPill.BeginAnimation(OpacityProperty, null); _keyPill.Opacity = 1;
+            if (Services.Motion.Reduced) StandStill((ScaleTransform)_keyPill.RenderTransform);
+            return;
+        }
         _keyPill.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(140)));
         var pop = new DoubleAnimation(0.85, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = new BackEase { Amplitude = 0.4, EasingMode = EasingMode.EaseOut } };
         ((ScaleTransform)_keyPill.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty, pop);

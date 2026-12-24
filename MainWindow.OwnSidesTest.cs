@@ -274,6 +274,29 @@ public partial class MainWindow
         foreach (var (name, picture, solid) in icons)
             if (solid) check($"{name}: its icon covers {Full(picture, "fill") * 100:0} % of the circle (before {Full(picture, "icon") * 100:0} %)", Full(picture, "fill") > 0.98);
 
+        // the colour chosen for an icon is the icon's, also of one with a colour of its own; and on a circle of its own colour an icon can still be seen
+        Color[] IconColours(string id, string color, string back)
+        {
+            var v = MakeMini(new MiniPart { Id = id, Look = "icon", Color = color, Back = back }, 36, alone: true)!.View;
+            v.Resources["SidePlate"] = Brushes.Black; v.Resources["GlassRim"] = Brushes.Black;
+            v.Measure(new Size(36, 36)); v.Arrange(new Rect(0, 0, 36, 36)); v.UpdateLayout();
+            var b = new RenderTargetBitmap(144, 144, 384, 384, PixelFormats.Pbgra32);
+            b.Render(v);
+            var px = new byte[144 * 144 * 4];
+            b.CopyPixels(px, 144 * 4, 0);
+            var found = new Dictionary<Color, int>();
+            for (int y = 40; y < 104; y++)
+                for (int x = 40; x < 104; x++) { int i = (y * 144 + x) * 4; var c = Color.FromRgb(px[i + 2], px[i + 1], px[i]); found[c] = found.GetValueOrDefault(c) + 1; }
+            return [.. found.Where(f => f.Value > 25).OrderByDescending(f => f.Value).Select(f => f.Key)];
+        }
+        Color red = Theme.Parse("#FF453A")!.Value, sky = Theme.Parse("#64D2FF")!.Value;
+        foreach (var id in new[] { "shutdown", "restart", "tab:TabFun", "play", "todo", "mic" })
+        {
+            Color[] usual = IconColours(id, "", ""), chosen = IconColours(id, "#64D2FF", ""), on = IconColours(id, "", "#FF453A"), both = IconColours(id, "#64D2FF", "#FF453A"), same = IconColours(id, "#FF453A", "#FF453A");
+            check($"{id}: usual {string.Join(" ", usual.Take(2))}; sky chosen {string.Join(" ", chosen.Take(2))}; on red {string.Join(" ", on.Take(2))}; sky on red {string.Join(" ", both.Take(2))}; red on red {string.Join(" ", same.Take(2))}",
+                (id == "play" || chosen.Contains(sky) && !usual.Contains(sky) && both.Contains(sky)) && on.Contains(red) && on.Length > 1 && same.Length > 1);
+        }
+
         // a program put beside the capsule comes like that; its settings
         _settings.Parts = new MiniParts { Right = [new() { Id = OpenPart + "https://ya.ru" }, new() { Id = OpenPart + "https://github.com", Back = "#BF5AF2" }, new() { Id = "cpu", Look = "num" }] };
         BuildMinis();

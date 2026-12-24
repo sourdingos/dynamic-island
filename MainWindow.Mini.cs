@@ -141,7 +141,8 @@ public partial class MainWindow
     {
         if (KindOf(p) is not { } kind) return null;
         string look = kind.AllLooks.Contains(p.Look) ? p.Look : kind.UsualLook(alone);
-        var view = new MiniView(look, size, alone, Theme.Parse(p.Color.Length > 0 ? p.Color : kind.Color) ?? Colors.White) { Back = p.Back, Room = kind.Room, Press = kind.Press, Wheel = kind.Wheel };
+        var chosen = Theme.Parse(p.Color);
+        var view = new MiniView(look, size, alone, chosen ?? Theme.Parse(kind.Color) ?? Colors.White) { Chosen = chosen, Back = p.Back, Room = kind.Room, Press = kind.Press, Wheel = kind.Wheel };
         System.Windows.Automation.AutomationProperties.SetName(view, kind.Name);
         if (kind.Press != null) view.Cursor = System.Windows.Input.Cursors.Hand;
         var made = new Mini(p, kind, view);

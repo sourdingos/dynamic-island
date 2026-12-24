@@ -111,6 +111,7 @@ public partial class MainWindow
 
     private static void Squeeze(FrameworkElement e)
     {
+        if (Motion.Reduced) return;
         var s = new ScaleTransform(1, 1);
         e.RenderTransformOrigin = new Point(0.5, 0.5);
         e.RenderTransform = s;

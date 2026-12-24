@@ -181,8 +181,8 @@ public sealed class Settings
     public int LiquidStrength { get; set; } = 60;
     /// <summary>Which creature lives in the pill (see CharacterView.All).</summary>
     public string Character { get; set; } = "eyes";
-    /// <summary>Edge reaches for the cursor, breathes with music, glows on events.</summary>
-    public bool Reactive { get; set; } = true;
+    /// <summary>Edge reaches for the cursor, breathes with music, glows on events (own: off as it comes, since own.9).</summary>
+    public bool Reactive { get; set; }
     /// <summary>The edge moves with the music (drips with the waves, a swell with live response); off = only touches move it.</summary>
     public bool MusicWaves { get; set; } = true;
 
@@ -236,8 +236,8 @@ public sealed class Settings
     public int Roundness { get; set; } = 100;
     /// <summary>How solid the folded island is while the cursor is away, 30 … 100 percent.</summary>
     public int IdleOpacity { get; set; } = 100;
-    /// <summary>The shadow under the island.</summary>
-    public bool ShowShadow { get; set; } = true;
+    /// <summary>The shadow under the island (own: off as it comes, since own.9).</summary>
+    public bool ShowShadow { get; set; }
     /// <summary>A ☰ button in the open island's header for the island's menu (besides the right click).</summary>
     public bool MenuButton { get; set; }
     /// <summary>The New Year garland round the folded pill: "", "lights", "tinsel", "bulbs" or "stars".</summary>
@@ -329,7 +329,7 @@ public sealed class Settings
     public Dictionary<string, string> LikedLinks { get; set; } = [];
     /// <summary>Liked tracks that played in the island's own player: played there again.</summary>
     public List<string> LikedHere { get; set; } = [];
-    /// <summary>Light graphics for weak PCs: no frosted glass, glow, colour split or bulge. Null = decide by the hardware.</summary>
+    /// <summary>Light graphics for weak PCs: no frosted glass, glow or bulge. Null = decide by the hardware.</summary>
     public bool? LiteGraphics { get; set; }
     /// <summary>
     /// The island's window: "composed" (Windows puts it together from what the graphics card drew; only where the
@@ -356,16 +356,16 @@ public sealed class Settings
     public string Aura { get; set; } = "aurora";
     /// <summary>Panels land with a small springy hop (before 2.5: now <see cref="MotionLevel"/>, which it sets when that's not chosen).</summary>
     public bool Bouncy { get; set; } = true;
-    /// <summary>The island's motion: "off" (least, as with Windows' animations off), "calm" (no bounce, no wobble), "full"; null: from <see cref="Bouncy"/>.</summary>
-    public string? MotionLevel { get; set; }
+    /// <summary>The island's motion: "off" (least, as with Windows' animations off; own: this is how it comes, since own.9), "calm" (no bounce, no wobble), "full"; null: from <see cref="Bouncy"/>.</summary>
+    public string? MotionLevel { get; set; } = "off";
     /// <summary>Before own.8, a switch: now <see cref="AnimationSpeed"/>.</summary>
     public bool FastAnimations { get; set; }
     /// <summary>(own) How fast the island opens, folds and goes from page to page, in percent of its usual pace.</summary>
     public int AnimationSpeed { get; set; } = 100;
     /// <summary>(own) How far springs go past their goal, in percent of how they were made (0: straight there). For "full" motion.</summary>
     public int AnimationBounce { get; set; } = 100;
-    /// <summary>(own) How many times a second what lives on the folded capsule is drawn: 30, 60, 1000 (as the screen does); 0: 10–15, as it always was.</summary>
-    public int CapsuleFps { get; set; }
+    /// <summary>(own) How many times a second what lives on the folded capsule is drawn: 30 (as it comes, since own.9), 60, 1000 (as the screen does); 0: 10–15, as it was before.</summary>
+    public int CapsuleFps { get; set; } = 30;
     /// <summary>Header: "hover" = page dots that turn into icons under the cursor, "always" = icons.</summary>
     public string TabIcons { get; set; } = "hover";
     public int Version { get; set; }
@@ -674,7 +674,7 @@ public sealed class Settings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DynamicIsland", "settings.json");
 
-    private const int CurrentVersion = 3, CurrentOwn = 8;
+    private const int CurrentVersion = 3, CurrentOwn = 9;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
@@ -738,6 +738,14 @@ public sealed class Settings
             YieldToCursor = false;
         }
         if (OwnVersion < 8 && FastAnimations) AnimationSpeed = 130;   // the switch «Быстрая» is a slider now
+        if (OwnVersion < 9)
+        {
+            // light and calm: these four over whatever the file holds, and nothing else of it
+            ShowShadow = false;
+            CapsuleFps = 30;
+            MotionLevel = "off";
+            Reactive = false;
+        }
         OwnVersion = CurrentOwn;
         AnimationSpeed = Math.Clamp(AnimationSpeed, 50, 250);
         AnimationBounce = Math.Clamp(AnimationBounce, 0, 100);

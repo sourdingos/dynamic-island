@@ -82,6 +82,7 @@ public partial class MainWindow
             if (only == "beat") await OwnBeatAsync(Check);   // a piece of "pace"
             if (only is "" or "shadow") await SameShadowAsync(folder, Check);
             if (only == "moves") await OwnMovesAsync(folder, Check);
+            if (only.StartsWith("frames")) await OwnFramesAsync(folder, only, Check);   // time stands from there on: by itself
             if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
             if (only == "rooms") await OwnRoomsAsync(folder, Check);
             if (only is "" or "covers") await OwnCoversAsync(folder, Check);

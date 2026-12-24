@@ -95,7 +95,7 @@
       </Border.ContextMenu>
 
       <Grid x:Name="IslandBody">
-      <!-- body: tint + rim light (the colour-split effect plays on this grid when the island opens) -->
+      <!-- body: tint + rim light -->
       <!-- on a Canvas: the outline may bulge outside the box (reach, ears) without being clipped -->
       <Canvas x:Name="BackLayers" IsHitTestVisible="False">
         <!-- frosted glass: what's behind the island, blurred, clipped to its shape -->

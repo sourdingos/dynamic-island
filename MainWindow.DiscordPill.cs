@@ -92,6 +92,7 @@ public partial class MainWindow
         var fade = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 200 : 160));
         if (!show) fade.Completed += (_, _) => { if (!_callShown) _callPill.Visibility = Visibility.Collapsed; };
         _callPill.BeginAnimation(OpacityProperty, fade);
+        if (Services.Motion.Reduced) { StandStill((ScaleTransform)_callPill.RenderTransform); return; }
         var pop = new DoubleAnimation(show ? 1 : 0.7, TimeSpan.FromMilliseconds(show ? 380 : 160))
         { EasingFunction = show ? new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } : null };
         ((ScaleTransform)_callPill.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty, pop);

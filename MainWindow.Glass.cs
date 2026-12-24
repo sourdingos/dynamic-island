@@ -391,7 +391,7 @@ public partial class MainWindow
     /// </summary>
     private bool PrecaptureFrost(Size coming)
     {
-        if (ClearGlass) return true;   // nothing to take: what is behind shows by itself
+        if (ClearGlass && !ClearBlur) return true;   // nothing to take: what is behind shows by itself
         if (!IslandGlass || Lite || !FrostCanGrab || _hidden || _fullscreenHidden || _gameFront || !IsLoaded || !Island.IsVisible || _dragging || _posActive) return false;
         double iw = Math.Max(coming.Width, Island.ActualWidth), ih = Math.Max(coming.Height, Island.ActualHeight);
         if (_frostCovers && iw / 2 + FrostMargin <= _frostHalf + 0.5 && ih + FrostMargin + DripRoom <= _frostHeight + 0.5) return true;   // already big enough
@@ -576,7 +576,8 @@ public partial class MainWindow
         ShadowHost.Height = Math.Max(1, Island.Height);
         FollowShadow(g, width, Island.Height);
         _outlineNow = g;
-        FrostHost.Clip = ClearBlur ? _platesClip : g;
+        if (!ClearBlur) FrostHost.Clip = g;
+        if (_platesWatched) ClipToPlates();
         PhotoHost.Clip = g;
         Season.Clip = g;
         Season.Outline = g;
@@ -736,6 +737,7 @@ public partial class MainWindow
     private void ShowTabIcons(bool show, bool animate)
     {
         if (_iconsShown == show && animate) return;
+        animate &= !Services.Motion.Reduced;
         _iconsShown = show;
         TabStrip.IsHitTestVisible = show;
         TabStrip.Opacity = 1;
@@ -924,7 +926,6 @@ public partial class MainWindow
     {
         SetPlacement((string)((FrameworkElement)sender).Tag);
         RefreshLookControls();
-        PlayChromatic(5);
     }
 
     private void Glass_Click(object sender, RoutedEventArgs e)

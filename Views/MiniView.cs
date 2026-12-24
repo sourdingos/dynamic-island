@@ -53,6 +53,8 @@ public sealed class MiniView : FrameworkElement
     }
 
     public Color Tint { get; }
+    /// <summary>The colour the user has chosen for its icon, if any (it is the Tint then as well).</summary>
+    public Color? Chosen { get; init; }
     /// <summary>The circle's own colour: #RRGGBB, "icon" (the main one of its picture) or "" (the capsule's).</summary>
     public string Back { get; init; } = "";
     private Color? BackColor => !_alone ? null : Back == "icon" ? _face.Picture is BitmapSource icon ? IconArt.Behind(IconArt.Of(icon)) : null : Theme.Parse(Back);
@@ -146,7 +148,7 @@ public sealed class MiniView : FrameworkElement
         }
         else if (lit) dc.DrawRoundedRectangle(Solid(Tint), null, all, h / 2, h / 2);
 
-        var ink = lit ? Brushes.White : back is { } on ? Solid(IconArt.InkOn(on)) : _face.Dim ? Of(QuietProperty) : Of(InkProperty);
+        var ink = lit ? WallpaperLayout.Contrast(1, WallpaperLayout.Luminance(Tint)) >= 1.5 ? Brushes.White : Solid(IconArt.InkOn(Tint)) : back is { } on ? Solid(IconArt.InkOn(on)) : _face.Dim ? Of(QuietProperty) : Of(InkProperty);
         var mid = new Point(w / 2, h / 2);
         switch (_look)
         {
@@ -164,8 +166,17 @@ public sealed class MiniView : FrameworkElement
         }
     }
 
-    /// <summary>An icon that lights up is of the text's colour until it does; one that only shows something has its own.</summary>
-    private Brush IconInk(Brush ink) => _face.On && _look is "icon" or "name" || _face.Dim ? ink : _face.Ink is { } own ? Solid(own) : ink;
+    /// <summary>
+    /// An icon that lights up is of the text's colour until it does; one that only shows something has its own. A chosen one comes
+    /// before both, unless it can't be told from the circle; and an icon's own might not be told from a circle of another colour.
+    /// </summary>
+    private Brush IconInk(Brush ink)
+    {
+        if (_face.On && _look is "icon" or "name" || _face.Dim) return ink;
+        var back = BackColor;
+        if (Chosen is { } chosen && (back is not { } on || IconArt.Reads(chosen, on))) return Solid(chosen);
+        return back == null && _face.Ink is { } own ? Solid(own) : ink;
+    }
 
     private void DrawIcon(DrawingContext dc, Point mid, double size, Brush ink)
     {

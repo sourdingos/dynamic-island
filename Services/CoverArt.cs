@@ -18,7 +18,10 @@ public static class CoverArt
     private const int Kept = 120;
     private static readonly Dictionary<string, (BitmapSource? Picture, long Used)> Cache = [];
 
-    /// <summary>The picture comes into this place when it is read; what stands under it is seen till then, and if there is none.</summary>
+    /// <summary>
+    /// The picture comes into this place when it is read; what stands under it is seen till then, and if there is none. Where it is
+    /// there in another size already (a tile is being made larger), that one stands in, and this one is read only once the size stays.
+    /// </summary>
     public static void Show(Image place, string file, double width)
     {
         if (file.Length == 0) return;
@@ -27,14 +30,38 @@ public static class CoverArt
         var key = file + "|" + px;
         place.Tag = key;
         if (Cache.TryGetValue(key, out var had)) { Cache[key] = (had.Picture, Environment.TickCount64); place.Source = had.Picture; return; }
-        _ = Task.Run(() => Read(file, px)).ContinueWith(t => place.Dispatcher.BeginInvoke(() =>
+        var other = OfAnotherSize(file, px);
+        place.Source = other;
+        _ = ReadFor(place, file, px, key, other);
+    }
+
+    private static async Task ReadFor(Image place, string file, int px, string key, BitmapSource? stoodIn)
+    {
+        if (stoodIn != null && stoodIn.PixelWidth * 2 >= px)
         {
-            Cache[key] = (t.Result, Environment.TickCount64);
-            if (Cache.Count > Kept) foreach (var old in Cache.OrderBy(c => c.Value.Used).Take(Kept / 4).Select(c => c.Key).ToList()) Cache.Remove(old);
-            if (place.Tag as string != key || t.Result == null) return;
-            place.Source = t.Result;
-            if (!Motion.Reduced) place.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
-        }));
+            await Task.Delay(150);
+            if (place.Tag as string != key) return;
+            if (!place.IsLoaded) { place.Source = null; return; }   // the next size has taken its place; should it come back, it asks again
+        }
+        var read = await Task.Run(() => Read(file, px));
+        Cache[key] = (read, Environment.TickCount64);
+        if (Cache.Count > Kept) foreach (var old in Cache.OrderBy(c => c.Value.Used).Take(Kept / 4).Select(c => c.Key).ToList()) Cache.Remove(old);
+        if (place.Tag as string != key || read == null) return;
+        place.Source = read;
+        if (stoodIn == null && !Motion.Reduced) place.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+    }
+
+    /// <summary>The same picture as it was read for another place: the smallest of those large enough, else the largest.</summary>
+    internal static BitmapSource? OfAnotherSize(string file, int px)
+    {
+        BitmapSource? best = null;
+        foreach (var (key, (picture, _)) in Cache)
+        {
+            if (picture == null || !key.StartsWith(file, StringComparison.Ordinal) || key.Length <= file.Length || key[file.Length] != '|') continue;
+            int wide = picture.PixelWidth;
+            if (best == null || (best.PixelWidth < px ? wide > best.PixelWidth : wide >= px && wide < best.PixelWidth)) best = picture;
+        }
+        return best;
     }
 
     private static BitmapSource? Read(string file, int width)

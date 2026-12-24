@@ -25,6 +25,14 @@ public partial class MainWindow
         return e;
     }
 
+    /// <summary>(own) No motion: what would grow and spring is at its size, whatever moved it before.</summary>
+    private static void StandStill(ScaleTransform s)
+    {
+        s.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        s.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        s.ScaleX = s.ScaleY = 1;
+    }
+
     // ---------------------------------------------------------------- the page that is left
 
     private FrameworkElement? _shownPage;

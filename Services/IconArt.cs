@@ -65,6 +65,9 @@ public static class IconArt
         return v >= 0.4 ? ColorTools.FromHsv(h, s * 0.75, 0.26) : ColorTools.FromHsv(h, s * 0.22, 0.95);
     }
 
+    /// <summary>One colour can be told from the other lying under it.</summary>
+    public static bool Reads(Color ink, Color plate) => WallpaperLayout.Contrast(WallpaperLayout.Luminance(ink), WallpaperLayout.Luminance(plate)) >= 1.25;
+
     /// <summary>White or near-black, whichever reads on this colour.</summary>
     public static Color InkOn(Color plate) => WallpaperLayout.Contrast(1, WallpaperLayout.Luminance(plate)) >= 2.6 ? Colors.White : Color.FromRgb(0x1C, 0x1C, 0x1E);
 }
