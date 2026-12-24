@@ -108,14 +108,15 @@ public partial class MainWindow
         return news;
     }
 
-    /// <returns>how many chapters more there are to read than was known</returns>
+    /// <returns>how many chapters have come out since it was last asked about (that are not read yet)</returns>
     private async Task<int> AskAbout(Manga m, MangaFound? anew, CancellationToken stop)
     {
         double before = Math.Max(m.Newest, m.Read);
+        bool known = m.Checked != null;   // asked about for the first time: what it has isn't news
         List<string> languages = [.. _settings.MangaLanguages], off = [.. _settings.MangaOff];
         bool look = m.Looked is not { } last || DateTime.Now - last >= _mangaAsking.GetValueOrDefault(m.Id);
         var c = await Task.Run(() => Catalogues.CheckAsync(m, languages, look, stop, off));   // a page read whole is not for the island's own thread
-        if (look && c.Silent.Count == 0) m.Looked = DateTime.Now;
+        if (look && c.Asked.Count > 0) m.Looked = DateTime.Now;   // (one that didn't answer is asked again anyway)
         // whether it is over: a catalogue's word is worth more than MangaUpdates', which means that it is translated to the end
         if (c.More is { } more) Mangas.Learn(m, anew is { Stage.Length: > 0 } ? more with { Stage = "", Chapters = 0 } : more);
         if (anew != null) Mangas.Learn(m, anew);
@@ -124,7 +125,7 @@ public partial class MainWindow
         if (c.Asked.Count > 0) m.Checked = DateTime.Now;
         _mangaSilent = [.. _mangaSilent.Union(c.Silent)];
         Mangas.Changed();
-        return m.Fresh == 0 ? 0 : Math.Max(0, (int)(Math.Floor(m.Newest) - Math.Floor(before)));
+        return m.Fresh == 0 || !known ? 0 : Math.Max(0, (int)(Math.Floor(m.Newest) - Math.Floor(before)));
     }
 
     /// <summary>The check has gone a step on: the line over the shelf, and this title where it stands.</summary>

@@ -316,7 +316,10 @@ public sealed class MangaSources : IDisposable
     /// <summary>Its chapters are all named; the newest is the one with the largest number.</summary>
     private async Task<MangaNews?> LibNewest(string slug, bool novel, CancellationToken stop)
     {
-        var all = Each(await LibAsk($"/api/manga/{Uri.EscapeDataString(slug)}/chapters", novel, stop), "data").ToList();
+        JsonElement said;
+        try { said = await LibAsk($"/api/manga/{Uri.EscapeDataString(slug)}/chapters", novel, stop); }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or (HttpStatusCode)419) { return null; }   // taken down, or for those who have signed in: it has answered all the same
+        var all = Each(said, "data").ToList();
         // (a notice of the translators' is sometimes put there as "chapter 999")
         if (PageChapters.Top(all.Select(c => D(c, "number"))) is not { } n) return null;
         var best = all.Find(c => D(c, "number") == n);
@@ -373,7 +376,7 @@ public sealed class MangaSources : IDisposable
             !On("MangaUpdates") ? Task.CompletedTask : Try("MangaUpdates", async () =>
             {
                 if (mu.Length == 0) lock (news) more.Ids["mu"] = "-";
-                if (mu.Length == 0 && await FindOnMu(m, stop) is { } it) lock (news) more.Ids["mu"] = mu = it;
+                if (mu.Length == 0 && await FindOnMu(m, m.Year > 0 ? m.Year : more.Year, stop) is { } it) lock (news) more.Ids["mu"] = mu = it;
                 if (mu is "-" or "") return;
                 var (n, over, original) = await MuNewest(mu, stop);
                 lock (news)
@@ -418,6 +421,10 @@ public sealed class MangaSources : IDisposable
         return all;
     }
 
+    /// <summary>Which of these is the title: one with a number they share, else by its name and kind; of namesakes the nearest in its year, and one that is years away is another title.</summary>
+    private static MangaFound? Pick(Manga m, int year, List<MangaFound> found) =>
+        found.Find(f => MangaMatch.SameIds(m.Ids, f.Ids) == true) ?? found.Where(f => Is(m, f) && MangaMatch.Years(year, f.Year) <= 4).MinBy(f => MangaMatch.Years(year, f.Year));
+
     private static bool Is(Manga m, MangaFound f) => MangaMatch.SameIds(m.Ids, f.Ids) is var same && (same == true || same == null && MangaMatch.OneKind(m.Kind, f.Kind) && m.Names.Prepend(m.Name).Any(n => MangaMatch.HasName(f, n)));
 
     /// <summary>Its names a foreign catalogue may know: in Latin letters first, no more than two.</summary>
@@ -429,27 +436,28 @@ public sealed class MangaSources : IDisposable
 
     private async Task<MangaFound?> FindOnDex(Manga m, CancellationToken stop)
     {
-        foreach (var name in ToAsk(m))
-            if ((await DexSearch(name, 8, stop)).FirstOrDefault(f => Is(m, f)) is { } found) return found;
+        foreach (var name in ToAsk(m)) if (Pick(m, m.Year, await DexSearch(name, 8, stop)) is { } found) return found;
         return null;
     }
 
-    /// <summary>It knows Russian names too: the name on the shelf is asked for first. Of namesakes the one of that year; one that is years away is another title.</summary>
+    /// <summary>It knows Russian names too: the name on the shelf is asked for first.</summary>
     private async Task<MangaFound?> FindOnLib(Manga m, int year, bool novel, CancellationToken stop)
     {
-        int Years(MangaFound f) => year == 0 || f.Year == 0 ? 0 : Math.Abs(year - f.Year);
-        foreach (var name in ToAsk(m).Prepend(m.Name).Distinct().Take(2))
-            if ((await LibSearch(name, novel, stop)).Where(f => Is(m, f) && Years(f) <= 4).MinBy(Years) is { } found) return found;
+        foreach (var name in ToAsk(m).Prepend(m.Name).Distinct().Take(2)) if (Pick(m, year, await LibSearch(name, novel, stop)) is { } found) return found;
         return null;
     }
 
-    private async Task<string?> FindOnMu(Manga m, CancellationToken stop)
+    private async Task<string?> FindOnMu(Manga m, int year, CancellationToken stop)
     {
         foreach (var name in ToAsk(m))
         {
             var a = await Json("https://api.mangaupdates.com/v1/series/search", JsonSerializer.Serialize(new { search = name, perpage = 8 }, Readable), stop);
-            foreach (var r in Each(a, "results"))
-                if (Is(m, new MangaFound { Name = S(r, "record", "title"), Names = [S(r, "hit_title")], Kind = S(r, "record", "type").Contains("novel", StringComparison.OrdinalIgnoreCase) ? "novel" : "" }) && S(r, "record", "series_id") is { Length: > 0 } id) return id;
+            var found = Each(a, "results").Where(r => S(r, "record", "series_id").Length > 0).Select(r => new MangaFound
+            {
+                Name = S(r, "record", "title"), Names = [S(r, "hit_title")], Kind = S(r, "record", "type").Contains("novel", StringComparison.OrdinalIgnoreCase) ? "novel" : "",
+                Year = int.TryParse(S(r, "record", "year"), out int y) ? y : 0, Ids = Ids(("mu", S(r, "record", "series_id"))),
+            }).ToList();
+            if (Pick(m, year, found) is { } it) return it.Ids["mu"];
         }
         return null;
     }

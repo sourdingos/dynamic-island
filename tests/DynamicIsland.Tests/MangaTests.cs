@@ -100,6 +100,10 @@ public class MangaTests
         Assert.Equal(2, MangaMatch.Together([[F("Orange", "manga", "mal", "1"), F("Orange", "manga", "mal", "2")]], "orange").Count);
         Assert.Equal(2, MangaMatch.Together([[F("Solo Leveling", "manhwa", "al", "1")], [F("Solo Leveling", "novel", "baka", "2")]], "solo").Count);
         Assert.Single(MangaMatch.Together([[F("Solo Leveling", "manhwa", "al", "1")], [F("solo  leveling!", "manhwa", "baka", "2")]], "solo"));
+        // one name, years apart: two titles; a year or two is how catalogues differ
+        MangaFound Y(int year, string site, string id) => new() { Name = "Berserk", Kind = "manga", Year = year, Ids = new() { [site] = id } };
+        var years = MangaMatch.Together([[Y(1989, "shiki", "2")], [Y(2016, "lib", "91"), Y(1990, "lib", "33")]], "berserk");
+        Assert.Equal((2, "33"), (years.Count, years.First(f => f.Year == 1989).Ids["lib"]));
         // the one just as it was typed stands first, wherever it was
         Assert.Equal("Monster", MangaMatch.Together([[F("Monster Musume", "", "al", "1"), F("Monster 8", "", "al", "2"), F("Monster", "", "al", "3")]], "monster")[0].Name);
     }

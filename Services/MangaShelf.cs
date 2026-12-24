@@ -131,7 +131,7 @@ public sealed class MangaShelf
     /// <summary>The one on the shelf that this is: by its number in any catalogue, else by its name.</summary>
     public Manga? Same(MangaFound f) =>
         Titles.FirstOrDefault(m => MangaMatch.SameIds(m.Ids, f.Ids) == true)
-        ?? Titles.FirstOrDefault(m => MangaMatch.SameIds(m.Ids, f.Ids) != false && MangaMatch.OneKind(m.Kind, f.Kind) && m.Names.Prepend(m.Name).Any(n => MangaMatch.HasName(f, n)));
+        ?? Titles.FirstOrDefault(m => MangaMatch.SameIds(m.Ids, f.Ids) != false && MangaMatch.OneKind(m.Kind, f.Kind) && MangaMatch.Years(m.Year, f.Year) <= 3 && m.Names.Prepend(m.Name).Any(n => MangaMatch.HasName(f, n)));
 
     /// <summary>Put on the shelf, or, if it stands there, what was not known of it is added.</summary>
     public Manga Take(MangaFound f, string state)
@@ -218,6 +218,9 @@ public static class MangaMatch
         return differ ? false : null;
     }
 
+    /// <summary>How many years lie between them (0: it isn't known of one of them). Catalogues differ by a year or two; more than that is a namesake.</summary>
+    public static int Years(int a, int b) => a == 0 || b == 0 ? 0 : Math.Abs(a - b);
+
     /// <summary>A book and the manga after it have one name and are two titles.</summary>
     public static bool OneKind(string a, string b) => a.Length == 0 || b.Length == 0 || (a == "novel") == (b == "novel");
 
@@ -240,7 +243,7 @@ public static class MangaMatch
                 var f = list[i];
                 double weight = 1.0 / (i + 4);
                 int at = all.FindIndex(a => SameIds(a.F.Ids, f.Ids) == true);
-                if (at < 0) at = all.FindIndex(a => SameIds(a.F.Ids, f.Ids) != false && OneKind(a.F.Kind, f.Kind) && f.Names.Prepend(f.Name).Any(n => HasName(a.F, n)));
+                if (at < 0) at = all.FindIndex(a => SameIds(a.F.Ids, f.Ids) != false && OneKind(a.F.Kind, f.Kind) && Years(a.F.Year, f.Year) <= 3 && f.Names.Prepend(f.Name).Any(n => HasName(a.F, n)));
                 if (at < 0) all.Add((f, weight));
                 else all[at] = (Join(all[at].F, f), all[at].Weight + weight);
             }
