@@ -31,6 +31,9 @@ public class OwnShelfTests
         Assert.True(many.Wide >= 46 && many.Rows * many.Cols >= 12);
         Assert.True(MainWindow.ShelfLayout(544, 190, 5, 18) is { Rows: 1, Cols: 5, Named: true });
         Assert.True(MainWindow.ShelfLayout(257, 260, 5, 18) is { Rows: 2, Cols: 3, Named: true });
+        // the chapter was asked for under each: fewer of them then, but with it
+        Assert.True(MainWindow.ShelfLayout(257, 260, 12, 18) is { Named: false } && MainWindow.ShelfLayout(257, 260, 12, 18, must: true) is { Named: true, Rows: 2 });
+        Assert.False(MainWindow.ShelfLayout(548, 48, 40, 18, must: true).Named);
         // a low strip: one row, all along it, no names
         Assert.True(MainWindow.ShelfLayout(548, 48, 40, 18) is { Rows: 1, Cols: >= 11, Named: false });
     }

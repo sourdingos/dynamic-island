@@ -76,6 +76,8 @@ public partial class MainWindow
         NoClickOutside = false;
         Island.IsHitTestVisible = true;
         _games = new GameShelf(System.IO.Path.Combine(folder, "leave-games.json"));
+        // (it must fit a screen 768 high: nothing but these)
+        _settings.HomeActions = _settings.HomeMusic = _settings.HomeWeather = _settings.HomeApps = false;
         _settings.HomeWidgets = new() { ["month"] = "L", ["todo"] = "L", ["games"] = "M" };
         _settings.HomePlaces.Clear(); _settings.TileOrder[HomeKey] = ["ActionsGrid", "HomeMusic", "HomeWeather", "HomeApps", "w:month", "w:todo", "w:games"];
         BuildHome();
@@ -87,13 +89,11 @@ public partial class MainWindow
             await Task.Delay(1200);
             if (_mode != Mode.Expanded) { Expand(); await Task.Delay(900); }
         }
-        _games.Games.Add(new Game { Name = "Лунный дозор", Exe = @"C:\demo\g.exe", Before = 400, Last = DateTime.Now });
-        TickHome();
         var tile = () => (FrameworkElement)_homeWidgets["games"].Tile;
         foreach (var (what, to) in new (string, Func<Point, Point>?)[] { ("the hand stays", null), ("it goes on trembling", p => p with { X = p.X + 9, Y = p.Y + 4 }), ("it comes up to the page", p => p with { Y = 150 }), ("it goes away", p => p with { Y = p.Y + 260 }) })
         {
             await Home();
-            var at = MiddleOf(tile());
+            var at = MiddleOf(tile()) + new Vector(0, tile().ActualHeight * 0.3);
             await GlideTo(at, 200);
             await Task.Delay(150);
             double high = Island.ActualHeight;
@@ -107,7 +107,10 @@ public partial class MainWindow
             check($"a click low on Home ({at.Y:0} px down; the island {high:0} → {Island.ActualHeight:0} px), {what}: {_mode}, {(TabFun.IsChecked == true ? "its page" : "another page")}", TabFun.IsChecked == true && open == (what != "it goes away"));
         }
         // a row of the widget opens the game's card, and nothing keeps the island open after that
+        _games.Games.Add(new Game { Name = "Лунный дозор", Exe = @"C:\demo\g.exe", Before = 400, Last = DateTime.Now });
         await Home();
+        TickHome();
+        await Task.Delay(300);
         var name = FindAll<System.Windows.Controls.TextBlock>(tile()).First(t => t.Text == "Лунный дозор");
         await GlideTo(MiddleOf(name), 200);
         await Task.Delay(150);
@@ -115,8 +118,9 @@ public partial class MainWindow
         await Task.Delay(900);
         Keyboard.ClearFocus();
         bool card = _mode == Mode.Expanded && TabFun.IsChecked == true && _funView == _games.Games[0].Id;
-        await GlideTo(new Point(80, 760), 400);
+        await GlideTo(new Point(40, 740), 400);
         await Task.Delay(1500);
+        _settings.HomeActions = _settings.HomeMusic = _settings.HomeWeather = _settings.HomeApps = true;
         check($"a click on a game's row: its card is open ({card}); the pointer gone, the island folds ({_mode})", card && _mode == Mode.Compact);
         SetMode(Mode.Compact);
         Native.SetCursorPos(60, 900);

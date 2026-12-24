@@ -58,15 +58,17 @@ public partial class MainWindow
     /// room best, with a preference for more of them. A name stands under them only where it can be read.
     /// </summary>
     /// <param name="under">the height a name takes; 0: none wanted</param>
-    internal static (int Rows, int Cols, double Wide, bool Named) ShelfLayout(double w, double h, int count, double under, double gap = 8)
+    /// <param name="must">words under the covers were asked for: they are left out only where there is no room for a single one</param>
+    internal static (int Rows, int Cols, double Wide, bool Named) ShelfLayout(double w, double h, int count, double under, bool must = false)
     {
-        const double ratio = CoverHeight / CoverWidth, readable = 58, good = 64;
+        const double ratio = CoverHeight / CoverWidth, readable = 58, good = 64, gap = 8;
         count = Math.Max(1, count);
         double alone = Math.Min(w, h / ratio), least = Math.Min(46, alone);
         (int, int, double, bool) best = (1, 1, alone, false);
         (int, double) top = default;
         foreach (bool named in under > 0 ? new[] { true, false } : [false])
         {
+            if (must && best.Item4) break;
             double worth = named || under == 0 ? 1 : 0.86;
             for (int rows = 1; rows <= Math.Min(count, 12); rows++)
             {
@@ -98,7 +100,7 @@ public partial class MainWindow
         {
             var o = FunOf(id);
             var all = FunTitles(id);
-            var (rows, cols, wide, named) = ShelfLayout(w, h, all.Count, o.Under == "none" ? 0 : 18);
+            var (rows, cols, wide, named) = ShelfLayout(w, h, all.Count, o.Under == "none" ? 0 : 18, must: o.Under == "time");
             var seen = all.Take(rows * cols).ToList();
             var key = o.Click + o.Under + string.Join("|", seen.Select(c => c.Id + c.Name + c.Cover + c.Badge + (o.Under == "time" ? c.Line : "") + c.Mark));
             if (key == last) return;
