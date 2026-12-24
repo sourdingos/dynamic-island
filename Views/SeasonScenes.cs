@@ -214,20 +214,43 @@ public sealed partial class SeasonView
     private readonly record struct Spot(Color Color, double Strength, double X, double Y, double Rx, double Ry);
 
     // Light flowing into light is worked out in a picture many times smaller and stretched over the island: smooth by itself, and
-    // far less to draw than the same in ellipses as large as the island, one see-through over another
+    // far less to draw than the same in ellipses as large as the island, one see-through over another.
+    // The folded look and the open one have one each, for as long as the scene is the same. What is written into it reaches the screen with
+    // the next frame sent there; a new one for every size on the way, laid aside before its frame was off, was seen empty: the scene went
+    // out for a moment. With the same one the picture before stands there at worst.
+    private readonly WriteableBitmap?[] _smalls = new WriteableBitmap?[2];
+    private readonly int[][] _smallsPoints = [[], []];
     private WriteableBitmap? _small;
     private int[] _smallPoints = [];
+
+    /// <summary>
+    /// How large the open island usually is: the small picture has points for that from the start, whatever size it is at the moment.
+    /// None (a preview, which never changes its size): only as many as it needs.
+    /// </summary>
+    public Size Usual { get; set; }
+
+#if DEBUG
+    internal static bool SmallAnew;   // a new one for every size, as it was: to compare
+#endif
 
     /// <summary>The small picture, empty, for an island of this size: so many points across and down.</summary>
     private (int W, int H) Small(double w, double h, double grain)
     {
-        int pw = Math.Max(2, (int)Math.Ceiling(w / grain) + 1), ph = Math.Max(2, (int)Math.Ceiling(h / grain) + 1);
-        if (_small == null || _small.PixelWidth != pw || _small.PixelHeight != ph)
+        int look = Compact ? 0 : 1;
+        var usual = Compact ? new Size(Math.Min(240, Usual.Width), Math.Min(40, Usual.Height)) : Usual;
+#if DEBUG
+        if (SmallAnew) (usual, look) = (default, 0);
+#endif
+        int pw = Math.Max(2, (int)Math.Ceiling(Math.Max(w, usual.Width) / grain) + 1), ph = Math.Max(2, (int)Math.Ceiling(Math.Max(h, usual.Height) / grain) + 1);
+        _small = _smalls[look];
+        if (_small != null && usual.Width > 0)
         {
-            _small = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32, null);
-            _smallPoints = new int[pw * ph];
+            if (pw <= _small.PixelWidth && ph <= _small.PixelHeight) (pw, ph) = (_small.PixelWidth, _small.PixelHeight);   // it has enough
+            else (pw, ph) = (Math.Max(_small.PixelWidth, (pw + 15) / 16 * 16), Math.Max(_small.PixelHeight, (ph + 15) / 16 * 16));   // an island larger than usual: in steps
         }
-        else Array.Clear(_smallPoints);
+        if (_small == null || _small.PixelWidth != pw || _small.PixelHeight != ph) _smalls[look] = _small = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32, null);
+        if (_smallsPoints[look].Length != pw * ph) _smallsPoints[look] = new int[pw * ph]; else Array.Clear(_smallsPoints[look]);
+        _smallPoints = _smallsPoints[look];
         return (pw, ph);
     }
 

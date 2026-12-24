@@ -60,6 +60,7 @@ public sealed partial class SeasonView : FrameworkElement
     {
         _bits.Clear();
         _motes = [];
+        Array.Clear(_smalls);   // another scene, another grain
         _t = 0;
         int n = _kind switch { "winter" => 46, "spring" => 18, "autumn" => 16, _ => 0 };
         for (int i = 0; i < n; i++) _bits.Add(NewBit(true));
@@ -140,12 +141,14 @@ public sealed partial class SeasonView : FrameworkElement
     /// <summary>How many times it has been drawn: tests.</summary>
     internal int Pictures;
     internal bool Hollow;   // nothing of it is drawn, but its place is made anew as if it were
+    internal static Action? Drawn;
 #endif
 
     protected override void OnRender(DrawingContext dc)
     {
 #if DEBUG
         Pictures++;
+        Drawn?.Invoke();
         if (Hollow) { dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); return; }
 #endif
         double w = ActualWidth, h = ActualHeight;

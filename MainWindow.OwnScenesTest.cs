@@ -201,5 +201,140 @@ public partial class MainWindow
         check($"no background takes long to draw ({string.Join(", ", slow)})", slow.Count == 0);
         await Task.Delay(50);
     }
+
+    /// <summary>"blurcost": what a living background takes on the open island, with the plates blurred and without; which part of the work is whose.</summary>
+    private async Task OwnBlurCostAsync(string folder, Action<string, bool> check)
+    {
+        _settings.LiteGraphics = false;
+        Motion.TestSystemReduced = Motion.TestNoTransparency = false;
+        ApplyGlass();
+        FillShelves(folder, 14, 12);
+        _settings.HomeWidgets.Clear();
+        foreach (var (id, shape) in new[] { ("games", "M"), ("manga", "M"), ("todo", "M"), ("calendar", "S") }) _settings.HomeWidgets[id] = shape;
+        BuildHome();
+        _pinnedOpen = true;
+        TabHome.IsChecked = true;
+        Expand();
+        await Task.Delay(25000);   // the pages made ahead are done by then
+        var me = Process.GetCurrentProcess();
+        async Task Take(string what)
+        {
+            await Task.Delay(1500);
+            me.Refresh();
+            var was = me.TotalProcessorTime; var clock = Stopwatch.StartNew(); long drawn = Season.Pictures;
+            await Task.Delay(5000);
+            me.Refresh();
+            Log.Write($"own: blurcost, {what}: {((me.TotalProcessorTime - was).TotalMilliseconds / clock.Elapsed.TotalMilliseconds * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture)} % of a core, {((Season.Pictures - drawn) / clock.Elapsed.TotalSeconds).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} pictures of the background a second");
+        }
+        void Blur(int v) { SetLook("tiles.blur", v.ToString()); AtelierRefresh(all: true); }
+        await Take("plain");
+        foreach (var scene in new[] { "aurora", "rain" })
+        {
+            _settings.Backdrop = scene; ApplyScene();
+            Blur(0);
+            await Take(scene);
+            Season.Hollow = true;
+            await Take(scene + ", all round it but not itself");
+            ExpandedView.Visibility = System.Windows.Visibility.Hidden;
+            await Take(scene + ", neither it nor the page");
+            Season.Hollow = false;
+            await Take(scene + ", without the page");
+            ExpandedView.Visibility = System.Windows.Visibility.Visible;
+            var cut = Season.Clip;
+            Season.Clip = null;
+            await Take(scene + ", not cut to the outline");
+            Season.Clip = cut;
+            var body = IslandContent.Clip;
+            IslandContent.Clip = null;
+            await Take(scene + ", the page not cut");
+            IslandContent.Clip = body;
+            Blur(40);
+            await Take(scene + ", blurred 40");
+            Season.Hollow = true;
+            await Take(scene + ", blurred 40, all but itself");
+            Season.Hollow = false;
+        }
+        check("measured", true);
+    }
+
+    /// <summary>
+    /// "scenery": the island folds and opens again and again on the northern lights and the screen itself is photographed: does the scene go
+    /// out for a moment? With a new small picture for every size, as it was, and with the same one kept.
+    /// </summary>
+    private async Task OwnSceneryAsync(string folder, Action<string, bool> check)
+    {
+        _settings.LiteGraphics = false;
+        Motion.TestSystemReduced = Motion.TestNoTransparency = false;
+        ApplyGlass();
+        (_settings.Reactive, _settings.ShowShadow) = (false, false);
+        ApplyLook();
+        _settings.HomeWidgets.Clear();
+        BuildHome();
+        _pinnedOpen = false; SetMode(Mode.Compact);
+        var fake = _fakeCursor;
+        _fakeCursor = null;
+        NoClickOutside = true;
+        using var behind = new Behind(SystemParameters.PrimaryScreenWidth, Math.Min(900, SystemParameters.PrimaryScreenHeight - 80));
+        Native.SetCursorPos(300, 700);
+        _settings.Backdrop = "aurora"; ApplyScene();
+        SetLook("tiles.blur", "0"); AtelierRefresh(all: true);
+        TabHome.IsChecked = true;
+        for (int i = 0; i < 90 && _warmIn > 0; i++) await Task.Delay(1000);
+        await Task.Delay(5000);
+        // drawn at another moment than with the frame it belongs to: by whom
+        var outside = new Dictionary<string, int>();
+        SeasonView.Drawn = () =>
+        {
+            var lines = Environment.StackTrace.Split('\n');
+            if (lines.Any(l => l.Contains("RenderMessageHandler"))) return;
+            string who = string.Join(" < ", lines.Where(l => l.Contains("DynamicIsland")).Skip(2).Take(6).Select(l => l.Trim().Split('(')[0].Replace("at DynamicIsland.", "")));
+            outside[who] = outside.GetValueOrDefault(who) + 1;
+        };
+        var pill = Island.PointToScreen(new Point(Island.ActualWidth / 2, Island.ActualHeight / 2));
+        var piece = new System.Drawing.Rectangle((int)pill.X - 380, 0, 760, 640);
+        // how much light there is on what the island covers
+        double Lit(byte[] px)
+        {
+            long sum = 0; int n = 0;
+            int w = piece.Width / 2;
+            var wall = (B: px[px.Length - 3], G: px[px.Length - 2], R: px[px.Length - 1]);
+            for (int i = 0; i < px.Length; i += 3)
+            {
+                if (Math.Abs(px[i] - wall.B) + Math.Abs(px[i + 1] - wall.G) + Math.Abs(px[i + 2] - wall.R) < 24) continue;
+                n++;
+                int green = px[i + 1] - Math.Max(px[i], px[i + 2]);
+                if (green > 6) sum += green;
+            }
+            return n == 0 ? 0 : (double)sum / n;
+        }
+        foreach (bool anew in new[] { true, false })
+            foreach (var level in new[] { "off", "full" })
+            {
+                SeasonView.SmallAnew = anew;
+                _settings.MotionLevel = level; ApplyMotionLevel();
+                outside.Clear();
+                int dark = 0, times = 0, all = 0;
+                for (int round = 0; round < 7; round++)
+                    foreach (bool open in new[] { true, false })
+                    {
+                        await Task.Delay(700);
+                        var (_, photos, stop) = Photograph(piece);
+                        _pinnedOpen = open;
+                        if (open) Expand(); else SetMode(Mode.Compact);
+                        await Task.Delay(1100);
+                        await Task.Run(stop);
+                        var lit = photos.Select(p => Lit(p.Px)).ToList();
+                        all += lit.Count;
+                        double Most(int from, int to) { double m = 0; for (int i = Math.Max(0, from); i <= Math.Min(lit.Count - 1, to); i++) m = Math.Max(m, lit[i]); return m; }
+                        var out_ = Enumerable.Range(1, Math.Max(0, lit.Count - 2)).Where(n => lit[n] < 0.35 * Math.Min(Most(n - 6, n - 1), Most(n + 1, n + 6))).ToList();
+                        if (out_.Count > 0) { times++; dark += out_.Count; }
+                        Log.Write($"own: scenery, {(anew ? "a new picture for every size" : "the same picture kept")}, {level}, {(open ? "opens" : "folds")}: {string.Join(" ", lit.Select(v => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture)))}{(out_.Count > 0 ? $" | it went out in {string.Join(", ", out_)}" : "")}");
+                    }
+                Log.Write($"own: scenery, {(anew ? "a new picture for every size" : "the same picture kept")}, {level}: it went out in {times} of 14 goes, in {dark} pictures of {all}; drawn outside a frame: {(outside.Count == 0 ? "never" : string.Join("; ", outside.OrderByDescending(o => o.Value).Take(4).Select(o => $"{o.Value} × {o.Key}")))}");
+                if (!anew) check($"{level}: the scene never goes out ({times} times)", times == 0);
+            }
+        SeasonView.Drawn = null;
+        _fakeCursor = fake;
+    }
 }
 #endif

@@ -13,61 +13,6 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>"blurcost": what a living background takes on the open island, with the plates blurred and without; which part of the work is whose.</summary>
-    private async Task OwnBlurCostAsync(string folder, Action<string, bool> check)
-    {
-        _settings.LiteGraphics = false;
-        Motion.TestSystemReduced = Motion.TestNoTransparency = false;
-        ApplyGlass();
-        FillShelves(folder, 14, 12);
-        _settings.HomeWidgets.Clear();
-        foreach (var (id, shape) in new[] { ("games", "M"), ("manga", "M"), ("todo", "M"), ("calendar", "S") }) _settings.HomeWidgets[id] = shape;
-        BuildHome();
-        _pinnedOpen = true;
-        TabHome.IsChecked = true;
-        Expand();
-        await Task.Delay(25000);   // the pages made ahead are done by then
-        var me = Process.GetCurrentProcess();
-        async Task Take(string what)
-        {
-            await Task.Delay(1500);
-            me.Refresh();
-            var was = me.TotalProcessorTime; var clock = Stopwatch.StartNew(); long drawn = Season.Pictures;
-            await Task.Delay(5000);
-            me.Refresh();
-            Log.Write($"own: blurcost, {what}: {((me.TotalProcessorTime - was).TotalMilliseconds / clock.Elapsed.TotalMilliseconds * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture)} % of a core, {((Season.Pictures - drawn) / clock.Elapsed.TotalSeconds).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} pictures of the background a second");
-        }
-        void Blur(int v) { SetLook("tiles.blur", v.ToString()); AtelierRefresh(all: true); }
-        await Take("plain");
-        foreach (var scene in new[] { "aurora", "rain" })
-        {
-            _settings.Backdrop = scene; ApplyScene();
-            Blur(0);
-            await Take(scene);
-            Season.Hollow = true;
-            await Take(scene + ", all round it but not itself");
-            ExpandedView.Visibility = System.Windows.Visibility.Hidden;
-            await Take(scene + ", neither it nor the page");
-            Season.Hollow = false;
-            await Take(scene + ", without the page");
-            ExpandedView.Visibility = System.Windows.Visibility.Visible;
-            var cut = Season.Clip;
-            Season.Clip = null;
-            await Take(scene + ", not cut to the outline");
-            Season.Clip = cut;
-            var body = IslandContent.Clip;
-            IslandContent.Clip = null;
-            await Take(scene + ", the page not cut");
-            IslandContent.Clip = body;
-            Blur(40);
-            await Take(scene + ", blurred 40");
-            Season.Hollow = true;
-            await Take(scene + ", blurred 40, all but itself");
-            Season.Hollow = false;
-        }
-        check("measured", true);
-    }
-
     private async Task OwnLoadAsync(string folder, Action<string, bool> check)
     {
         _settings.LiteGraphics = false;   // the program chooses light graphics itself where there is no card
@@ -79,7 +24,8 @@ public partial class MainWindow
         BuildHome();
         _pinnedOpen = false;
         SetMode(Mode.Compact);
-        await Task.Delay(9000);   // the pages made ahead are done by then
+        for (int i = 0; i < 90 && _warmIn > 0; i++) await Task.Delay(1000);   // till the pages are made ahead
+        await Task.Delay(9000);
 
         var me = Process.GetCurrentProcess();
         int ui = (int)Native.GetCurrentThreadId();
