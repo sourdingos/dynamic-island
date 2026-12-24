@@ -52,6 +52,7 @@ public partial class MainWindow
         int gen = ++_leaveGen;
         page.IsHitTestVisible = false;
         page.Effect = null;
+        KeepPage(page);
         page.RenderTransformOrigin = new Point(0.5, 0);
         if (page.RenderTransform is not TransformGroup { Children: [ScaleTransform { IsFrozen: false } st, TranslateTransform { IsFrozen: false } tt] })
         {
@@ -81,6 +82,7 @@ public partial class MainWindow
         page.IsHitTestVisible = true;
         page.RenderTransform = Transform.Identity;
         page.Effect = null;
+        page.CacheMode = null;
     }
 
     /// <summary>A page with a window of its own inside (the chat, the web player): it can't fade, so it goes at once.</summary>
@@ -109,6 +111,7 @@ public partial class MainWindow
             : Colors.Black;
         if (want == _shadowRest || IslandShadow is not DropShadowEffect fx) return;
         _shadowRest = want;
+        _shadowColoursTill = Environment.TickCount64 + 1100;
         var dur = TimeSpan.FromMilliseconds(Services.Motion.Reduced ? 1 : 1000);
         var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
         Color fromColor = fx.Color; double fromOpacity = fx.Opacity;

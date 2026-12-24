@@ -162,7 +162,7 @@ public partial class MainWindow
             next.Fill?.Invoke();
             var was = next.Page.Visibility;
             next.Page.Visibility = Visibility.Visible;   // in the open island's view, which is put away: nobody sees it
-            try { next.Page.Measure(new Size(next.Page.Width, double.PositiveInfinity)); }
+            try { next.Page.Measure(Views.PageRoom.RoomFor(next.Page)); }
             finally { next.Page.Visibility = was; }
         });
     }

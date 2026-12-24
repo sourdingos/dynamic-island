@@ -178,6 +178,8 @@ public partial class MainWindow
     private void PulseGlow(Color color)
     {
         if (!_settings.Reactive || IslandShadow is not DropShadowEffect fx) return;
+        _shadowColoursTill = Environment.TickCount64 + 1400;
+        if (_mode == Mode.Expanded) UpdateShape(false);   // the exact one, while it glows
         var dur = TimeSpan.FromMilliseconds(1300);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         fx.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(color, _shadowRest, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
@@ -581,8 +583,8 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- iOS-like transitions
 
-    /// <summary>Appear: spring scale-up from <paramref name="fromScale"/>, optional slide, un-blur, fade in.</summary>
-    private void Reveal(FrameworkElement el, double fromScale = 0.94, double slideX = 0, int delayMs = 0)
+    /// <summary>Appear: spring scale-up from <paramref name="fromScale"/>, optional slide, fade in.</summary>
+    private void Reveal(FrameworkElement el, double fromScale = 0.94, double slideX = 0, int delayMs = 0, Action? there = null)
     {
         el.Visibility = Visibility.Visible;
         var st = new ScaleTransform(fromScale, fromScale);
@@ -595,7 +597,9 @@ public partial class MainWindow
         // the island's own spring: the content arrives and bounces together with the outline (Fast / Calm alike)
         var spring = IslandEase();
         var move = spring.Duration;
-        st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(fromScale, 1, move) { BeginTime = begin, EasingFunction = spring });
+        var widen = new DoubleAnimation(fromScale, 1, move) { BeginTime = begin, EasingFunction = spring };
+        if (there != null) widen.Completed += (_, _) => there();
+        st.BeginAnimation(ScaleTransform.ScaleXProperty, widen);
         st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(fromScale, 1, move) { BeginTime = begin, EasingFunction = spring });
         if (slideX != 0)
             tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(slideX, 0, move) { BeginTime = begin, EasingFunction = spring });
@@ -608,17 +612,7 @@ public partial class MainWindow
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         });
 
-        // content comes into focus: a light blur first, sharp at rest (light: a big blur over a page costs frames)
-        if (Lite) { el.Effect = null; return; }
-        var blur = new BlurEffect { Radius = 8, RenderingBias = RenderingBias.Performance };
-        el.Effect = blur;
-        var unblur = new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(300))
-        {
-            BeginTime = begin,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        unblur.Completed += (_, _) => { if (el.Effect == blur) el.Effect = null; };
-        blur.BeginAnimation(BlurEffect.RadiusProperty, unblur);
+        el.Effect = null;   // (it used to come out of a blur as well: over a whole page that was a third of the time each frame has)
     }
 
     /// <summary>The press lets go: the island springs back to full size.</summary>
@@ -666,6 +660,7 @@ public partial class MainWindow
     private void StopContent(FrameworkElement el, double opacity)
     {
         if (_content.Remove(el, out var m) && m.Blur != null && el.Effect == m.Blur) el.Effect = null;
+        if (el == ExpandedView) LetOpenViewGo();
         var st = MorphScale(el);
         el.BeginAnimation(OpacityProperty, null);
         st.BeginAnimation(ScaleTransform.ScaleXProperty, null);
@@ -681,6 +676,7 @@ public partial class MainWindow
     private void MorphOut(FrameworkElement el, Action done)
     {
         if (Services.Motion.Reduced) { StopContent(el, 0); done(); return; }
+        if (el == ExpandedView) { _openWarm = false; KeepOpenView(); }
         var m = ContentOf(el, el.Visibility == Visibility.Visible);
         m.Opacity.Use(MotionSpec.ContentOut);
         m.Opacity.To(0);
@@ -696,7 +692,13 @@ public partial class MainWindow
     /// </summary>
     private void MorphIn(FrameworkElement el)
     {
-        bool shown = el.Visibility == Visibility.Visible;
+        bool shown = el.Visibility == Visibility.Visible && !(el == ExpandedView && _openWarm);
+        if (el == ExpandedView)
+        {
+            _openWarm = false;
+            ExpandedView.IsHitTestVisible = true;
+            if (!Services.Motion.Reduced) KeepOpenView();
+        }
         el.Visibility = Visibility.Visible;
         if (Services.Motion.Reduced) { StopContent(el, 1); return; }
         var m = ContentOf(el, shown);
@@ -722,8 +724,8 @@ public partial class MainWindow
             m.View.Opacity = o;
             var st = MorphScale(m.View);
             st.ScaleX = st.ScaleY = m.Scale.Value;
-            // out of focus as it fades (none with light graphics: a blur over a whole page costs frames)
-            double blur = Lite ? 0 : MotionSpec.ContentBlur * (1 - o);
+            // out of focus as it fades (none with light graphics, nor on the open island: a blur over a whole page costs frames)
+            double blur = Lite || m.View == ExpandedView ? 0 : MotionSpec.ContentBlur * (1 - o);
             if (blur > 0.3)
             {
                 m.Blur ??= new BlurEffect { RenderingBias = RenderingBias.Performance };
@@ -737,6 +739,7 @@ public partial class MainWindow
         foreach (var m in arrived)
         {
             _content.Remove(m.View);
+            if (m.View == ExpandedView) LetOpenViewGo();   // there: drawn as it is again
             if (m.Blur != null && m.View.Effect == m.Blur) m.View.Effect = null;
             if (m.Opacity.Target <= 0) m.Gone?.Invoke();
         }

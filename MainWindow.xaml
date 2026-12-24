@@ -26,12 +26,16 @@
     <Canvas x:Name="ShadowHost" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
             Width="200" Height="36" Margin="0,8,0,0" RenderTransformOrigin="0.5,0"
             Opacity="{Binding Opacity, ElementName=Island}" Visibility="{Binding Visibility, ElementName=Island}">
-      <Canvas.CacheMode><BitmapCache/></Canvas.CacheMode>
-      <Path x:Name="IslandShadowPath" Fill="Black">
-        <Path.Effect>
-          <DropShadowEffect x:Name="IslandShadow" BlurRadius="34" ShadowDepth="6" Opacity="0.38" Color="Black" Direction="270"/>
-        </Path.Effect>
-      </Path>
+      <Canvas x:Name="ShadowKept">
+        <Canvas.CacheMode><BitmapCache/></Canvas.CacheMode>
+        <Path x:Name="IslandShadowPath" Fill="Black">
+          <Path.Effect>
+            <DropShadowEffect x:Name="IslandShadow" BlurRadius="34" ShadowDepth="6" Opacity="0.38" Color="Black" Direction="270"/>
+          </Path.Effect>
+        </Path>
+      </Canvas>
+      <!-- own: the same shadow out of a ready picture, while the island is large (MainWindow.Smoother.cs) -->
+      <Canvas x:Name="ShadowCut" Visibility="Collapsed"><v:SoftShadow x:Name="ShadowSoft"/></Canvas>
     </Canvas>
 
     <!-- The island. Its body is a Path rebuilt every frame while it moves, so the outline can ripple like liquid. -->
@@ -332,7 +336,7 @@
                     ToolTip="Спрятать (или смахните вверх)" Click="HideIsland_Click"/>
           </StackPanel>
 
-          <Grid Grid.Row="1" Margin="0,10,0,0" x:Name="Pages">
+          <v:PageRoom Grid.Row="1" Margin="0,10,0,0" x:Name="Pages">
 
             <!-- ======== HOME ======== -->
             <StackPanel x:Name="HomePage" Width="572">
@@ -1571,7 +1575,7 @@
                 </Grid>
               </ScrollViewer>
             </Grid>
-          </Grid>
+          </v:PageRoom>
         </Grid>
 
         <!-- ripples from clicks spread here (clipped to the island) -->

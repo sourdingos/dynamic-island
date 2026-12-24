@@ -3860,6 +3860,7 @@ public partial class MainWindow : Window
     {
         GrowWindowFor(size);
         if (_mode == Mode.Expanded && (size.Height < _h.Value - 1 || size.Width < _w.Value - 1)) _shrankAt = Environment.TickCount64;
+        if (_mode == Mode.Expanded && !double.IsNaN(ExpandedView.Width)) ExpandedView.Width = CurrentPage.Width;   // another page while the island is still opening
         bool grow = size.Width * size.Height > _w.Target * _h.Target;
         MorphSprings(grow);
         // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
@@ -3977,7 +3978,7 @@ public partial class MainWindow : Window
             case Mode.Expanded:
             {
                 var page = CurrentPage;
-                page.Measure(new Size(page.Width, double.PositiveInfinity));
+                page.Measure(Views.PageRoom.RoomFor(page));   // the same it is given on the island: nothing is measured twice
                 return new Size(page.Width + 28, 10 + 32 + 10 + page.DesiredSize.Height + 14);
             }
             case Mode.Toast:
@@ -4094,6 +4095,7 @@ public partial class MainWindow : Window
         {
             Kick(1.2);   // (and it grows a little under the cursor: StepMoments)
             if (_settings.ExpandOnHover) _expandDelay.Start();
+            WarmOpenView();
         }
         StartRendering();   // the highlight eases to the cursor
         CaptureFrost();     // the glass's picture is taken at the quick rate while the cursor is on it
@@ -4141,16 +4143,16 @@ public partial class MainWindow : Window
         if (next != FunPage) LeaveFunCard();
         HidePlateBlur();
         HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
-        Reveal(next, 0.98, slide, 0);
+        if (!DrawAhead(next, slide))
+        {
+            SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
+            Reveal(next, 0.98, slide, 0);
+        }
         UpdatePageDots();
         FitTabStrip();   // each page has its own width
-        if (_mode == Mode.Expanded)
-        {
-            Kick(1.5);
-            MorphTo(TargetSize(Mode.Expanded));
-            OnPageShown();
-        }
+        if (_mode != Mode.Expanded) return;
+        if (_pageDue == null) { Kick(1.5); MorphTo(TargetSize(Mode.Expanded)); }   // else once the page is drawn: SetOut
+        OnPageShown();
     }
 
     /// <summary>Lazy work for the tab that just became visible.</summary>
@@ -4174,7 +4176,7 @@ public partial class MainWindow : Window
     private void Remeasure()
     {
         if (_mode is Mode.Expanded or Mode.Claude)
-            Dispatcher.BeginInvoke(() => MorphTo(TargetSize(_mode)), DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(() => { if (_pageDue == null) MorphTo(TargetSize(_mode)); }, DispatcherPriority.Loaded);
     }
 
     private static void Fade(UIElement element, double to, int ms, int delayMs, Action? completed = null)
@@ -4541,6 +4543,7 @@ public partial class MainWindow : Window
     private void OnTick()
     {
         _tickCount++;
+        CoolOpenView();
         UiStep("tick");
         var now = _demoClock ?? DateTime.Now.ToString(ClockFormat, System.Globalization.CultureInfo.InvariantCulture);
         if (ExpandedTime.Text != now) ExpandedTime.Text = now;

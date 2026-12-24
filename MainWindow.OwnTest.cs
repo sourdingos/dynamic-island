@@ -71,6 +71,7 @@ public partial class MainWindow
         if (only is "tabs" or "hand") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
         if (only is "pokes" or "hand") await OwnPokesAsync(folder, Check);
         if (only is "leaves" or "hand") await OwnLeavesAsync(folder, Check);
+        if (only is "" or "shadow") await SameShadowAsync(folder, Check);
         if (only == "moves") await OwnMovesAsync(folder, Check);
         if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
         if (only == "rooms") await OwnRoomsAsync(folder, Check);

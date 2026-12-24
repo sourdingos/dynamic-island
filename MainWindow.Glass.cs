@@ -572,14 +572,9 @@ public partial class MainWindow
     private void ShapeChanged(Geometry g, double width)
     {
         // the shadow follows the outline; only the part outside the island is drawn
-        IslandShadowPath.Data = g;
         ShadowHost.Width = width;
         ShadowHost.Height = Math.Max(1, Island.Height);
-        // a box with the outline as a hole by the even-odd rule: the same clip as box minus outline, without working out
-        // their difference every frame the island moves (a sum on the render thread, each frame)
-        var outside = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new Rect(-200, -200, width + 400, Island.Height + 400)), g } };
-        outside.Freeze();
-        IslandShadowPath.Clip = outside;   // (inside the ready picture: laid over that, it was cut out again for each redraw of the island)
+        FollowShadow(g, width, Island.Height);
         _outlineNow = g;
         FrostHost.Clip = ClearBlur ? _platesClip : g;
         PhotoHost.Clip = g;

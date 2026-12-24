@@ -65,6 +65,64 @@ public partial class MainWindow
         return way;
     }
 
+    /// <summary>The ready shadow against the exact one: the same, where it can be seen.</summary>
+    private async Task SameShadowAsync(string folder, Action<string, bool> check)
+    {
+        _pinnedOpen = true;
+        TabHome.IsChecked = true;
+        Expand();
+        ShadowsAhead();
+        await Task.Delay(3500);
+        byte[] Drawn(string name)
+        {
+            const int by = 60;
+            int w = (int)Island.ActualWidth + 2 * by, h = (int)Island.ActualHeight + 2 * by;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+                dc.DrawRectangle(new VisualBrush(ShadowHost) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top, Viewbox = new Rect(VisualTreeHelper.GetOffset(ShadowHost).X - by, VisualTreeHelper.GetOffset(ShadowHost).Y - by, w, h), ViewboxUnits = BrushMappingMode.Absolute }, null, new Rect(0, 0, w, h));
+            }
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using (var fs = System.IO.File.Create(System.IO.Path.Combine(folder, name + ".png"))) enc.Save(fs);
+            var px = new byte[w * h * 4];
+            bmp.CopyPixels(px, w * 4, 0);
+            return px;
+        }
+        foreach (bool dark in new[] { true, false })
+        {
+            if (_settings.DarkTheme != dark) ToggleTheme();
+            ShadowsAhead();
+            await Task.Delay(2500);
+            UpdateShape(false);
+            await Task.Delay(200);
+            bool soft = ShadowCut.Visibility == Visibility.Visible;
+            var ready = Drawn($"shadow-ready-{(dark ? "dark" : "light")}");
+            _shadowColoursTill = long.MaxValue; UpdateShape(false);
+            await Task.Delay(200);
+            var exact = Drawn($"shadow-exact-{(dark ? "dark" : "light")}");
+            _shadowColoursTill = 0; UpdateShape(false);
+            // outside the outline only: the exact one is cut along it
+            int wide = (int)Island.ActualWidth + 120, worst = 0; long sum = 0, n = 0; (int X, int Y) at = default;
+            double r = RestRadius(Island.ActualHeight), hw = Island.ActualWidth / 2, hh = Island.ActualHeight / 2;
+            for (int y = 0; y * wide * 4 < ready.Length; y++)
+                for (int x = 0; x < wide; x++)
+                {
+                    double qx = Math.Abs(x + 0.5 - 60 - hw) - hw + r, qy = Math.Abs(y + 0.5 - 60 - hh) - hh + r;
+                    if (Math.Sqrt(Math.Max(qx, 0) * Math.Max(qx, 0) + Math.Max(qy, 0) * Math.Max(qy, 0)) + Math.Min(Math.Max(qx, qy), 0) - r < 4) continue;   // inside, or on the very rim
+                    int i = (y * wide + x) * 4, d = Math.Abs(ready[i] - exact[i]);
+                    sum += d; n++;
+                    if (d > worst) { worst = d; at = (x - 60, y - 60); }
+                }
+            check($"the ready shadow is the exact one's double, {(dark ? "dark" : "light")} (shown: {soft}; off by {(double)sum / n:0.00} of 255 on average, {worst} at worst, at {at.X},{at.Y} of {Island.ActualWidth:0}×{Island.ActualHeight:0})", soft && worst <= 10 && (double)sum / n < 1.5);
+        }
+        if (!_settings.DarkTheme) ToggleTheme();
+        await Task.Delay(400);
+    }
+
     private async Task OwnMovesAsync(string folder, Action<string, bool> check)
     {
         _settings.LiteGraphics = false;
