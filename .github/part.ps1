@@ -1,4 +1,5 @@
 # One part of our own checks on a real Windows, or a few of them ("covers,share"), and all their pictures: check.yml, "part". (check.ps1 has everything else)
+# "ahead:moves": the same on code optimised and compiled ahead, as in the installer.
 param([string]$part, [int]$width = 1300)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
@@ -18,7 +19,11 @@ app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height
 '@ | Set-Content "$app\resources\app\main.js"
   Get-ChildItem $app -Filter *.exe | ForEach-Object Name
 }
+$plain = $exe
+if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
 foreach ($one in $part -split ',') {
+  $exe = $plain
+  if ($one -match '^ahead:') { $exe = "$pwd\ahead\DynamicIsland.exe"; $one = $one -replace '^ahead:'; '=== compiled ahead' }
   Remove-Item "$pwd\own\*.png" -ErrorAction SilentlyContinue
   Selftest 'own' 900 @("$pwd\own", $one.Trim())
   Get-ChildItem "$pwd\own" -Filter *.png | Sort-Object Name | ForEach-Object { Show $_.FullName $_.BaseName $width }

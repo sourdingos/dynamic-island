@@ -43,6 +43,7 @@ public partial class MainWindow
             if (_w.IsSettled && _h.IsSettled) { if (still == 0) still = clock.Elapsed.TotalMilliseconds; if (clock.Elapsed.TotalMilliseconds - still > 420) break; } else still = 0;
         }
         CompositionTarget.Rendering -= Frame;
+        var all = watch.Report();
         watch.Dispose();
 
         var moving = seen.Where((f, i) => i > 0 && (Math.Abs(f.W - seen[i - 1].W) > 0.05 || Math.Abs(f.H - seen[i - 1].H) > 0.05)).ToList();
@@ -61,7 +62,7 @@ public partial class MainWindow
         }
         var way = new Way(what, starts, ends, moving.Count, gaps.Count > 0 ? gaps.Max(g => g.Ms) : 0, gaps.Count(g => g.Ms > usual * 1.6), turns, turned, watch.Long.Count > 0 ? watch.Long.Max(l => l.Ms) : 0, told.ToString());
         _ways.Add(way);
-        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}");
+        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}{(way.Worst > 120 ? " | " + all : "")}");
         return way;
     }
 
