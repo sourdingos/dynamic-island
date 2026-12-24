@@ -26,11 +26,15 @@ public partial class MainWindow
         long all = g.Total();
         bool now = _gameClock?.Now?.Game == g;
         var line = now ? L.T("играете сейчас") : all >= 60 ? PlayShort(all) + (g.Last is { } last ? " · " + AgoShort(last, DateTime.Now) : "") : g.State == "planned" ? L.T("в планах") : ShopName(g.Shop) is { Length: > 0 } shop ? shop : L.T("ещё не играли");
-        return new(g.Id, g.Name, line, g.Cover, () => GameFaceOf(g, CoverWidth), g.State, g.Loved, false, "", -1, CanStart(g) ? ("\uE768", L.T("Играть"), () => StartGame(g)) : null);
+        return new(g.Id, g.Name, line, g.Cover, w => GameFaceOf(g, w), g.State, g.Loved, false, "", -1, CanStart(g) ? ("\uE768", L.T("Играть"), () => StartGame(g)) : null) { Start = CanStart(g) ? () => StartGame(g) : null, Mark = g.Icon };
     }
 
     /// <summary>Under its cover or in place of it: the icon is looked for only where there is no cover.</summary>
-    private FrameworkElement GameFaceOf(Game g, double width) => CoverFace(g.Name, g.Cover.Length > 0 ? "" : g.Exe, width);
+    private FrameworkElement GameFaceOf(Game g, double width)
+    {
+        AskGameCover(g);
+        return CoverFace(g.Name, g.Cover.Length > 0 ? "" : g.Icon.Length > 0 ? g.Icon : g.Exe, width);
+    }
 
     // ================================================================ over the shelf: how much is played
 
@@ -161,7 +165,20 @@ public partial class MainWindow
             },
         };
 
-        var cover = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Children = { CardLink(L.T("Своя обложка…"), () => PickCover(g.Id, file => { g.Cover = file; Changed(); RenderFun(); })) } };
+        var whole = new StackPanel();
+        var cover = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var search = CardLink(L.T("Найти обложку"), () => { });
+        search.Click += (_, _) =>
+        {
+            if (whole.Children.OfType<Border>().FirstOrDefault(b => b.Tag as string == "cover") is { } open) { whole.Children.Remove(open); Remeasure(); return; }
+            var choice = CoverChoice(g);
+            choice.Tag = "cover";
+            choice.Margin = new Thickness(0, 10, 0, 0);
+            whole.Children.Insert(1, choice);
+            Remeasure();
+        };
+        cover.Children.Add(search);
+        cover.Children.Add(CardLink(L.T("Своя обложка…"), () => PickCover(g.Id, file => { g.Cover = file; Changed(); RenderFun(); })));
         var top = new Border { Style = (Style)FindResource("Tile"), Child = CardFrame(g.Cover, GameFaceOf(g, 138), cover, beside) };
 
         // ---- its time
@@ -204,7 +221,8 @@ public partial class MainWindow
         var end = new WrapPanel { Margin = new Thickness(4, 8, 0, 0) };
         end.Children.Add(SureButton(L.T("Это не игра"), L.T("Больше не считать?"), () => { g.Ignored = true; Changed(); LeaveFunCard(); GoFun(""); }));
         end.Children.Add(SureButton(L.T("Убрать с полки"), L.T("Удалить вместе со временем?"), () => { _funKeep = null; Games.Games.Remove(g); CoverArt.Forget(g.Id); _lastFront = ("", null); Changed(); GoFun(""); }));
-        return new StackPanel { Children = { top, new Border { Style = (Style)FindResource("Tile"), Margin = new Thickness(0, 10, 0, 0), Child = time }, end } };
+        foreach (var part in new UIElement[] { top, new Border { Style = (Style)FindResource("Tile"), Margin = new Thickness(0, 10, 0, 0), Child = time }, end }) whole.Children.Add(part);
+        return whole;
     }
 
     private Button CardLink(string text, Action click)
@@ -356,7 +374,9 @@ public partial class MainWindow
             rest,
             SettingsSwitch(L.T("После игры показать, сколько она длилась"), () => _settings.GameSummary, v => _settings.GameSummary = v));
         var ignored = Games.Games.Where(g => g.Ignored).ToList();
-        var all = new StackPanel { Children = { count } };
+        var covers = CoversTile();
+        covers.Margin = new Thickness(0, 10, 0, 0);
+        var all = new StackPanel { Children = { count, covers, ShelvesTile(manga: false) } };
         if (ignored.Count > 0)
         {
             var rows = new List<UIElement> { SettingsHint(L.T("Эти программы остров за игры не считает.")) };

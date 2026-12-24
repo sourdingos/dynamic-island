@@ -34,6 +34,10 @@ public sealed class Game
     public DateTime? Finished { get; set; }
     /// <summary>A picture's file ("": the program's icon).</summary>
     public string Cover { get; set; } = "";
+    /// <summary>The program (or the *.ico) whose icon stands for it where there is no cover ("": not found yet).</summary>
+    public string Icon { get; set; } = "";
+    /// <summary>When a cover was last looked for without finding one.</summary>
+    public DateTime? CoverAsked { get; set; }
     /// <summary>Not a game after all: not counted and not shown.</summary>
     public bool Ignored { get; set; }
     /// <summary>"yyyy-MM-dd" → seconds the island counted.</summary>
@@ -66,7 +70,7 @@ public sealed class GameShelf
     {
         _file = new ShelfFile<Game>(file, "games");
         Games = _file.Read();
-        foreach (var g in Games) { g.Days ??= []; g.Sessions ??= []; g.Name ??= ""; g.Folder ??= ""; g.Exe ??= ""; g.Launch ??= ""; g.State ??= ""; g.Note ??= ""; g.Cover ??= ""; g.Shop ??= ""; g.ShopId ??= ""; }
+        foreach (var g in Games) { g.Days ??= []; g.Sessions ??= []; g.Name ??= ""; g.Folder ??= ""; g.Exe ??= ""; g.Launch ??= ""; g.State ??= ""; g.Note ??= ""; g.Cover ??= ""; g.Icon ??= ""; g.Shop ??= ""; g.ShopId ??= ""; }
     }
 
     public static string DefaultFile => ShelfFile<Game>.In("games.json");

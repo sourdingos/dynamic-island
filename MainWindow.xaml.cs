@@ -3855,6 +3855,7 @@ public partial class MainWindow : Window
     private void MorphTo(Size size)
     {
         GrowWindowFor(size);
+        if (_mode == Mode.Expanded && (size.Height < _h.Value - 1 || size.Width < _w.Value - 1)) _shrankAt = Environment.TickCount64;
         bool grow = size.Width * size.Height > _w.Target * _h.Target;
         MorphSprings(grow);
         // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
@@ -4043,6 +4044,7 @@ public partial class MainWindow : Window
             if (!_content.ContainsKey(view)) view.Opacity = 1;   // still coming in: it carries on
         }
 
+        if (mode != Mode.Expanded) _rest = null;
         Season.Folded = mode is Mode.Compact or Mode.Toast or Mode.Claude;   // from the first frame on
         MorphTo(TargetSize(mode));
         if (mode != old) { GarlandTick(); SyncSides(); }   // after the new size is set: what is round the pill goes at once, and comes back when the island is there
@@ -4070,7 +4072,7 @@ public partial class MainWindow : Window
             return;
         }
         if (_pinnedOpen || _userPinned || _dragging || _mode != Mode.Expanded) return;
-        if (_tabRest != null) return;                               // a page turned with Tab ends above the still cursor: until it moves
+        if (_rest != null) return;                                  // the page ended above the cursor: until it goes away
         if (IslandMenu.IsOpen || _menusOpen > 0) return;             // a menu of the island hangs past its edge: it stays open under it
         if (IsActive && IsKeyboardFocusWithin) return;              // typing (city, chat…)
         if (IsActive && TabChat.IsChecked == true) return;           // chatting
@@ -4098,7 +4100,10 @@ public partial class MainWindow : Window
         Release();
         _expandDelay.Stop();
         if (!_dragging) Unsquish(0);
-        if (_mode is Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();
+        if (_mode is Mode.Expanded && !CursorOnIsland())
+        {
+            if (Environment.TickCount64 - _shrankAt < 1500) LetRest(); else _collapseDelay.Start();   // a shorter page ends above the cursor: the cursor hasn't left
+        }
         if (_mode is Mode.Drop && _dropped.Length > 0) _collapseDelay.Start();
         if (_mode == Mode.Toast && !_toastTimer.IsEnabled) _toastTimer.Start();
         StartRendering();

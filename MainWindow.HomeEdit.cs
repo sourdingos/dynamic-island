@@ -243,6 +243,13 @@ public partial class MainWindow
             else line.Children.Add(new FrameworkElement());
             rows.Children.Add(line);
 
+            if (_homeChosen.StartsWith("w:", StringComparison.Ordinal) && FunShelves.Contains(_homeChosen[2..]))
+            {
+                string shelf = _homeChosen[2..];
+                var set = Do("Pill", L.T("Что показывать…"), () => { EditHome(false); OpenFun(shelf == "mangashelf" ? "manga" : "games", "widget:" + shelf); });
+                set.HorizontalAlignment = HorizontalAlignment.Left; set.Margin = new Thickness(0, 10, 0, 0);
+                rows.Children.Add(set);
+            }
             if (_homeChosen == "w:power")
             {
                 var strip = ReorderStrip(PowerChosen.Concat(PowerActions.Except(PowerChosen)).Select(id => new StripItem(id, ActionFace(id).Label, PowerChosen.Contains(id))), state =>
@@ -597,7 +604,7 @@ public partial class MainWindow
     {
         "HomeMusic" => (4, 1, 8, 1), "HomeWeather" => (2, 1, 8, 1),
         _ when IsButton(key) || IsMini(key) => (1, 1, 4, 3),
-        "w:power" => (1, 1, 8, 5),
+        _ when FreeWidgets.Contains(key[2..]) => (1, 1, 8, 8),
         _ => HomeKinds.First(k => TileKey(k.Id) == key).Shapes.Contains('S') ? (2, 2, 8, 8) : (4, 2, 8, 8),
     };
 

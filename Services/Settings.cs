@@ -34,6 +34,19 @@ public sealed class MiniPart
     public MiniPart Copy() => new() { Id = Id, Look = Look, Color = Color, Back = Back, Text = Text };
 }
 
+/// <summary>(own) What a widget with covers shows, and what is done and written there.</summary>
+public sealed class FunWidget
+{
+    /// <summary>"last", "playing", "reading", "fresh", "loved", "starred", "planned", "all", or "picked": those of <see cref="Picked"/>.</summary>
+    public string Show { get; set; } = "";
+    /// <summary>The titles picked by hand, in their order.</summary>
+    public List<string> Picked { get; set; } = [];
+    /// <summary>What a click does: "" opens the card, "start" the game itself (or the page it is read on).</summary>
+    public string Click { get; set; } = "";
+    /// <summary>Under a cover: "" its name, "time" how far one is, "none".</summary>
+    public string Under { get; set; } = "";
+}
+
 /// <summary>(own) The parts by where they stand: circles left and right of the capsule, and inside it, left and right of the clock.</summary>
 public sealed class MiniParts
 {
@@ -462,6 +475,10 @@ public sealed class Settings
     public Dictionary<string, string> HomeWidgets { get; set; } = [];
     /// <summary>Own: where a tile of Home stands: column, row, and columns and rows it takes, if its size is the user's own.</summary>
     public Dictionary<string, int[]> HomePlaces { get; set; } = [];
+    /// <summary>Own: what the shelves of «Развлечения» on Home and on the desktop show ("gameshelf", "gameone", "mangashelf").</summary>
+    public Dictionary<string, FunWidget> FunWidgets { get; set; } = [];
+    /// <summary>Own: a game without a cover is looked up by its name on the open pages of Steam, GOG and Wikipedia.</summary>
+    public bool GameCoversOnline { get; set; } = true;
     /// <summary>Own: the buttons of the widget «Питание»: lock, sleep, restart, shutdown, signout.</summary>
     public List<string> PowerButtons { get; set; } = ["lock", "sleep", "restart", "shutdown"];
     /// <summary>Own: small parts (as in the circles beside the capsule) that stand on Home as tiles, and their looks ("cpu" → "ring").</summary>

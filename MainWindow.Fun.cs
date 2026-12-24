@@ -119,7 +119,8 @@ public partial class MainWindow
         _funBody.Children.Clear();
         _shelfHost = null;
         UIElement body;
-        if (_funView == "setup") { _funTitle!.Text = GamesOpen ? L.T("Как считаются игры") : L.T("Как проверяется манга"); body = GamesOpen ? GamesSetup() : MangaSetup(); }
+        if (_funView.StartsWith("widget:", StringComparison.Ordinal) && FunShelves.Contains(_funView[7..])) { _funTitle!.Text = L.T("Виджет"); body = WidgetSetup(_funView[7..]); }
+        else if (_funView == "setup") { _funTitle!.Text = GamesOpen ? L.T("Как считаются игры") : L.T("Как проверяется манга"); body = GamesOpen ? GamesSetup() : MangaSetup(); }
         else if (_funView == "add") { _funTitle!.Text = GamesOpen ? L.T("Добавить игру") : L.T("Добавить мангу, манхву, книгу"); body = GamesOpen ? GamesAdd() : MangaAdd(); }
         else if (!shelf && GamesOpen && Games.Games.Find(g => g.Id == _funView) is { } game) { _funTitle!.Text = L.T("Игры"); body = GameCard(game); }
         else if (!shelf && !GamesOpen && Mangas.Titles.Find(m => m.Id == _funView) is { } manga) { _funTitle!.Text = L.T("Манга"); body = MangaCard(manga); }
@@ -146,7 +147,13 @@ public partial class MainWindow
     /// <param name="Face">what stands in place of a cover that isn't there</param>
     /// <param name="Share">how far it is read, 0…1 (below 0: no line)</param>
     /// <param name="Quick">what the button on it does under the pointer, and its sign</param>
-    private sealed record OnShelf(string Id, string Name, string Line, string Cover, Func<FrameworkElement> Face, string State, bool Loved, bool Starred, string Badge, double Share, (string Sign, string Tip, Action Do)? Quick);
+    private sealed record OnShelf(string Id, string Name, string Line, string Cover, Func<double, FrameworkElement> Face, string State, bool Loved, bool Starred, string Badge, double Share, (string Sign, string Tip, Action Do)? Quick)
+    {
+        /// <summary>What it is there for: the game started, the page it is read on opened (null: there is no such thing).</summary>
+        public Action? Start { get; init; }
+        /// <summary>What else would change its look.</summary>
+        public string Mark { get; init; } = "";
+    }
 
     private static string StateColor(string state) => state switch { "playing" or "reading" => "#30D158", "planned" => "#64D2FF", "finished" => "#FFD60A", "dropped" => "#8E8E93", _ => "" };
 
@@ -251,7 +258,7 @@ public partial class MainWindow
     {
         var shape = new RectangleGeometry(new Rect(0, 0, CoverWidth, CoverHeight), 12, 12);
         var picture = new Image { Width = CoverWidth, Height = CoverHeight, Stretch = Stretch.UniformToFill };
-        var front = new Grid { Width = CoverWidth, Height = CoverHeight, Clip = shape, Children = { c.Face(), picture } };
+        var front = new Grid { Width = CoverWidth, Height = CoverHeight, Clip = shape, Children = { c.Face(CoverWidth), picture } };
         if (c.Share >= 0)
         {
             var line = new Border { Height = 3, Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Bottom };
@@ -304,23 +311,21 @@ public partial class MainWindow
     /// <summary>In place of a cover: the program's icon on a colour of its own, or the first letters of the name.</summary>
     private FrameworkElement CoverFace(string name, string iconOf, double width = CoverWidth)
     {
-        if (iconOf.Length == 0 || _iconsKnown.Contains(iconOf)) return FaceOf(name, iconOf, width);
-        // the first time Windows takes a while to find a program's icon: the letters stand there meanwhile
+        int size = width > 40 ? 256 : 96;
+        if (iconOf.Length == 0 || ShellIcons.Known(iconOf, size)) return FaceOf(name, iconOf, width);
+        // the letters stand there till Windows has found the icon
         var place = new Grid { Children = { FaceOf(name, "", width) } };
-        place.Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
+        async void Look()
         {
-            if (_iconsKnown.Contains(iconOf) && place.Children.Count > 1) return;
-            _iconsKnown.Add(iconOf);
-            place.Children.Add(FaceOf(name, iconOf, width));
-        }, DispatcherPriority.Background);
+            if (place.Children.Count == 1 && await ShellIcons.GetAsync(iconOf, size) != null && place.Children.Count == 1) place.Children.Add(FaceOf(name, iconOf, width));
+        }
+        place.Loaded += (_, _) => Look();
         return place;
     }
 
-    private readonly HashSet<string> _iconsKnown = [];
-
     private Border FaceOf(string name, string iconOf, double width)
     {
-        var icon = iconOf.Length > 0 ? ShellIcons.Get(iconOf, 96) as BitmapSource : null;
+        var icon = iconOf.Length > 0 ? ShellIcons.Get(iconOf, width > 40 ? 256 : 96) as BitmapSource : null;
         Color main;
         if (icon != null) main = IconArt.Of(icon).Main;
         else
@@ -337,7 +342,12 @@ public partial class MainWindow
             : new TextBlock { Text = Letters(name), FontSize = width * 0.3, FontWeight = FontWeights.SemiBold, FontFamily = (FontFamily)FindResource("DisplayFont"), Foreground = new SolidColorBrush(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF)) };
         inside.HorizontalAlignment = HorizontalAlignment.Center;
         inside.VerticalAlignment = VerticalAlignment.Center;
-        return new Border { Background = ground, Child = inside };
+        if (icon == null) return new Border { Background = ground, Child = inside };
+        // the icon's own colours behind it, out of focus: a copy of a few points, stretched
+        RenderOptions.SetBitmapScalingMode(inside, BitmapScalingMode.HighQuality);
+        var haze = new Image { Source = new TransformedBitmap(icon, new ScaleTransform(9.0 / icon.PixelWidth, 9.0 / icon.PixelHeight)), Stretch = Stretch.Fill, Opacity = 0.75, Margin = new Thickness(-width * 0.2) };
+        RenderOptions.SetBitmapScalingMode(haze, BitmapScalingMode.HighQuality);
+        return new Border { Background = ground, ClipToBounds = true, Child = new Grid { Children = { haze, inside } } };
     }
 
     /// <summary>"Hollow Knight" → "HK", "Ведьмак 3" → "В3", "Hades" → "Ha".</summary>

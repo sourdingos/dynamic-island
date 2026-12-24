@@ -425,17 +425,7 @@ public sealed class MangaSources : IDisposable
     // ================================================================ covers and addresses
 
     /// <summary>A picture's bytes, or null (none there, or not a picture).</summary>
-    public async Task<byte[]?> PictureAsync(string url, CancellationToken stop)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var at) || at.Scheme is not ("https" or "http")) return null;
-        try
-        {
-            using var a = await _http.GetAsync(at, stop);
-            if (!a.IsSuccessStatusCode || a.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true) return null;
-            return await a.Content.ReadAsByteArrayAsync(stop);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && !stop.IsCancellationRequested) { return null; }
-    }
+    public Task<byte[]?> PictureAsync(string url, CancellationToken stop) => CoverArt.FetchAsync(_http, url, stop);
 
     public static string HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.StartsWith("www.", StringComparison.Ordinal) ? u.Host[4..] : u.Host : "";
 

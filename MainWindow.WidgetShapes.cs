@@ -43,7 +43,7 @@ public partial class MainWindow
         "clock" => "SL", "calendar" or "sun" => "SM", "month" or "worldclock" => "ML",
         "todo" or "reminders" or "clipboard" or "launcher" or "top" or "mixer" => "ML",
         "control" => "SML",
-        "calc" => "L", "folder" => "SMTLWG",
+        "calc" => "L", "folder" or "power" or "gameshelf" or "gameone" or "mangashelf" => "SMTLWG",
         _ => "SM",
     };
 

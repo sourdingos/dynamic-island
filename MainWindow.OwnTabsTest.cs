@@ -64,6 +64,52 @@ public partial class MainWindow
         _fakeCursor = fake;
     }
 
+    /// <summary>
+    /// "leaves": the mouse for real, on a widget at the bottom of Home. The page it opens may end above the cursor: the island
+    /// must stay open, let the cursor come back to it, and fold when the cursor goes away.
+    /// </summary>
+    private async Task OwnLeavesAsync(string folder, Action<string, bool> check)
+    {
+        var fake = _fakeCursor;
+        _fakeCursor = null;
+        _pinnedOpen = false;
+        NoClickOutside = false;
+        Island.IsHitTestVisible = true;
+        _games = new GameShelf(System.IO.Path.Combine(folder, "leave-games.json"));
+        _settings.HomeWidgets = new() { ["month"] = "L", ["todo"] = "L", ["games"] = "M" };
+        _settings.HomePlaces.Clear(); _settings.TileOrder[HomeKey] = ["ActionsGrid", "HomeMusic", "HomeWeather", "HomeApps", "w:month", "w:todo", "w:games"];
+        BuildHome();
+        async Task Home()
+        {
+            TabHome.IsChecked = true;
+            Expand();
+            await GlideTo(MiddleOf(Island) with { Y = 40 }, 100);
+            await Task.Delay(1200);
+            if (_mode != Mode.Expanded) { Expand(); await Task.Delay(900); }
+        }
+        var tile = () => (FrameworkElement)_homeWidgets["games"].Tile;
+        foreach (var (what, to) in new (string, Func<Point, Point>?)[] { ("the hand stays", null), ("it goes on trembling", p => p with { X = p.X + 9, Y = p.Y + 4 }), ("it comes up to the page", p => p with { Y = 150 }), ("it goes away", p => p with { Y = p.Y + 260 }) })
+        {
+            await Home();
+            var at = MiddleOf(tile());
+            await GlideTo(at, 200);
+            await Task.Delay(150);
+            double high = Island.ActualHeight;
+            PressMouse(true); await Task.Delay(70); PressMouse(false);
+            await Task.Delay(60);
+            Keyboard.ClearFocus();   // (Wine gives a clicked window the keyboard, Windows doesn't: an island with the keyboard never folds)
+            await Task.Delay(120);
+            if (to != null) await GlideTo(to(at), 420);
+            await Task.Delay(1700);
+            bool open = _mode == Mode.Expanded;
+            check($"a click low on Home ({at.Y:0} px down; the island {high:0} → {Island.ActualHeight:0} px), {what}: {_mode}, {(TabFun.IsChecked == true ? "its page" : "another page")}", TabFun.IsChecked == true && open == (what != "it goes away"));
+        }
+        SetMode(Mode.Compact);
+        Native.SetCursorPos(60, 900);
+        Island.IsHitTestVisible = false;
+        _fakeCursor = fake;
+    }
+
     /// <summary>A shelf of games and one of manga like somebody's who has used the program for a while, half of the games with covers.</summary>
     private void FillShelves(string folder, int games, int titles)
     {

@@ -135,18 +135,46 @@ public partial class MainWindow
 
     private const int TabKeyId = 10, TabBackId = 11;
     private bool _tabHeld;                 // Tab is the island's now, whatever program has the keyboard
-    /// <summary>Where the cursor rested when a page was turned: a smaller page may end above it, the island stays open until it moves.</summary>
-    private Native.POINT? _tabRest;
 
     /// <summary>~30 times a second, from the gaze loop.</summary>
     private void WatchTabKey(Native.POINT cursor)
     {
-        if (_tabRest is { } rest && (Math.Abs(cursor.X - rest.X) > 3 || Math.Abs(cursor.Y - rest.Y) > 3 || _mode != Mode.Expanded))
-        {
-            _tabRest = null;
-            if (_mode == Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();   // it moved, and away
-        }
-        HoldTab(_settings.TabTurns && _mode == Mode.Expanded && !IsActive && !_atelier && !_editMode && _menusOpen == 0 && (_tabRest != null || CursorOnIsland()));
+        WatchRest(cursor);
+        HoldTab(_settings.TabTurns && _mode == Mode.Expanded && !IsActive && !_atelier && !_editMode && _menusOpen == 0 && (_rest != null || CursorOnIsland()));
+    }
+
+    /// <summary>
+    /// A shorter page came (one turned with Tab, a widget low on Home that opened its tab) and may end above the cursor: the island went away
+    /// from under it, not the cursor from the island. It stays open while the cursor rests or comes back to it, and folds as it goes away.
+    /// At: where the cursor was nearest so far; Since: when it began to move (0: it rests).
+    /// </summary>
+    private (Native.POINT At, long Since)? _rest;
+    /// <summary>When the open island last began to shrink.</summary>
+    private long _shrankAt = -10_000;
+
+    private void LetRest()
+    {
+        Native.GetCursorPos(out var p);
+        _rest = (p, 0);
+    }
+
+    private void WatchRest(Native.POINT cursor)
+    {
+        if (_rest is not var (at, since)) return;
+        if (since == 0 && Math.Abs(cursor.X - at.X) <= 3 && Math.Abs(cursor.Y - at.Y) <= 3) return;
+        double off = OffIsland(cursor), near = OffIsland(at);
+        long now = Environment.TickCount64;
+        if (off <= 0) { if (now - _shrankAt > 600) _rest = null; }   // back on it (or still on what is becoming shorter)
+        else if (off > near + (near > 0 ? 48 : 6) * Dpi || since > 0 && now - since > 5000) { _rest = null; _collapseDelay.Start(); }
+        else _rest = (off < near ? cursor : at, since > 0 ? since : now);
+    }
+
+    /// <summary>How far the cursor is from the island, in pixels of the screen; 0 on it.</summary>
+    private double OffIsland(Native.POINT p)
+    {
+        if (!Island.IsVisible || PresentationSource.FromVisual(Island) == null) return 0;
+        var r = new Rect(Island.PointToScreen(new Point(0, 0)), Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight)));
+        return new Vector(Math.Max(0, Math.Max(r.Left - p.X, p.X - r.Right)), Math.Max(0, Math.Max(r.Top - p.Y, p.Y - r.Bottom))).Length;
     }
 
     private void HoldTab(bool on)
@@ -198,7 +226,7 @@ public partial class MainWindow
         int at = Array.FindIndex(tabs, t => t.IsChecked == true);   // -1: Settings
         if (tabs.Length < 2 && at >= 0) return;
         Native.GetCursorPos(out var p);
-        if (_tabRest != null || CursorOnIsland()) _tabRest = p;
+        if (_rest != null || CursorOnIsland()) _rest = (p, 0);
         tabs[at < 0 ? by > 0 ? 0 : tabs.Length - 1 : (at + by + tabs.Length) % tabs.Length].IsChecked = true;
     }
 }

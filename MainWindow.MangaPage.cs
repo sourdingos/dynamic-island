@@ -20,7 +20,7 @@ public partial class MainWindow
     private MangaSources Catalogues => _mangaSources ??= new MangaSources();
 
     /// <summary>A run for tests asks nobody (unless it brings an internet of its own).</summary>
-    private bool OffLine => IsToolRun && _mangaSources == null;
+    private bool OffLine => App.TestRun && _mangaSources == null;
 
     private void KeepManga() { Mangas.Changed(); Mangas.Save(); }
 
@@ -37,8 +37,8 @@ public partial class MainWindow
         var line = m.Read > 0 ? m.Chapters > 0 ? L.F("гл. {0} из {1}", read, m.Chapters) : L.F("гл. {0}", read) : m.State == "planned" ? L.T("в планах") : m.Chapters > 0 ? L.F("глав: {0}", m.Chapters) : KindName(m.Kind).ToLower(Loc.Culture);
         double of = Math.Max(m.Chapters, m.Newest);
         AskCover(m);
-        return new(m.Id, m.Name, line, m.Cover, () => CoverFace(m.Name, ""), m.State, m.Loved, m.Starred, m.Fresh > 0 ? "+" + m.Fresh : "", m.Read > 0 && of > 0 ? m.Read / of : -1,
-            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); Mangas.Save(); RefreshFunHead(); FillShelf(sameOrder: true); }));
+        return new(m.Id, m.Name, line, m.Cover, w => CoverFace(m.Name, "", w), m.State, m.Loved, m.Starred, m.Fresh > 0 ? "+" + m.Fresh : "", m.Read > 0 && of > 0 ? m.Read / of : -1,
+            m.State is "finished" or "dropped" ? null : ("+1", L.T("Прочитана ещё глава"), () => { Mangas.SetRead(m, Math.Floor(m.Read) + 1, DateTime.Now); Mangas.Save(); RefreshFunHead(); FillShelf(sameOrder: true); })) { Start = m.Link.Length > 0 ? () => OpenPage(m.Link) : null };
     }
 
     // ================================================================ covers
@@ -49,7 +49,7 @@ public partial class MainWindow
     /// <summary>A title seen for the first time brings its cover from where it was found, a few at a time. Only while the shelf is looked at.</summary>
     private void AskCover(Manga m)
     {
-        if (m.Cover.Length > 0 || m.CoverFrom.Count == 0 || OffLine || !FunPage.IsVisible || _coversWanted.Contains(m)) return;
+        if (m.Cover.Length > 0 || m.CoverFrom.Count == 0 || OffLine || !FunPage.IsVisible && !HomePage.IsVisible || _coversWanted.Contains(m)) return;
         _coversWanted.Enqueue(m);
         while (_coversAsked < 3 && _coversWanted.Count > 0) _ = BringCover(_coversWanted.Dequeue());
     }
@@ -124,7 +124,7 @@ public partial class MainWindow
         var titles = Mangas.ToCheck();
         if (titles.Count == 0) { ShowToast("\uE736", L.T("Проверять пока нечего"), L.T("Отметьте то, что читаете, словом «Читаю» или звёздочкой"), ms: 3500); return; }
         var going = CheckManga(titles, lookAgain: false);
-        RenderFun();
+        if (FunPage.IsVisible) RenderFun();   // (asked from a widget the page isn't there)
         await going;
         if (FunPage.IsVisible && !GamesOpen && _funView.Length == 0) RenderFun();
     }
@@ -132,7 +132,7 @@ public partial class MainWindow
     /// <summary>Every second (from SlowTick): the check by itself, if the reader has asked for it. Never beside a game.</summary>
     private async void WatchManga()
     {
-        if (_settings.MangaEvery <= 0 || _slowCount % 60 != 40 || Settings.ReadOnly || IsToolRun || _liveDemo || _gameFront || _mangaStop != null) return;
+        if (_settings.MangaEvery <= 0 || _slowCount % 60 != 40 || Settings.ReadOnly || App.TestRun || _liveDemo || _gameFront || _mangaStop != null) return;
         if (_settings.MangaAsked is { } last && DateTime.Now - last < TimeSpan.FromHours(_settings.MangaEvery)) return;
         var titles = Mangas.ToCheck();
         if (titles.Count == 0) return;
@@ -513,6 +513,7 @@ public partial class MainWindow
                 SettingsTile(L.T("ОТКУДА ДАННЫЕ"),
                     SettingsHint(L.T("Названия и обложки: Shikimori, MangaDex, AniList и MangaBaka. Новые главы: MangaDex, MangaUpdates и страница, где вы читаете, если вы её указали. Аккаунты и ключи не нужны.")),
                     SettingsHint(L.T("Сайты получают только название или номер тайтла и имя программы. Полка хранится на этом компьютере."))),
+                ShelvesTile(manga: true),
             },
         };
     }

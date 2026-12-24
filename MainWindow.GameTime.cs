@@ -186,8 +186,12 @@ public partial class MainWindow
 
     private static bool CanStart(Game g) => g.Launch.Length > 0 || g.Exe.Length > 0;
 
+    /// <summary>Test runs start nothing: they are told what would be.</summary>
+    private Action<Game>? _startAsked;
+
     private void StartGame(Game g)
     {
+        if (App.TestRun) { _startAsked?.Invoke(g); return; }
         try
         {
             var start = HowToStart(g.Launch.Length > 0 ? g.Launch : g.Exe);

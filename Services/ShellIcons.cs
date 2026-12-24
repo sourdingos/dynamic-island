@@ -37,9 +37,20 @@ public static class ShellIcons
     private const int SIIGBF_BIGGERSIZEOK = 0x1, SIIGBF_ICONONLY = 0x4;
     private static readonly Dictionary<(string, int), ImageSource?> Cache = new();
 
-    public static ImageSource? Get(string path, int size)
+    /// <summary>The same without holding up the island: the first time Windows may take a while over a program's icon.</summary>
+    public static async Task<ImageSource?> GetAsync(string path, int size)
     {
         if (Cache.TryGetValue((path, size), out var hit)) return hit;
+        var found = await CoverArt.OnItsOwnThread(() => Read(path, size));
+        return Cache[(path, size)] = found;
+    }
+
+    public static bool Known(string path, int size) => Cache.ContainsKey((path, size));
+
+    public static ImageSource? Get(string path, int size) => Cache.TryGetValue((path, size), out var hit) ? hit : Cache[(path, size)] = Read(path, size);
+
+    private static ImageSource? Read(string path, int size)
+    {
         ImageSource? result = null;
         try
         {
@@ -52,7 +63,7 @@ public static class ShellIcons
             }
         }
         catch { /* no icon */ }
-        return Cache[(path, size)] = result;
+        return result;
     }
 
     /// <summary>Copy the 32-bit DIB with its alpha (the usual WPF helper would drop the transparency).</summary>

@@ -89,8 +89,11 @@ public partial class MainWindow
         new("devices", L.T("Заряд устройств"), L.T("Наушники, мышь, геймпад"), WidgetSize.Medium, GPc, "\uE83F", Expands: false),
         new("temps", L.T("Температуры"), L.T("Процессор и видеокарта, вентиляторы"), WidgetSize.Medium, GPc, "\uEC4A", Expands: false),
 
-        new("games", L.T("Игры"), L.T("Сколько вы играли сегодня, последние игры в один клик"), WidgetSize.Medium, GCalm, "\uE7FC", Expands: false),
+        new("games", L.T("Игры"), L.T("Сколько вы играли сегодня и последние игры"), WidgetSize.Medium, GCalm, "\uE7FC", Expands: false),
+        new("gameshelf", L.T("Полка игр"), L.T("Обложки: последние, любимые, в планах или выбранные вами; нажатие запускает или открывает"), WidgetSize.Medium, GCalm, "\uE74C", Expands: false),
+        new("gameone", L.T("Одна игра"), L.T("Обложка, сколько наиграно, где остановились, кнопка «Играть»"), WidgetSize.Medium, GCalm, "\uE768", Expands: false),
         new("manga", L.T("Манга"), L.T("Новые главы и что вы читаете, «+1» отмечает прочитанную"), WidgetSize.Medium, GCalm, "\uE736", Expands: false),
+        new("mangashelf", L.T("Полка манги"), L.T("Обложки того, что вы читаете, с новыми главами"), WidgetSize.Medium, GCalm, "\uE8F1", Expands: false),
         new("water", L.T("Вода"), L.T("Стаканы за день: нажмите, когда выпили"), WidgetSize.Small, GCalm, ""),
         new("breathe", L.T("Дыхание"), L.T("Минута спокойного дыхания"), WidgetSize.Small, GCalm, ""),
         new("moon", L.T("Луна"), L.T("Фаза луны и до полнолуния"), WidgetSize.Small, GCalm, ""),
@@ -765,6 +768,7 @@ public partial class MainWindow
         }
         if (kind.Expands)
             menu.Items.Add(_openWidgets.ContainsKey(id) ? Item(L.T("Свернуть"), "\uE73F", () => CollapseWidget(id)) : Item(L.T("Открыть"), "\uE740", () => ExpandWidget(id)));
+        if (FunShelves.Contains(id)) menu.Items.Add(Item(L.T("Что показывать…"), "\uE713", () => OpenFun(id == "mangashelf" ? "manga" : "games", "widget:" + id)));
         menu.Items.Add(Item(L.T("Настроить виджет…"), "\uE790", () => ShowWidgetEditor(id)));
         var sizes = SizesOf(kind);
         if (sizes.Length > 1)
@@ -1143,6 +1147,8 @@ public partial class MainWindow
         "usage" => UsageWidget(body),
         "games" => GamesWidget(body),
         "manga" => MangaWidget(body),
+        "gameshelf" or "mangashelf" => CoversWidget(body, id),
+        "gameone" => GameOneWidget(body),
         "control" => ControlWidget(body),
         "power" => PowerWidget(body),
         "mixer" => MixerWidget(body),

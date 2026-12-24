@@ -62,6 +62,86 @@ public static class CoverArt
         catch (Exception ex) when (ex is NotSupportedException or IOException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException or FileFormatException) { return null; }
     }
 
+    /// <summary>A picture from the internet; null: no answer, or no picture.</summary>
+    public static async Task<byte[]?> FetchAsync(System.Net.Http.HttpClient http, string url, CancellationToken stop)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var at) || at.Scheme is not ("https" or "http")) return null;
+        try
+        {
+            using var a = await http.GetAsync(at, stop);
+            if (!a.IsSuccessStatusCode || a.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true) return null;
+            return await a.Content.ReadAsByteArrayAsync(stop);
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or TaskCanceledException && !stop.IsCancellationRequested) { return null; }
+    }
+
+    /// <summary>
+    /// A picture that is no upright cover (a banner, a square, a logo on nothing) is made into one: it stands across the middle with its
+    /// own colours, out of focus, above and below; a logo on a ground that suits it. A cover comes back as it was; null: not a picture.
+    /// </summary>
+    public static Task<byte[]?> UprightAsync(byte[] bytes) => OnItsOwnThread(() => Upright(bytes));
+
+    internal static byte[]? Upright(byte[] bytes)
+    {
+        if (Decode(bytes, 0) is not { } art) return null;
+        double wide = art.PixelWidth / (double)Math.Max(1, art.PixelHeight);
+        var points = new FormatConvertedBitmap(art, PixelFormats.Bgra32, null, 0);
+        // is there nothing behind it? (looked at in a small copy)
+        var small = new TransformedBitmap(points, new ScaleTransform(48.0 / art.PixelWidth, 48.0 / art.PixelHeight));
+        int sw = small.PixelWidth, sh = small.PixelHeight;
+        var px = new byte[sw * sh * 4];
+        small.CopyPixels(px, sw * 4, 0);
+        int clear = 0; double light = 0, weight = 0;
+        for (int i = 0; i < px.Length; i += 4) { if (px[i + 3] < 200) clear++; double a = px[i + 3] / 255.0; weight += a; light += a * (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255; }
+        bool logo = clear > sw * sh * 0.06;
+        if (!logo && wide <= 0.86) return bytes;
+        const double w = 540, h = 745;
+        var v = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(v, BitmapScalingMode.HighQuality);
+        using (var dc = v.RenderOpen())
+        {
+            var all = new Rect(0, 0, w, h);
+            if (logo)
+            {
+                var (hue, sat, _) = ColorTools.ToHsv(IconArt.Of(art).Main);
+                bool dark = weight > 0 && light / weight < 0.22;   // a dark sign would be lost on a dark ground
+                dc.DrawRectangle(dark ? new LinearGradientBrush(ColorTools.FromHsv(hue, sat * 0.12, 0.96), ColorTools.FromHsv(hue, sat * 0.25, 0.78), 90) : new LinearGradientBrush(ColorTools.FromHsv(hue, Math.Min(0.75, sat), 0.42), ColorTools.FromHsv(hue, Math.Min(0.8, sat), 0.13), 90), null, all);
+                double k = Math.Min(w * (wide > 1.4 ? 0.84 : 0.62) / art.PixelWidth, h * 0.6 / art.PixelHeight);
+                dc.DrawImage(art, new Rect((w - art.PixelWidth * k) / 2, (h - art.PixelHeight * k) * 0.47, art.PixelWidth * k, art.PixelHeight * k));
+            }
+            else
+            {
+                // out of focus: a copy of a few points, stretched over all of it
+                var tiny = new TransformedBitmap(points, new ScaleTransform(12.0 / art.PixelWidth, 12.0 / art.PixelHeight));
+                dc.DrawImage(tiny, new Rect(-w * 0.15, -h * 0.05, w * 1.3, h * 1.1));
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x58, 0, 0, 0)), null, all);
+                double high = w / wide, top = (h - high) * 0.44;
+                var edge = new LinearGradientBrush([new(Colors.Transparent, 0), new(Colors.Black, Math.Min(0.1, 26 / high)), new(Colors.Black, 1 - Math.Min(0.1, 26 / high)), new(Colors.Transparent, 1)], 90);
+                dc.PushOpacityMask(edge);
+                dc.DrawImage(art, new Rect(0, top, w, high));
+                dc.Pop();
+            }
+        }
+        var made = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
+        made.Render(v);
+        var file = new JpegBitmapEncoder { QualityLevel = 92, Frames = { BitmapFrame.Create(new FormatConvertedBitmap(made, PixelFormats.Bgr32, null, 0)) } };
+        using var s = new MemoryStream();
+        file.Save(s);
+        return s.ToArray();
+    }
+
+    /// <summary>WPF can draw off the island's thread, on one of its own: made when it is first wanted, and kept (it sleeps between the pictures).</summary>
+    internal static async Task<T> OnItsOwnThread<T>(Func<T> work) => await (await Drawer.Value).InvokeAsync(work, System.Windows.Threading.DispatcherPriority.Background);
+
+    private static readonly Lazy<Task<System.Windows.Threading.Dispatcher>> Drawer = new(() =>
+    {
+        var there = new TaskCompletionSource<System.Windows.Threading.Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var t = new Thread(() => { there.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher); System.Windows.Threading.Dispatcher.Run(); }) { IsBackground = true, Name = "Atoll drawing" };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        return there.Task;
+    });
+
     /// <summary>These bytes become the cover of this one, if they are a picture. Its file, or "".</summary>
     public static string Keep(string id, byte[] bytes)
     {

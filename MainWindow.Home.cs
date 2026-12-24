@@ -42,7 +42,7 @@ public partial class MainWindow
     [
         ("notes", "MSTL", "TabNotes"), ("todo", "MTLS", "open"), ("reminders", "MLT", "TabCalendar"), ("clipboard", "MLT", "TabClip"),
         ("calendar", "SM", "TabCalendar"), ("month", "MSL", "TabCalendar"), ("timer", "SM", "TabTimer"), ("stopwatch", "SM", "TabTimer"),
-        ("games", "MSL", "TabFun"), ("manga", "MSL", "TabFun"),
+        ("games", "MSL", "TabFun"), ("gameshelf", "MSTL", "TabFun"), ("gameone", "MSTL", "TabFun"), ("manga", "MSL", "TabFun"), ("mangashelf", "MSTL", "TabFun"),
         ("usage", "MSL", "TabDay"), ("focus", "SM", ""), ("volume", "ST", ""), ("countdown", "SM", "open"),
         ("clock", "SM", "open"), ("worldclock", "MSL", "open"), ("weather", "MSL", "TabWeather"), ("sun", "SM", "TabWeather"), ("music", "MS", "TabMusic"), ("photos", "MSTL", "open"),
         ("control", "MSTL", "TabSystem"), ("power", "MS", ""), ("mixer", "ML", "TabSystem"), ("output", "MS", "TabSystem"), ("discord", "MS", "TabSystem"),
@@ -149,7 +149,7 @@ public partial class MainWindow
     }
 
     /// <summary>They lay themselves out for any room there is.</summary>
-    private static readonly HashSet<string> FreeWidgets = ["power"];
+    private static readonly HashSet<string> FreeWidgets = ["power", .. FunShelves];
 
     /// <summary>
     /// The design a widget is drawn from in so much room, and how much smaller or larger. One that shows a single thing is drawn to
@@ -157,7 +157,7 @@ public partial class MainWindow
     /// </summary>
     private static (WidgetSize Design, double Scale) HomeDesign(string id, double w, double h)
     {
-        if (FreeWidgets.Contains(id)) return (w < HomeGrid.Across(3) + 1 ? WidgetSize.Small : WidgetSize.Medium, 0.79);
+        if (FreeWidgets.Contains(id)) return (w < HomeGrid.Across(3) + 1 ? WidgetSize.Small : WidgetSize.Medium, FunShelves.Contains(id) ? 1 : 0.79);
         bool one = ZoomWidgets.Contains(id);
         var ways = (one ? NativeSizes(id) : HomeKinds.First(k => k.Id == id).Shapes).Select(FromLetter)
             .Select(s => (Shape: s, Size: SizeOf(s))).Select(s => (s.Shape, K: Math.Min(w / s.Size.W, h / s.Size.H), Area: s.Size.W * s.Size.H)).ToList();
@@ -293,7 +293,7 @@ public partial class MainWindow
         if (opens != "open")
         {
             var tab = Tabs.First(t => t.Name == opens);
-            if (id is "games" or "manga") (_settings.FunPart, _funView) = (id, "");   // its own half of the tab
+            if (opens == "TabFun") (_settings.FunPart, _funView) = (id is "manga" or "mangashelf" ? "manga" : "games", "");   // its own half of the tab
             if (tab.Visibility == Visibility.Visible) { tab.IsChecked = true; return; }
         }
         var kind = WidgetKinds.First(k => k.Id == id);

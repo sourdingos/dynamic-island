@@ -86,8 +86,9 @@ public static class GameFinder
             if (r.TryGetProperty("bIsIncompleteInstall", out var half) && half.ValueKind == JsonValueKind.True) return null;
             if (r.TryGetProperty("AppCategories", out var kinds) && kinds.ValueKind == JsonValueKind.Array && kinds.GetArrayLength() > 0
                 && !kinds.EnumerateArray().Any(k => k.ValueKind == JsonValueKind.String && k.GetString() == "games")) return null;
+            string own = S("LaunchExecutable"), exe = own.Length > 0 ? Clean(home + '\\' + own) : "";
             string space = S("CatalogNamespace"), item = S("CatalogItemId"), id = space.Length > 0 && item.Length > 0 ? $"{space}%3A{item}%3A{app}" : app;
-            return new Found(name, "epic", app, home, $"com.epicgames.launcher://apps/{id}?action=launch&silent=true");
+            return new Found(name, "epic", app, home, $"com.epicgames.launcher://apps/{id}?action=launch&silent=true", exe);
         }
         catch (JsonException) { return null; }
     }
@@ -96,7 +97,7 @@ public static class GameFinder
     {
         foreach (var (id, k) in Keys(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\GOG.com\Games"))
             if (S(k, "gameName") is { Length: > 0 } name && S(k, "path") is { Length: > 0 } home && S(k, "dependsOn").Length == 0)
-                yield return new Found(name, "gog", id, home, S(k, "exe"));
+                yield return new Found(name, "gog", id, home, S(k, "exe"), S(k, "exe"));
     }
 
     private static IEnumerable<Found> Ubisoft()
@@ -197,6 +198,43 @@ public static class GameFinder
             launch = $"\"{uninstall[..(end + 4)].Trim('"', ' ')}\" --launch-product={m.Groups[1].Value} --launch-patchline={m.Groups[2].Value}";
         }
         return new Found(name.Trim(), by.Shop, id, home, launch);
+    }
+
+    // ================================================================ its icon
+
+    /// <summary>Whose icon stands for a game that has no cover: its program's, or what its shop keeps. "": there is none. Looks through folders: not on the island's own thread.</summary>
+    public static string IconFile(Game g)
+    {
+        try
+        {
+            if (g.Shop == "riot" && g.ShopId.Length > 0)
+            {
+                var kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Riot Games", "Metadata");
+                if (Directory.Exists(kept) && Directory.EnumerateDirectories(kept, g.ShopId + ".*").SelectMany(d => Directory.EnumerateFiles(d, "*.ico")).FirstOrDefault() is { } ico) return ico;
+            }
+            if (g.Exe.Length > 0 && File.Exists(g.Exe)) return g.Exe;
+            return MainProgram(g.Folder, g.Name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException) { return ""; }
+    }
+
+    /// <summary>The game's own program in its folder: one that bears its name, else the largest.</summary>
+    internal static string MainProgram(string folder, string name)
+    {
+        if (folder.Length < 4 || !Directory.Exists(folder)) return "";
+        string plain = GameShelf.Plain(name).Replace(" ", ""), best = "";
+        double most = double.MinValue;
+        int seen = 0;
+        foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true }))
+        {
+            if (++seen > 300) break;
+            if (Helper(f.FullName)) continue;
+            var own = GameShelf.Plain(Path.GetFileNameWithoutExtension(f.Name)).Replace(" ", "");
+            bool akin = own.Length > 2 && plain.Length > 2 && (own.Contains(plain) || plain.Contains(own));
+            double worth = Math.Log2(f.Length / 100_000.0 + 1) + (akin ? 9 : 0) - 0.7 * f.FullName[folder.Length..].Count(c => c == '\\');
+            if (worth > most) (most, best) = (worth, f.FullName);
+        }
+        return best;
     }
 
     // ================================================================ no shop
