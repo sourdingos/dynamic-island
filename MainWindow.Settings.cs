@@ -208,10 +208,6 @@ public partial class MainWindow
         NotifyAllSwitch.IsChecked = _settings.MirrorAllApps;
         NotifyPhotoSwitch.IsChecked = _settings.SenderPictures;
         _islandColour?.Refresh();
-        HomeActionsChip.IsChecked = _settings.HomeActions;
-        HomeMusicChip.IsChecked = _settings.HomeMusic;
-        HomeWeatherChip.IsChecked = _settings.HomeWeather;
-        HomeAppsChip.IsChecked = _settings.HomeApps;
         YieldSwitch.IsChecked = _settings.YieldToCursor;
         PlacePerAppSwitch.IsChecked = _settings.PlacePerApp;
         FullscreenSwitch.IsChecked = _settings.HideInFullscreen;
@@ -268,16 +264,6 @@ public partial class MainWindow
     {
         s = s.Trim();
         return s.StartsWith('#') ? s : "#" + s;
-    }
-
-    private void HomeLayout_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.HomeActions = HomeActionsChip.IsChecked == true;
-        _settings.HomeMusic = HomeMusicChip.IsChecked == true;
-        _settings.HomeWeather = HomeWeatherChip.IsChecked == true;
-        _settings.HomeApps = HomeAppsChip.IsChecked == true;
-        _settings.Save();
-        BuildHome();
     }
 
     private void Behavior_Click(object sender, RoutedEventArgs e)

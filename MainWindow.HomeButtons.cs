@@ -55,9 +55,19 @@ public partial class MainWindow
                 inside = row;
             }
         }
-        var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = inside, Uid = ButtonKey(id), Cursor = Cursors.Hand };
-        tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BackgroundProperty, "TileBgHover");
+        var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = inside, Uid = ButtonKey(id) };
+        PressTile(tile, circle, () => _ = RunAction(id));
+        var made = new HomeButton { Tile = tile, Circle = circle, Icon = icon, Name = name, Cells = cells };
+        PaintHomeButton(id, made);
+        return made;
+    }
+
+    /// <summary>A tile of Home that is a button as a whole: it lights up under the pointer, and what is in it gives way when it is pressed.</summary>
+    private void PressTile(Border tile, FrameworkElement inside, Action press)
+    {
+        tile.Cursor = Cursors.Hand;
         bool pressed = false;
+        tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BackgroundProperty, "TileBgHover");
         tile.MouseLeave += (_, _) => { pressed = false; tile.SetResourceReference(Border.BackgroundProperty, "TileBg"); };
         tile.MouseLeftButtonDown += (_, _) => pressed = true;
         tile.MouseLeftButtonUp += (_, e) =>
@@ -65,12 +75,9 @@ public partial class MainWindow
             if (!pressed || _justDragged) return;
             pressed = false;
             e.Handled = true;
-            Squeeze(circle);
-            _ = RunAction(id);
+            Squeeze(inside);
+            press();
         };
-        var made = new HomeButton { Tile = tile, Circle = circle, Icon = icon, Name = name, Cells = cells };
-        PaintHomeButton(id, made);
-        return made;
     }
 
     private void PaintHomeButton(string id, HomeButton b)

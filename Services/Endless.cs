@@ -31,7 +31,5 @@ public static class Endless
         Apply(on, property, null);
     }
 
-    public static bool Runs(DependencyObject on, DependencyProperty property) => Running.TryGetValue(on, out var mine) && mine.ContainsKey(property);
-
     private static void Apply(DependencyObject on, DependencyProperty property, AnimationClock? clock) => ((IAnimatable)on).ApplyAnimationClock(property, clock);
 }

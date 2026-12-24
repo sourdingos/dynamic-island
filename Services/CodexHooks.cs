@@ -20,9 +20,6 @@ public static class CodexHooks
 
     private static string ScriptPath => ClaudeHooks.ScriptPath;
 
-    /// <summary>Codex is (or was) used on this computer.</summary>
-    public static bool CodexFound => Directory.Exists(Path.GetDirectoryName(HooksPath));
-
     public static bool IsInstalled
     {
         get

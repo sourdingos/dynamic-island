@@ -85,12 +85,12 @@ public partial class MainWindow
         return new Border { Style = (Style)FindResource("Tile"), Child = row };
     }
 
-    /// <summary>A small cover with rounded corners.</summary>
-    private Grid Thumb(string cover, FrameworkElement face, double w, double h)
+    /// <summary>A cover with rounded corners; what stands in for it is seen till its picture is read, and if there is none.</summary>
+    private static Grid Thumb(string cover, FrameworkElement face, double w, double h, double round = 8)
     {
         var picture = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill };
         picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, cover, w); };
-        return new Grid { Width = w, Height = h, Clip = new RectangleGeometry(new Rect(0, 0, w, h), 8, 8), Children = { face, picture } };
+        return new Grid { Width = w, Height = h, Clip = new RectangleGeometry(new Rect(0, 0, w, h), round, round), Children = { face, picture } };
     }
 
     /// <summary>The last days as bars, today on the right: in one game or in all of them.</summary>

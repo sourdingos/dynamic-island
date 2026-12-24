@@ -301,7 +301,7 @@ public partial class MainWindow
         // every page, drawn whole
         string[] want =
         [
-            "ThemeGallery,LookHost,NewYearHost,LiteSwitch", "CharacterGallery", "IslandTopHost,HomeActionsChip,IslandHost",
+            "ThemeGallery,LookHost,NewYearHost,LiteSwitch", "CharacterGallery", "IslandTopHost,HomeEditSettings,IslandHost",
             "OpeningHost,HoverDelayHost,PlacePerAppSwitch,HideAppChips,GameStatsSwitch", "NotifySwitch,CapsSwitch,DiscordShowSwitch,SoundHost",
             "CommandBox,ShotModeBox,CaptureSwitch,OpenHotkeyHost", "ClaudeHooksButton", "LanguageBox,UpdatesTile,AutostartSwitch,UninstallButton", "CheckHost",
         ];

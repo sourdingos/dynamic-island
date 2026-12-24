@@ -20,7 +20,7 @@ public sealed class KaraokeView : FrameworkElement
 
     private string _text = "";
     private FormattedText? _line, _old;
-    private double _scale = 1, _oldScale = 1;
+    private double _scale = 1;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _changedAt = -10;
     private TimeSpan _start, _length = TimeSpan.FromSeconds(3), _position;
@@ -49,7 +49,7 @@ public sealed class KaraokeView : FrameworkElement
     {
         // the same words again (a repeated "Hey!", a chorus line twice) are a new line all the same: the light starts over
         if (text == _text && start == _start) return;
-        _old = _line; _oldScale = _scale;
+        _old = _line;
         _text = text;
         _line = Format(text, out _scale);
         _weights = KaraokeTiming.Weights(text);

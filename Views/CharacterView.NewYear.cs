@@ -173,7 +173,7 @@ public sealed partial class CharacterView
         Beard = Frozen(new LinearGradientBrush(Color.FromRgb(0xFF, 0xFF, 0xFF), Color.FromRgb(0xDD, 0xE4, 0xEE), 90)),
         Fur = Rgb(0x9C, 0x62, 0x3A), FurLight = Rgb(0xD9, 0xA8, 0x7A), Antler = Rgb(0xE8, 0xC9, 0x96), RedNose = Frozen(new RadialGradientBrush(Color.FromRgb(0xFF, 0x6B, 0x6B), Color.FromRgb(0xD3, 0x14, 0x22))),
         ElfGreen = Frozen(new LinearGradientBrush(Color.FromRgb(0x46, 0xC0, 0x5C), Color.FromRgb(0x1E, 0x8A, 0x3A), 70)), Gold = Rgb(0xFF, 0xC8, 0x3D);
-    private static readonly Pen AntlerPen = FrozenPen(Antler, 1.5), AntlerTip = FrozenPen(Antler, 1.1);
+    private static readonly Pen AntlerPen = FrozenPen(Antler, 1.5);
 
     /// <summary>Ded Moroz: a round rosy face, bushy white brows and beard, a red hat with white fur.</summary>
     private void DrawSanta(DrawingContext dc, double cx, double y, CharacterMood mood)

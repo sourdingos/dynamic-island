@@ -119,14 +119,6 @@ public sealed class AudioService
         return best;
     }
 
-    private static List<string> Tokens(string appId)
-    {
-        var raw = appId.ToLowerInvariant().Replace(".exe", "");
-        return raw.Split(['.', '_', '!', ' ', '-', '\\', '/'], StringSplitOptions.RemoveEmptyEntries)
-                  .Where(t => t.Length >= 4 && t != "microsoft" && t != "app" && !t.All(Uri.IsHexDigit))
-                  .ToList();
-    }
-
     public (float Volume, bool PerApp) GetVolume(string appId)
     {
         try
@@ -219,11 +211,6 @@ public sealed class AudioService
     {
         get { try { return Mic?.AudioEndpointVolume.Mute; } catch { return null; } }
         set { try { var m = Mic; if (m != null && value.HasValue) m.AudioEndpointVolume.Mute = value.Value; } catch (Exception ex) { Log.Write("audio: mic mute: " + ex.GetType().Name + ": " + ex.Message); } }
-    }
-
-    public float MicPeak
-    {
-        get { try { return Mic?.AudioMeterInformation.MasterPeakValue ?? 0; } catch { return 0; } }
     }
 
     public sealed record AppSound(string Name, float Volume, bool Muted);

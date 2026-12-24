@@ -350,8 +350,6 @@ public sealed partial class CalendarService
         return TimeZoneInfo.ConvertTimeFromUtc(t, z.Tz!);
     }
 
-    private static bool ParseDate(string prms, string value, out DateTime result, out bool allDay) => ParseDate(prms, value, out result, out allDay, out _, out _);
-
     /// <summary>A date or date-time: in local time, and as written (wall) with its zone.</summary>
     private static bool ParseDate(string prms, string value, out DateTime result, out bool allDay, out DateTime wall, out Zone? zone)
     {

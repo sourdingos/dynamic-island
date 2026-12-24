@@ -123,9 +123,8 @@ public partial class MainWindow
     {
         double high = wide * CoverHeight / CoverWidth, r = Math.Clamp(wide * 0.12, 6, 14);
         bool tiny = wide < 46;
-        var picture = new Image { Width = wide, Height = high, Stretch = Stretch.UniformToFill };
-        picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, c.Cover, wide); };
-        var cover = new Grid { Width = wide, Height = high, Clip = new RectangleGeometry(new Rect(0, 0, wide, high), r, r), Children = { c.Face(wide), picture }, Background = Brushes.Transparent };
+        var cover = Thumb(c.Cover, c.Face(wide), wide, high, r);
+        cover.Background = Brushes.Transparent;
         if (c.Badge.Length > 0)
             cover.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(tiny ? 3 : 5), CornerRadius = new CornerRadius(8), MinWidth = 16, Height = tiny ? 14 : 16, Padding = tiny ? new Thickness(3, 0, 3, 0.5) : new Thickness(5, 0, 5, 1), Background = TintText("#30D158"), Child = new TextBlock { Text = c.Badge, FontSize = tiny ? 9 : 10.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
         bool starts = o.Click == "start" && c.Start != null;
@@ -228,9 +227,8 @@ public partial class MainWindow
             {
                 double high = room.Height - body.Margin.Top * 2, wide = Math.Min(high / 1.38, room.Width * 0.42);
                 high = wide * 1.38;
-                var picture = new Image { Width = wide, Height = high, Stretch = Stretch.UniformToFill };
-                picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, g.Cover, wide); };
-                var cover = new Grid { Width = wide, Height = high, Clip = new RectangleGeometry(new Rect(0, 0, wide, high), strip ? 7 : 12, strip ? 7 : 12), Children = { c.Face(wide), picture }, VerticalAlignment = VerticalAlignment.Center };
+                var cover = Thumb(g.Cover, c.Face(wide), wide, high, strip ? 7 : 12);
+                cover.VerticalAlignment = VerticalAlignment.Center;
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(strip ? 10 : 14, 0, 0, 0) };
                 DockPanel.SetDock(cover, Dock.Left);
                 var inside = new DockPanel { Background = Brushes.Transparent, Children = { cover } };
@@ -316,9 +314,7 @@ public partial class MainWindow
         var rows = new WrapPanel { Margin = new Thickness(0, 6, -8, 0) };
         foreach (var c in titles)
         {
-            var picture = new Image { Width = wide, Height = high, Stretch = Stretch.UniformToFill };
-            picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, c.Cover, wide); };
-            var front = new Grid { Width = wide, Height = high, Clip = new RectangleGeometry(new Rect(0, 0, wide, high), 9, 9), Children = { c.Face(wide), picture } };
+            var front = Thumb(c.Cover, c.Face(wide), wide, high, 9);
             var number = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var mark = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Child = number };
             mark.SetResourceReference(Border.BackgroundProperty, "AccentBlue");

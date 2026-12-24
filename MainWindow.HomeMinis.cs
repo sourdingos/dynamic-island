@@ -62,22 +62,7 @@ public partial class MainWindow
         var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(0), Child = inside, Uid = MiniKey(id), ToolTip = kind.Name };
         tile.ToolTipOpening += (_, _) => tile.ToolTip = kind.Tip?.Invoke() is { Length: > 0 } more ? kind.Name + ": " + more : kind.Name;
         System.Windows.Automation.AutomationProperties.SetName(tile, kind.Name);
-        if (kind.Press != null)
-        {
-            tile.Cursor = Cursors.Hand;
-            bool pressed = false;
-            tile.MouseEnter += (_, _) => tile.SetResourceReference(Border.BackgroundProperty, "TileBgHover");
-            tile.MouseLeave += (_, _) => { pressed = false; tile.SetResourceReference(Border.BackgroundProperty, "TileBg"); };
-            tile.MouseLeftButtonDown += (_, _) => pressed = true;
-            tile.MouseLeftButtonUp += (_, e) =>
-            {
-                if (!pressed || _justDragged) return;
-                pressed = false;
-                e.Handled = true;
-                Squeeze(made.View);
-                made.View.Press?.Invoke();
-            };
-        }
+        if (kind.Press != null) PressTile(tile, made.View, () => made.View.Press?.Invoke());
         if (kind.Wheel != null) tile.MouseWheel += (_, e) => { e.Handled = true; made.View.Wheel?.Invoke(e.Delta > 0 ? 1 : -1); };
         var mini = new HomeMini(tile, made, name, says, cells);
         TellMini(mini);

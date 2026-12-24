@@ -332,12 +332,8 @@ BitmapSource bmp, out int w, out int h)
 
     // ------------------------------------------------------------ translate
 
-    /// <summary>Google Translate public endpoint (no key). Only called when the user presses "Перевести".</summary>
-    public static async Task<string> TranslateAsync(string text, string to)
-        => (await TranslateDetailedAsync(text, to)).Text;
-
     /// <summary>
-    /// Translate with Google's public endpoint. If the text is already in the target language
+    /// Google Translate's public endpoint (no key), only called when the user presses "Перевести". If the text is already in the target language
     /// (a Russian text "to Russian"), it goes the other way - to English, or to Russian when the target is English.
     /// </summary>
     public static async Task<(string Text, string From, string To)> TranslateDetailedAsync(string text, string to)

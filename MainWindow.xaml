@@ -1272,18 +1272,12 @@
                 <StackPanel x:Name="IslandTopHost"/>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="БЛОКИ НА ГЛАВНОЙ" Margin="0,0,0,10"/>
-                    <WrapPanel>
-                      <CheckBox x:Name="HomeActionsChip" Style="{StaticResource ChipToggle}" Content="Быстрые действия" Click="HomeLayout_Click"/>
-                      <CheckBox x:Name="HomeMusicChip" Style="{StaticResource ChipToggle}" Content="Музыка" Click="HomeLayout_Click"/>
-                      <CheckBox x:Name="HomeWeatherChip" Style="{StaticResource ChipToggle}" Content="Погода" Click="HomeLayout_Click"/>
-                      <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
-                    </WrapPanel>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,10"
-                               Text="Порядок плиток меняется прямо на острове: зажмите Ctrl и перетащите плитку — на «Главной» и во вкладке «Система»."/>
-                    <Button Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Padding="14,7" Content="Настроить главную прямо на острове" Click="HomeEdit_Click"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="ГЛАВНАЯ" Margin="0,0,0,10"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Блоки, кнопки быстрых действий, виджеты и мини-виджеты ставятся, двигаются и меняют размер прямо на главной. Туда ведут эта кнопка, карандаш в шапке главной и долгое нажатие на плитку."/>
+                    <Button x:Name="HomeEditSettings" Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Padding="14,7" Content="Настроить главную прямо на острове" Click="HomeEdit_Click"/>
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="Там же добавляются виджеты: заметки, список дел, календарь, таймер, буфер обмена, система и другие. Открыть настройку можно и карандашом в шапке главной, и долгим нажатием на плитку."/>
+                               Text="Во вкладке «Система» порядок плиток меняется так: зажмите Ctrl и перетащите плитку."/>
                   </StackPanel>
                 </Border>
                 <StackPanel x:Name="IslandHost"/>

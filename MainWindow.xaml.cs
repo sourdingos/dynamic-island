@@ -4421,12 +4421,6 @@ public partial class MainWindow : Window
         HandlePill.BeginAnimation(WidthProperty, null);
     }
 
-    private double MonitorTop()
-    {
-        var screen = Forms.Screen.FromPoint(new System.Drawing.Point((int)((Left + Width / 2) * Dpi), (int)((Top + 20) * Dpi)));
-        return screen.Bounds.Top / Dpi;
-    }
-
     private bool _handlePressed;
     private double _handlePressY;
 

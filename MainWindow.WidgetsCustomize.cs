@@ -96,8 +96,6 @@ public partial class MainWindow
 
     private Rect SnapRect(Rect r) => GridLayout.Snap(r, GridAt(r));
 
-    private bool PlaceFree(Rect r, string? except) => GridLayout.Free(r, OthersThan(except), GalleryBlock);
-
     /// <summary>The free grid place nearest to where it was dropped (it never lands on top of another widget).</summary>
     private Rect FreeNear(Rect want, string? except) => GridLayout.Nearest(want, GridAt(want), OthersThan(except), GalleryBlock) ?? SnapRect(want);
 

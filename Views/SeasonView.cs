@@ -159,9 +159,6 @@ public sealed partial class SeasonView : FrameworkElement
         if (k < 0.5) dc.Pop();
     }
 
-    /// <summary>It goes over from one look to the other: a picture more is wanted.</summary>
-    public bool Turning => _turned is not { } since || Environment.TickCount64 - since < 260;
-
     private void DrawAs(DrawingContext dc, double w, double h)
     {
         switch (_kind)
@@ -478,22 +475,6 @@ public sealed partial class SeasonView : FrameworkElement
     }
 
     // ---- liquid glass: colours drifting and blending under the glass, an iridescent rim, a specular sheen
-
-    /// <summary>HSV (hue in degrees) to a colour with this alpha.</summary>
-    private static Color Hsv(double hue, double sat, double val, byte alpha)
-    {
-        hue = ((hue % 360) + 360) % 360;
-        double c = val * sat, x = c * (1 - Math.Abs(hue / 60 % 2 - 1)), m = val - c;
-        (double r, double g, double b) = hue switch
-        {
-            < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), < 180 => (0.0, c, x),
-            < 240 => (0.0, x, c), < 300 => (x, 0.0, c), _ => (c, 0.0, x),
-        };
-        return Color.FromArgb(alpha, (byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
-    }
-
-    // the palette the blobs wander through: pink, magenta, violet, blue, cyan (no greens or browns: blends stay clean)
-    private static readonly double[] LiquidHues = [335, 300, 265, 225, 192];
 
     private void DrawLiquid(DrawingContext dc, double w, double h)
     {

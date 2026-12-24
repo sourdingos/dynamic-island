@@ -242,6 +242,4 @@ public partial class MainWindow
         PhotoHost.Visibility = img != null ? Visibility.Visible : Visibility.Collapsed;
         ApplyGlass();
     }
-
-    private bool HasPhoto => PhotoHost.Visibility == Visibility.Visible;
 }

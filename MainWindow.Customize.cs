@@ -501,18 +501,7 @@ public partial class MainWindow
             SettingsSwitch(L.T("12-часовой формат времени"), () => _settings.Clock12, v => _settings.Clock12 = v),
             SettingsSwitch(L.T("Показывать секунды"), () => _settings.ClockSeconds, v => _settings.ClockSeconds = v)));
 
-        // Island: Home's buttons, the tabs, the desktop widgets
-        var chosen = _settings.Actions.Where(id => AllActions.Any(a => a.Id == id)).ToList();
-        var actions = chosen.Concat(AllActions.Select(a => a.Id).Where(id => !chosen.Contains(id)))
-            .Select(id => new StripItem(id, AllActions.First(a => a.Id == id).Label, chosen.Contains(id)));
-        IslandHost.Children.Add(SettingsTile(L.T("КНОПКИ НА ГЛАВНОЙ"),
-            SettingsHint(L.T("Перетащите, чтобы поменять порядок. Нажмите, чтобы убрать кнопку или вернуть её.")),
-            ReorderStrip(actions, state =>
-            {
-                _settings.Actions = state.Where(s => s.On).Select(s => s.Id).ToList();
-                _settings.Save();
-                BuildHome();
-            })));
+        // Island: the tabs, the desktop widgets (what is on Home is changed on Home itself)
         var tabs = OrderedTabs().Select(t => new StripItem(t.Name, (string)t.Content, !_settings.HiddenTabs.Contains(t.Name) || t == TabHome, t == TabHome));
         IslandHost.Children.Add(SettingsTile(L.T("ВКЛАДКИ"),
             SettingsHint(L.T("Перетащите, чтобы поменять порядок. Нажмите, чтобы скрыть вкладку или вернуть её.")),

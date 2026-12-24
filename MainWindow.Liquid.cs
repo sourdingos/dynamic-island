@@ -368,28 +368,6 @@ public partial class MainWindow
         return Math.Max(Math.Min(4, h / 2), full * Math.Clamp(_settings.Roundness, 0, 100) / 100.0);
     }
 
-    /// <summary>
-    /// Notch shape: flat top flush with the screen edge, small concave "ears" that melt into it,
-    /// rounded bottom corners.
-    /// </summary>
-    private static Geometry DockedGeometry(double w, double h, double r)
-    {
-        const double ear = 9;
-        var g = new StreamGeometry();
-        using (var c = g.Open())
-        {
-            c.BeginFigure(new Point(-ear, 0), true, true);
-            c.QuadraticBezierTo(new Point(0, 0), new Point(0, ear), true, true);
-            c.LineTo(new Point(0, h - r), true, true);
-            c.ArcTo(new Point(r, h), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
-            c.LineTo(new Point(w - r, h), true, true);
-            c.ArcTo(new Point(w, h - r), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
-            c.LineTo(new Point(w, ear), true, true);
-            c.QuadraticBezierTo(new Point(w, 0), new Point(w + ear, 0), true, true);
-        }
-        return g;
-    }
-
     /// <summary>The plain pill last drawn, in what makes it: a frame that would draw it again changes nothing.</summary>
     private (double W, double H, double R, Edge Edge, bool Attached, double Bump, double BumpX)? _shapeDrawn;
 
@@ -773,23 +751,5 @@ public partial class MainWindow
         st = new ScaleTransform(1, 1);
         el.RenderTransform = new TransformGroup { Children = { st, new TranslateTransform() } };
         return st;
-    }
-
-    /// <summary>Disappear: quick fade with a little blur and shrink.</summary>
-    private void Conceal(FrameworkElement el, Action? done = null)
-    {
-        var dur = TimeSpan.FromMilliseconds(160);
-        var fade = new DoubleAnimation(0, dur);
-        if (done != null) fade.Completed += (_, _) => done();
-        el.BeginAnimation(OpacityProperty, fade);
-
-        if (el.RenderTransform is TransformGroup { Children.Count: > 0 } group && group.Children[0] is ScaleTransform st && !st.IsFrozen)
-        {
-            st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.97, dur));
-            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.97, dur));
-        }
-        var blur = new BlurEffect { Radius = 0, RenderingBias = RenderingBias.Performance };
-        el.Effect = blur;
-        blur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(0, 14, dur));
     }
 }

@@ -189,7 +189,7 @@ public partial class MainWindow
         if (sameOrder) all = [.. all.OrderBy(c => _shelfOrder.IndexOf(c.Id) is >= 0 and var at ? at : int.MaxValue)];
         _shelfOrder = all.ConvertAll(c => c.Id);
         _shelfHost.Children.Add(ShelfFilters(filter));
-        if (all.Count == 0) { _shelfHost.Children.Add(EmptyShelf(filter)); Remeasure(); return; }
+        if (all.Count == 0) { _shelfHost.Children.Add(EmptyShelf()); Remeasure(); return; }
         int most = _funRows * ShelfColumns;
         var rows = new WrapPanel { Margin = new Thickness(0, 0, -8, 0) };
         foreach (var c in all.Take(most)) rows.Children.Add(ShelfCover(c.Make()));
@@ -235,7 +235,7 @@ public partial class MainWindow
         return row;
     }
 
-    private Border EmptyShelf(string filter)
+    private Border EmptyShelf()
     {
         bool none = GamesOpen ? Games.Games.All(g => g.Ignored) : Mangas.Titles.Count == 0;
         var words = new TextBlock
@@ -376,10 +376,7 @@ public partial class MainWindow
     private Grid CardFrame(string cover, FrameworkElement face, UIElement under, UIElement beside)
     {
         const double w = 138, h = 190;
-        var picture = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill };
-        picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, cover, w); };
-        var front = new Grid { Width = w, Height = h, Clip = new RectangleGeometry(new Rect(0, 0, w, h), 14, 14), Children = { face, picture } };
-        var left = new StackPanel { Width = w, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top, Children = { front, under } };
+        var left = new StackPanel { Width = w, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top, Children = { Thumb(cover, face, w, h, 14), under } };
         var frame = new Grid();
         frame.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         frame.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
