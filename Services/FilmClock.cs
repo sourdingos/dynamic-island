@@ -30,6 +30,9 @@ internal static class FilmClock
     /// <summary>The seconds of the film so far.</summary>
     public static double Now => _gone;
 
+    /// <summary>Time stands: what waits for it to pass must not be begun.</summary>
+    public static unsafe bool Stands => _clocks != null;
+
     /// <summary>From now on time stands, at this moment of this day.</summary>
     public static unsafe void Take(Dispatcher ui, DateTime wall)
     {

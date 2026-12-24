@@ -450,7 +450,7 @@ public partial class MainWindow
         _settings.FunWidgets["gameshelf"] = new() { Show = "last", Under = "name" };
         _settings.HomePlaces = new()
         {
-            ["w:manga"] = [0, 0, 6, 2], ["w:weather"] = [0, 2, 4, 2], ["w:notes"] = [4, 2, 4, 2], ["w:gameshelf"] = [0, 4, 4, 2], ["w:clock"] = [4, 4, 2, 2],
+            ["w:manga"] = [0, 0, 6, 2], ["w:gameshelf"] = [0, 2, 4, 2], ["w:notes"] = [4, 2, 4, 2], ["w:weather"] = [0, 4, 4, 2], ["w:clock"] = [4, 4, 2, 2],
         };
         BuildHome();
         TabHome.IsChecked = true;
@@ -477,7 +477,7 @@ public partial class MainWindow
         Hold(false);
         await Roll(0.3);
         // larger, by its corner, over the place it has left
-        var grip = HomeTiles.SlotOf(Tile("w:gameshelf"));
+        var grip = HomeTiles.SlotOf(Tile("w:weather"));
         Point Corner(double cols, double rows) => InTiles((grip.X + 0.01) / (HomeGrid.Cell + HomeGrid.Gap) + cols - 0.2, grip.Y / (HomeGrid.Row + HomeGrid.Gap) + rows - 0.2);
         Hand(Corner(4, 2), 0.55);
         await Until(5);
@@ -506,7 +506,7 @@ public partial class MainWindow
             int i = MiniKinds.FindIndex(k => k.Id == id);
             MiniKinds[i] = MiniKinds[i] with { Press = () => { } };
         }
-        static MiniPart Part(string id, string back = "", string color = "", string look = "") => new() { Id = id, Back = back, Color = color, Look = look };
+        static MiniPart Part(string id, string look = "") => new() { Id = id, Look = look };
         CameraOnCapsule(0);
         PlaceNow(new Point(60, 200));
         await Wait(0.5);
@@ -514,8 +514,8 @@ public partial class MainWindow
         Camera(3.05, -18, seconds: 1.6);
         _settings.Parts = new MiniParts
         {
-            Left = [Part("game", look: "icon"), Part("manga"), Part("signout", "#2BA6D6", "#FFFFFF"), Part("lock", "#6C6C74", "#FFFFFF")],
-            Right = [Part("sleep", "#5E5CE6", "#FFFFFF"), Part("restart", "#F08A00", "#FFFFFF"), Part("shutdown", "#E0352B", "#FFFFFF"), Part("date", look: "leaf")],
+            Left = [Part("game", "icon"), Part("dial"), Part("signout"), Part("lock")],
+            Right = [Part("sleep"), Part("restart"), Part("shutdown"), Part("date", "leaf")],
         };
         BuildMinis();
         MiniView Circle(string id) => _sideMinis.First(m => m.Kind.Id == id).View;
@@ -721,7 +721,7 @@ public partial class MainWindow
     {
         FilmShelves();
         PlaySong();
-        _settings.Parts = new MiniParts { Left = [new() { Id = "manga" }, new() { Id = "game", Look = "icon" }], Right = [new() { Id = "volume", Look = "ring" }, new() { Id = "shutdown", Back = "#E0352B", Color = "#FFFFFF" }] };
+        _settings.Parts = new MiniParts { Left = [new() { Id = "dial" }, new() { Id = "tab:TabNotes" }, new() { Id = "game", Look = "icon" }], Right = [new() { Id = "sleep" }, new() { Id = "shutdown" }] };
         BuildMinis();
         CameraOnCapsule(0);
         PlaceNow(new Point(-160, 230));

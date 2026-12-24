@@ -78,6 +78,9 @@ public partial class MainWindow
     private void RefreshFpsAccess()
     {
         if (IsToolRun) return;
+#if DEBUG
+        if (FilmClock.Stands) return;   // Windows' tracing waits for the clock to go on
+#endif
         bool ok = _fps.Running || FpsMeter.HelperAlive() || ProbeFps();
         FpsStatus.Text = ok
             ? L.T("Счётчик FPS работает: в играх он появится в пилюле")
