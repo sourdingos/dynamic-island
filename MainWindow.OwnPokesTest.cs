@@ -131,6 +131,23 @@ public partial class MainWindow
             string told = got == times ? "" : $": the whole click went to the window behind {whole}, only the release {onlyUp}, nobody got it {none}, twice {twice} ({string.Join("; ", lost.Take(6))})";
             check($"{name}: {where} ({w:0}×{h:0}): {got} of {times} clicks reached the pill{told}", got == times);
         }
+        // and the other way round: beside it, on its shadow and further off, every click is the other window's
+        int theirs = 0, all = 0;
+        var kept = new List<string>();
+        foreach (var by in new[] { new Vector(-14, 14), new Vector(-70, 10), new Vector(-190, 20), new Vector(w + 14, 14), new Vector(w + 90, 8), new Vector(w + 240, 24), new Vector(w / 2, h + 9), new Vector(w * 0.3, h + 26), new Vector(w * 0.7, h + 60), new Vector(w / 2, h + 130) })
+            foreach (int stop in new[] { 40, 120 })
+            {
+                int downs = behind.Downs, ups = behind.Ups, before = _pokes;
+                var from = new Point(tl.X + w / 2 + (rnd.NextDouble() - 0.5) * 900, 330 + rnd.NextDouble() * 200);
+                await Task.Run(() => Poke(from, tl + by, 150 + rnd.Next(150), stop, 60));
+                await Task.Delay(200);
+                all++;
+                if (behind.Downs == downs + 1 && behind.Ups == ups + 1 && _pokes == before) theirs++;
+                else kept.Add($"{by.X:0}×{by.Y:0} after {stop} ms: down {behind.Downs - downs}, up {behind.Ups - ups}, ours {_pokes - before}");
+                Native.SetCursorPos(300, 700);
+                await Task.Delay(220);
+            }
+        check($"{name}: beside the pill {theirs} of {all} clicks reached the window behind{(kept.Count > 0 ? ": " + string.Join("; ", kept.Take(6)) : "")}", theirs == all);
         _pokes = -1;
     }
 

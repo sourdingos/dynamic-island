@@ -321,8 +321,8 @@ public sealed class MiniView : FrameworkElement
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        _over = _down = false;
-        Grow(1);
+        _over = false;
+        if (!_down) Grow(1);
         InvalidateVisual();
     }
 
@@ -330,7 +330,16 @@ public sealed class MiniView : FrameworkElement
     {
         if (Press == null) { base.OnMouseLeftButtonDown(e); return; }
         e.Handled = _down = true;
+        CaptureMouse();   // it shrinks under the press: a cursor near its rim would be off it before the button is up
         Grow(0.9);
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (!_down) return;
+        _down = false;
+        Grow(_over ? _alone ? 1.12 : 1.06 : 1);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -338,8 +347,10 @@ public sealed class MiniView : FrameworkElement
         if (Press == null || !_down) { base.OnMouseLeftButtonUp(e); return; }
         e.Handled = true;
         _down = false;
+        ReleaseMouseCapture();
         Grow(_over ? _alone ? 1.12 : 1.06 : 1);
-        Press();
+        var at = e.GetPosition(this);
+        if (at.X > -8 && at.Y > -8 && at.X < ActualWidth + 8 && at.Y < ActualHeight + 8) Press();   // taken away from it first: not a click
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)

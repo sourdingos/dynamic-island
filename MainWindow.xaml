@@ -1577,6 +1577,8 @@
         <!-- ripples from clicks spread here (clipped to the island) -->
         <Canvas x:Name="RippleLayer" IsHitTestVisible="False"/>
       </Grid>
+        <!-- own: the few pixels between the island and the top of the screen are the island's (MainWindow.Window.cs) -->
+        <Border x:Name="TopCatch" Background="#01000000" VerticalAlignment="Top" Visibility="Collapsed"/>
         <!-- the New Year garland around the folded pill (Settings > Layout): reaches outside the island, moves with it -->
         <v:GarlandView x:Name="Garland" Margin="-30,-14,-30,-72" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
         <!-- the New Year's snow settling on the pill, and frost in its corners -->

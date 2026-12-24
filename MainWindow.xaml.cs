@@ -112,7 +112,11 @@ public partial class MainWindow : Window
 
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
-        Island.LostMouseCapture += (_, _) => { if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input); };
+        Island.LostMouseCapture += (_, _) =>
+        {
+            if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input);
+            else if (_pressed && Mouse.LeftButton != MouseButtonState.Pressed) { _pressed = false; Release(); Unsquish(0); }   // let go somewhere we didn't hear of
+        };
         _gaze.Tick += (_, _) => { Measure("gaze", UpdateGaze); SeasonBeat(); };
         _blink.Tick += (_, _) => Blink();
         // hover: not while typing (the cursor just happens to sit there), and on the tab that fits the moment
@@ -4254,6 +4258,9 @@ public partial class MainWindow : Window
         _pressWindow = new Point(Left, Top);
         _samples.Clear();
         _samples.Add((DateTime.Now, _pressCursor));
+        // the capsule gives way under the press: near its rim it is gone from under the cursor before the button is up, and the
+        // window behind would hear of that. Last here: taking the mouse makes WPF tell of a move at once
+        if (_mode == Mode.Compact) Mouse.Capture(Island, CaptureMode.SubTree);
     }
 
     private void Island_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -4308,12 +4315,14 @@ public partial class MainWindow : Window
     private void Island_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         Release();
-        if (!_pressed)
+        bool pressed = _pressed;
+        _pressed = false;
+        if (!_dragging && ReferenceEquals(Mouse.Captured, Island)) Mouse.Capture(null);
+        if (!pressed)
         {
             Unsquish(1.6);
             return;
         }
-        _pressed = false;
 
         if (_dragging)
         {
@@ -4345,6 +4354,7 @@ public partial class MainWindow : Window
         }
 
         Unsquish(1.6);
+        if ((CursorDip() - _pressCursor).Length > 14 && !CursorOnIsland()) return;   // taken elsewhere before it was let go (a pinned island isn't dragged): not a click
         // easter egg: poking a character shows one of seven emotions
         if (TryEmote(e)) return;
         // plain click on the compact pill opens it (a double click chosen: once it is sure no second click follows)
