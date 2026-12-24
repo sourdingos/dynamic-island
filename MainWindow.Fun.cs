@@ -42,9 +42,15 @@ public partial class MainWindow
     {
         _settings.FunPart = part;
         _funView = view;
-        OpenTab(TabFun);
         RenderFun();
+        _funMade = true;
+        // from the open island itself: the pointer is on it, it needn't take the keyboard (with that it wouldn't fold as the pointer leaves)
+        if (_mode == Mode.Expanded) TabFun.IsChecked = true; else OpenTab(TabFun);
+        _funMade = false;
     }
+
+    /// <summary>The page has just been made: it needn't be made again as it is shown.</summary>
+    private bool _funMade;
 
     private void BuildFunHead()
     {
@@ -97,6 +103,7 @@ public partial class MainWindow
     /// <summary>The island was folded and is open again: what was being searched for or read stands as it was; a card and the shelf are drawn anew.</summary>
     private void ShowFunPage()
     {
+        if (_funMade) { Remeasure(); return; }
         bool there = _funBody.Children.Count > 0;
         if (there && (_funView is "add" or "setup" || IsShare(_funView))) { Remeasure(); return; }
         if (there && _funView.Length > 0) RedrawCard(); else RenderFun();

@@ -87,6 +87,8 @@ public partial class MainWindow
             await Task.Delay(1200);
             if (_mode != Mode.Expanded) { Expand(); await Task.Delay(900); }
         }
+        _games.Games.Add(new Game { Name = "Лунный дозор", Exe = @"C:\demo\g.exe", Before = 400, Last = DateTime.Now });
+        TickHome();
         var tile = () => (FrameworkElement)_homeWidgets["games"].Tile;
         foreach (var (what, to) in new (string, Func<Point, Point>?)[] { ("the hand stays", null), ("it goes on trembling", p => p with { X = p.X + 9, Y = p.Y + 4 }), ("it comes up to the page", p => p with { Y = 150 }), ("it goes away", p => p with { Y = p.Y + 260 }) })
         {
@@ -104,6 +106,18 @@ public partial class MainWindow
             bool open = _mode == Mode.Expanded;
             check($"a click low on Home ({at.Y:0} px down; the island {high:0} → {Island.ActualHeight:0} px), {what}: {_mode}, {(TabFun.IsChecked == true ? "its page" : "another page")}", TabFun.IsChecked == true && open == (what != "it goes away"));
         }
+        // a row of the widget opens the game's card, and nothing keeps the island open after that
+        await Home();
+        var name = FindAll<System.Windows.Controls.TextBlock>(tile()).First(t => t.Text == "Лунный дозор");
+        await GlideTo(MiddleOf(name), 200);
+        await Task.Delay(150);
+        PressMouse(true); await Task.Delay(70); PressMouse(false);
+        await Task.Delay(900);
+        Keyboard.ClearFocus();
+        bool card = _mode == Mode.Expanded && TabFun.IsChecked == true && _funView == _games.Games[0].Id;
+        await GlideTo(new Point(80, 760), 400);
+        await Task.Delay(1500);
+        check($"a click on a game's row: its card is open ({card}); the pointer gone, the island folds ({_mode})", card && _mode == Mode.Compact);
         SetMode(Mode.Compact);
         Native.SetCursorPos(60, 900);
         Island.IsHitTestVisible = false;
