@@ -69,6 +69,19 @@ public partial class MainWindow
     /// <summary>The ready shadow against the exact one: the same, where it can be seen.</summary>
     private async Task SameShadowAsync(string folder, Action<string, bool> check)
     {
+        // made while nobody asks for them: soon after the start, and as the shadow takes the colour of a song's cover
+        bool Ready() => Views.SoftShadow.Made(ShadowLook(RestRadius(600))) && Views.SoftShadow.Made(ShadowLook(RestRadius(CompactHeight)));
+        var lite = _settings.LiteGraphics;
+        _settings.LiteGraphics = false;
+        SetMode(Mode.Compact);
+        for (int i = 0; i < 120 && !Ready(); i++) await Task.Delay(100);
+        check($"folded, a while after the start: the shadow of the open island is ready ({IslandShadow.Color})", Ready());
+        PlayMade("Кукушка", "Кино", "ru.yandex.desktop.music");
+        await Task.Delay(4000);
+        check($"a song plays, the shadow has its colour ({IslandShadow.Color}): that is ready too, before the island opens", IslandShadow.Color != Colors.Black && Ready());
+        PlayMade("", "", "");
+        await Task.Delay(3000);
+        _settings.LiteGraphics = lite;
         _pinnedOpen = true;
         TabHome.IsChecked = true;
         Expand();

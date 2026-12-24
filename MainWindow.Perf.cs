@@ -149,7 +149,9 @@ public partial class MainWindow
     /// </summary>
     private void WarmPages()
     {
-        if (_warmIn == 0 || --_warmIn > 0) return;
+        if (_warmIn == 0) return;
+        if (--_warmIn == 8) WarmOpening();
+        if (_warmIn > 0) return;
         _warmIn = 1;
         if (_mode != Mode.Compact || _rendering || ExpandedView.Visibility == Visibility.Visible || Island.IsMouseOver) return;
         _coldPages ??= new([(HomePage, null), (MusicPage, null), (TimerPage, null), (SystemPage, null), (CalendarPage, RenderCalendar), (NotesPage, RenderNotes),

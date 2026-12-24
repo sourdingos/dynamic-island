@@ -119,6 +119,7 @@ public partial class MainWindow
         fx.Opacity = ShadowOpacity;
         fx.BeginAnimation(DropShadowEffect.ColorProperty, new ColorAnimation(fromColor, want, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
         fx.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(fromOpacity, fx.Opacity, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        ShadowsSoon(1300);
     }
 
     // ---------------------------------------------------------------- a press under the cursor

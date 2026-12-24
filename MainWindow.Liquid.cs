@@ -153,15 +153,7 @@ public partial class MainWindow
     private void PlayChromatic(double px = 7)
     {
         if (Lite || PerfNoChromatic) return;
-        if (!_chromaticTried)
-        {
-            _chromaticTried = true;
-            _chromatic = Views.ChromaticEffect.TryCreate();
-            // WPF leaves two kernel events behind each time a ps_2_0 shader comes back onto its render thread (its
-            // software stand-in is made again; the lens's ps_3_0 has none): taken off after every opening and notice,
-            // that was ~2 handles a time for good. A second user that is never drawn keeps it there.
-            if (_chromatic != null) Root.Children.Add(new System.Windows.Controls.Border { Visibility = Visibility.Collapsed, Effect = Views.ChromaticEffect.TryCreate() });
-        }
+        MakeChromatic();
         if (_chromatic == null || IslandBody.ActualWidth < 10) return;
 
         double peak = px / Math.Max(200, IslandBody.ActualWidth);
@@ -172,6 +164,18 @@ public partial class MainWindow
         anim.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(230)), new CubicEase { EasingMode = EasingMode.EaseOut }));
         anim.Completed += (_, _) => { if (IslandBody.Effect == _chromatic) IslandBody.Effect = null; }; // back to crisp
         _chromatic.BeginAnimation(Views.ChromaticEffect.AmountProperty, anim);
+    }
+
+    /// <summary>The effect itself, once: its shader is compiled (own: soon after the start, not as the island opens for the first time).</summary>
+    private void MakeChromatic()
+    {
+        if (_chromaticTried) return;
+        _chromaticTried = true;
+        _chromatic = Views.ChromaticEffect.TryCreate();
+        // WPF leaves two kernel events behind each time a ps_2_0 shader comes back onto its render thread (its
+        // software stand-in is made again; the lens's ps_3_0 has none): taken off after every opening and notice,
+        // that was ~2 handles a time for good. A second user that is never drawn keeps it there.
+        if (_chromatic != null) Root.Children.Add(new System.Windows.Controls.Border { Visibility = Visibility.Collapsed, Effect = Views.ChromaticEffect.TryCreate() });
     }
 
     /// <summary>A soft coloured flash around the island when something happens.</summary>

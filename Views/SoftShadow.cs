@@ -61,7 +61,7 @@ public sealed class SoftShadow : FrameworkElement
     public static void Make(Look look)
     {
         if (Pictures.ContainsKey(look)) return;
-        if (Pictures.Count > 60) Pictures.Clear();   // colours have come and gone
+        if (Pictures.Count >= 40) foreach (var old in Pictures.Keys.Where(l => l.Color != look.Color).ToList()) Pictures.Remove(old);   // songs have come and gone
         double c = look.Corner, o = look.Out, side = 2 * c + 2, all = side + 2 * o, round = Math.Max(0, look.Radius - Under * 0.6);
         var outside = new GeometryGroup
         {

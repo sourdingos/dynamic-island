@@ -4826,6 +4826,7 @@ public partial class MainWindow : Window
         IslandShadow.Opacity = ShadowOpacity;
         IslandShadow.BlurRadius = liquid ? 24 : 34;
         IslandShadow.ShadowDepth = liquid ? 8 : 6;
+        if (IsLoaded) ShadowsSoon(600);
     }
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e) => ToggleTheme();

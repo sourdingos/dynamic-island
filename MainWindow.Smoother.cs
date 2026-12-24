@@ -48,10 +48,20 @@ public partial class MainWindow
     /// <summary>What is behind the island shows through its body.</summary>
     private bool SeenThrough => ClearBlur || !FrostHost.IsVisible && !PhotoHost.IsVisible && (FindResource("IslandBg") as SolidColorBrush)?.Color.A != 255;
 
+    private int _shadowsSoon;
+
+    /// <summary>The shadow gets another look (a theme, the colour of a song's cover): its pictures are there before the island opens the next time.</summary>
+    private async void ShadowsSoon(int ms)
+    {
+        int asked = ++_shadowsSoon;
+        await Task.Delay(ms);
+        if (asked == _shadowsSoon && !_shutDown) ShadowsAhead();
+    }
+
     /// <summary>The pictures of the shadow for the radii the corners go through, one at a time while nothing else goes on.</summary>
     private async void ShadowsAhead()
     {
-        if (_shadowsAsked) return;
+        if (_shadowsAsked || !_settings.ShowShadow || Attached) return;
         _shadowsAsked = true;
         try
         {
@@ -182,6 +192,18 @@ public partial class MainWindow
         ExpandedView.Opacity = 0.01;
         ExpandedView.IsHitTestVisible = false;
         ExpandedView.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// A few seconds after the start, with nobody at the island: what its first opening needs and has never been made, so that it
+    /// goes like all the others.
+    /// </summary>
+    private void WarmOpening()
+    {
+        if (_mode != Mode.Compact || _rendering || Island.IsMouseOver) return;
+        ShadowsAhead();
+        if (!Lite && !Services.Motion.Reduced) MakeChromatic();
+        WarmOpenView();
     }
 
     /// <summary>Now and then: nothing came of it.</summary>
