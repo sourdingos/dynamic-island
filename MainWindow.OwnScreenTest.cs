@@ -61,11 +61,11 @@ public partial class MainWindow
         BuildHome();
         _pinnedOpen = false; SetMode(Mode.Compact);
         Island.IsHitTestVisible = true;
-        var s = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
-        var wall = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = s.Left / Dpi, Top = s.Top / Dpi, Width = s.Width / Dpi, Height = s.Height / Dpi, Background = new SolidColorBrush(Color.FromRgb(0x70, 0x70, 0x78)) };
-        wall.Show();
-        Native.KeepTopmost(new System.Windows.Interop.WindowInteropHelper(wall).Handle);
-        Native.KeepTopmost(_hwnd);
+        var fake = _fakeCursor;
+        _fakeCursor = null;   // the real one is taken
+        NoClickOutside = true;
+        _settings.ExpandOnHover = false;
+        using var behind = new Behind(SystemParameters.PrimaryScreenWidth, Math.Min(900, SystemParameters.PrimaryScreenHeight - 80));
         Native.SetCursorPos(300, 700);
         await Task.Delay(9000);
 
@@ -134,8 +134,8 @@ public partial class MainWindow
             await Look("notice", () => { ShowToast("\uE8BD", "Анна Соколова", "Привет! Ты завтра свободна? Хотела позвать на каток", ms: 60_000); return Task.CompletedTask; }, 900);
             await Look("goes", () => { SetMode(Mode.Compact); return Task.CompletedTask; }, 900);
         }
-        wall.Close();
         Island.IsHitTestVisible = false;
+        _fakeCursor = fake;
     }
 }
 #endif

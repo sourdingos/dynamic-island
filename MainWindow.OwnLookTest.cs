@@ -161,7 +161,7 @@ public partial class MainWindow
         await Task.Delay(500);
         Snap(folder, "blur-settings");
         _pinnedOpen = false; SetMode(Mode.Compact);
-        await Task.Delay(300);
+        await Task.Delay(1000);   // it goes out along with the plates
         check("folded, there is nothing of it left", PlateBlurHost.Visibility != Visibility.Visible && _plateBlurBrush!.Visual == null);
         _pinnedOpen = true; Expand();
         SetLook("tiles.blur", ""); AtelierRefresh();
