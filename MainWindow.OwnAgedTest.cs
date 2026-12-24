@@ -65,6 +65,9 @@ public partial class MainWindow
         var kinds = new (string Name, int Times, Func<int, Task> Once)[]
         {
             ("openings", 40, async i => { Open(); await Task.Delay(140); _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(140); }),
+            // (the scene's small pictures and the glass's: what is made as the size changes goes again)
+            ("openings on the northern lights", 40, async i => { if (_settings.Backdrop != "aurora") { _settings.Backdrop = "aurora"; ApplyScene(); SetLook("tiles.blur", "40"); AtelierRefresh(all: true); } Open(); await Task.Delay(140); _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(140); }),
+            ("openings of a glass island", 40, async i => { if (!_settings.Glass) { _settings.Backdrop = ""; ApplyScene(); _frostTestBackdrop = (w, h) => { var px = new byte[w * h * 4]; Random.Shared.NextBytes(px); return px; }; _settings.Glass = true; ApplyGlass(); } Open(); await Task.Delay(140); _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(140); }),
             ("tabs", 60, async i => { Open(); var t = PageTabs.Where(t => t != TabChat && t != TabMusic).ToArray(); t[i % t.Length].IsChecked = true; await Task.Delay(120); }),
             ("Home made anew", 40, async i => { Open(); TabHome.IsChecked = true; BuildHome(); foreach (var w in _homeWidgets.Keys.ToList()) RemakeHomeWidget(w); await Task.Delay(60); }),
             ("tiles sized", 30, async i => { Open(); TabHome.IsChecked = true; EditHome(true); ReshapeHome("w:gameshelf", (4 + i % 4, 2 + i % 2)); await Task.Delay(40); UndoHome(); EditHome(false); await Task.Delay(30); }),
@@ -76,6 +79,7 @@ public partial class MainWindow
         };
         foreach (var (name, times, once) in kinds)
         {
+            if (name == "tabs") { _settings.Glass = false; _frostTestBackdrop = null; SetLook("tiles.blur", "0"); ApplyGlass(); }
             for (int i = 0; i < Math.Max(6, times / 4); i++) await once(i);
             var a = await Held();
             var took = Stopwatch.StartNew();
