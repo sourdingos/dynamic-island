@@ -598,6 +598,7 @@ public partial class MainWindow
         var events = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var title = W("", big ? 20 : 13, FontWeights.SemiBold, big ? null : red);
         DateTime selected = DateTime.Today, builtFor = DateTime.Today;
+        double inside = Room().Height - 28;
         Action dayTexts = () => { };
         if (big)
         {
@@ -663,7 +664,8 @@ public partial class MainWindow
             if (big)
             {
                 events.Children.Clear();
-                var day = _calendar.Upcoming(31).Where(e => e.Start.Date == selected).Take(3).ToList();
+                // under a month of six weeks there is room for fewer
+                var day = _calendar.Upcoming(31).Where(e => e.Start.Date == selected).Take(Math.Clamp((int)((inside - 38 - rows * rh - 27) / 25), 1, 8)).ToList();
                 events.Children.Add(W(selected == today ? L.T("Сегодня") : selected.ToString("d MMMM, dddd", Loc.Culture), 12, FontWeights.SemiBold, Dim));
                 if (day.Count == 0) events.Children.Add(W(L.T("Нет событий"), 13.5));
                 foreach (var e in day)
@@ -727,7 +729,7 @@ public partial class MainWindow
             var name = W("", 12.5, FontWeights.SemiBold); var size = W("", 11.5, null, Dim);
             var (track, fill) = Bar(4, new LinearGradientBrush(Color.FromRgb(0xFF, 0x6B, 0x9D), Color.FromRgb(0xBF, 0x5A, 0xF2), 0));
             var head = new DockPanel(); DockPanel.SetDock(size, Dock.Right); head.Children.Add(size); head.Children.Add(name);
-            var r = new StackPanel { Margin = new Thickness(0, 0, 0, n > 4 ? 9 : 5) }; r.Children.Add(head); r.Children.Add(track); track.Margin = new Thickness(0, 3, 0, 0);
+            var r = new StackPanel { Margin = new Thickness(0, 0, 0, _buildSize == WidgetSize.Large ? 9 : 5) }; r.Children.Add(head); r.Children.Add(track); track.Margin = new Thickness(0, 3, 0, 0);
             list.Children.Add(r);
             rows.Add((name, size, fill, track));
         }

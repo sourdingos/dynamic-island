@@ -207,7 +207,7 @@ public partial class MainWindow
     private Action MixerWidget(Grid body)
     {
         var accent = Acc(0x64, 0xD2, 0xFF);
-        int room = _buildSize == WidgetSize.Large ? 7 : 3;
+        int room = MoreRows(_buildSize == WidgetSize.Large ? 7 : 3, 34);
         var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         body.Children.Add(new StackPanel { Children = { Caption("\uE767", L.T("Громкость программ"), accent), list } });
         var rows = new List<(string Name, TextBlock Icon, JellySlider Slider, TextBlock Value)>();
@@ -288,7 +288,7 @@ public partial class MainWindow
             };
         }
         var accent = Acc(0x0A, 0x84, 0xFF);
-        int room = _buildSize == WidgetSize.Large ? 8 : 4;
+        int room = MoreRows(_buildSize == WidgetSize.Large ? 8 : 4, 28);
         var list = new StackPanel { Margin = new Thickness(-6, 6, -6, 0) };
         body.Children.Add(new StackPanel { Children = { Caption("\uE7F5", L.T("Вывод звука"), accent), list } });
         string last = "-";
@@ -427,7 +427,7 @@ public partial class MainWindow
         var accent = Acc(0x30, 0xD1, 0x58);
         var list = new StackPanel { Margin = new Thickness(0, small ? 8 : 12, 0, 0) };
         body.Children.Add(new StackPanel { Children = { Caption("\uE83F", small ? L.T("Заряд") : L.T("Заряд устройств"), accent), list } });
-        int room = _buildSize == WidgetSize.Large ? 8 : 3;
+        int room = MoreRows(_buildSize == WidgetSize.Large ? 8 : 3, 36);
         string last = "-";
         return () =>
         {
@@ -550,6 +550,7 @@ public partial class MainWindow
         var accent = Acc(0xFF, 0x9F, 0x0A);
         var list = new StackPanel { Margin = new Thickness(0, 9, 0, 0) };
         body.Children.Add(new StackPanel { Children = { Caption("\uEDA2", L.T("Диски"), accent), list } });
+        int room = MoreRows(_buildSize == WidgetSize.Large ? 8 : 3, 34);
         List<(string Name, double Used, long Free)>? drives = null;
         bool busy = false;
         DateTime at = default;
@@ -569,7 +570,7 @@ public partial class MainWindow
             if (key == last) return;
             last = key;
             list.Children.Clear();
-            foreach (var (name, used, free) in drives.Take(_buildSize == WidgetSize.Large ? 8 : 3))
+            foreach (var (name, used, free) in drives.Take(room))
             {
                 var left = W(L.F("{0} свободно", Bytes(free)), 11.5, null, Dim); left.Margin = new Thickness(8, 0, 0, 0);
                 var head = new DockPanel();

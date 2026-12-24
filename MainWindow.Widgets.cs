@@ -1142,7 +1142,7 @@ public partial class MainWindow
         "moon" => MoonWidget(body),
         "tree" => TreeWidget(body),
         "month" => MonthWidget(body),
-        "top" => TopWidget(body, _buildSize == WidgetSize.Large ? 8 : 4),
+        "top" => TopWidget(body, _buildSize == WidgetSize.Large ? MoreRows(8, 33) : MoreRows(4, 29)),
         "breathe" => BreatheWidget(body, wash),
         "usage" => UsageWidget(body),
         "games" => GamesWidget(body),
@@ -1280,6 +1280,7 @@ public partial class MainWindow
     private Action RemindersWidget(Grid body)
     {
         bool big = _buildBig, tall = _buildShape == WidgetSize.Tall;
+        int room = MoreRows(big || tall ? 7 : 3, 24);
         var accent = Acc(0x0A, 0x84, 0xFF);
         var head = new DockPanel();
         var add = NewReminderKey(accent); DockPanel.SetDock(add, Dock.Right);
@@ -1292,8 +1293,8 @@ public partial class MainWindow
         return () =>
         {
             var now = DateTime.Now;
-            var all = _calendar.Upcoming(big || tall ? 7 : 2).Where(e => e.AllDay || e.Start > now.AddMinutes(-5)).ToList();
-            var items = all.Take(big || tall ? 7 : 3).ToList();
+            var all = _calendar.Upcoming(room > 3 ? 7 : 2).Where(e => e.AllDay || e.Start > now.AddMinutes(-5)).ToList();
+            var items = all.Take(room).ToList();
             var key = now.Date.Ticks + "|" + all.Count + "|" + string.Join("|", items.Select(e => e.Title + e.Start.Ticks));
             if (key == last) return;
             last = key;
@@ -1315,7 +1316,7 @@ public partial class MainWindow
 
     private Action ClipboardWidget(Grid body)
     {
-        bool big = _buildSize == WidgetSize.Large || _buildShape == WidgetSize.Tall;
+        int room = MoreRows(_buildSize == WidgetSize.Large || _buildShape == WidgetSize.Tall ? 7 : 3, 32);
         var accent = Solid(0x64, 0xD2, 0xFF);
         var head = Caption("", L.T("Буфер обмена"), accent);
         var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -1324,7 +1325,7 @@ public partial class MainWindow
         string last = "-";
         return () =>
         {
-            var items = _clips.Where(c => !string.IsNullOrWhiteSpace(c.Text)).Take(big ? 7 : 3).ToList();
+            var items = _clips.Where(c => !string.IsNullOrWhiteSpace(c.Text)).Take(room).ToList();
             var key = string.Join("|", items.Select(c => c.Text)) + DateTime.Now.ToString("HHmm");
             if (key == last) return;
             last = key;

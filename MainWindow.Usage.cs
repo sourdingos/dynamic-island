@@ -98,7 +98,7 @@ public partial class MainWindow
             }
             body.Children.Add(new StackPanel { Children = { head, chart, rows } });
         }
-        int most = size switch { WidgetSize.Small => 0, WidgetSize.Medium => 3, _ => _buildShape == WidgetSize.Grand ? 8 : 4 };
+        int most = size switch { WidgetSize.Small => 0, WidgetSize.Medium => MoreRows(3, 31), _ => MoreRows(_buildShape == WidgetSize.Grand ? 8 : 4, 31) };
         string last = "-";
         return () =>
         {

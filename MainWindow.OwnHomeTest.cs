@@ -11,6 +11,49 @@ namespace DynamicIsland;
 
 public partial class MainWindow
 {
+    /// <summary>"rooms": every widget in every size Home lets it be taken to, full of made-up things: is anything of it cut off?</summary>
+    private async Task OwnRoomsAsync(string folder, Action<string, bool> check)
+    {
+        FillShelves(folder, 26, 18);
+        Games.Games[0].Note = "Второй страж, не хватает факелов";
+        _settings.WidgetTodos = Enumerable.Range(1, 14).Select(i => new WidgetTodo { Text = "Дело номер " + i + " из длинного списка", Done = i > 11 }).ToList();
+        for (int i = 0; i < 12; i++) _settings.Reminders.Add(new Reminder { Title = "Напоминание " + (i + 1), When = DateTime.Now.AddHours(3 + i * 9) });
+        for (int i = 0; i < 12; i++) _clips.Add(new ClipItem("Скопированный текст номер " + i, null, null, DateTime.Now.AddMinutes(-i * 7), null));
+        TabHome.IsChecked = true; Expand();
+        await Task.Delay(1200);
+        var host = new Canvas { Width = 1, Height = 1, Opacity = 0.01, IsHitTestVisible = false };
+        ((Panel)HomePage).Children.Add(host);
+        int seen = 0, bad = 0;
+        foreach (var (id, _, _) in HomeKinds)
+        {
+            var (least, low, most, high) = HomeRange(TileKey(id));
+            var cut = new List<string>();
+            for (int cols = least; cols <= most; cols++)
+                for (int rows = low; rows <= Math.Min(high, 6); rows++)
+                {
+                    if (MakeHomeWidget(id, (cols, rows)) is not { } w) { cut.Add($"{cols}×{rows} not made"); continue; }
+                    w.Tile.Width = HomeGrid.Across(cols); w.Tile.Height = HomeGrid.Down(rows);
+                    host.Children.Add(w.Tile);
+                    host.UpdateLayout();
+                    w.Update();
+                    host.UpdateLayout();
+                    seen++;
+                    var all = new Rect(-1.5, -1.5, w.Tile.Width + 3, w.Tile.Height + 3);
+                    foreach (var t in FindAll<TextBlock>(w.Tile).Where(t => t.IsVisible && t.Text.Trim().Length > 0 && t.ActualHeight > 1))
+                    {
+                        var r = t.TransformToAncestor(w.Tile).TransformBounds(new Rect(t.RenderSize));
+                        if (!all.Contains(r)) { cut.Add($"{cols}×{rows} «{(t.Text.Length > 14 ? t.Text[..14] : t.Text)}» {(r.Bottom > all.Bottom ? $"{r.Bottom - w.Tile.Height:0} px under" : r.Right > all.Right ? $"{r.Right - w.Tile.Width:0} px right" : "above or left")}"); break; }
+                    }
+                    host.Children.Clear();
+                }
+            bad += cut.Count;
+            check($"{id}: {(cut.Count == 0 ? "whole in every size" : string.Join("; ", cut.Take(9)) + (cut.Count > 9 ? $" … {cut.Count} in all" : ""))}", cut.Count == 0);
+            await Task.Delay(1);
+        }
+        ((Panel)HomePage).Children.Remove(host);
+        check($"{seen} looked at, {bad} cut", bad == 0);
+    }
+
     /// <summary>Home: the blocks and widgets, changing it on the spot, every widget in every shape it is offered in, on made-up data.</summary>
     private async Task OwnHomeAsync(string folder, Action<string, bool> check, bool sheets)
     {

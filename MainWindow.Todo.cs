@@ -147,7 +147,7 @@ public partial class MainWindow
     {
         var accent = Acc(0x30, 0xD1, 0x58);
         bool small = _buildSize == WidgetSize.Small, many = _buildBig || _buildShape == WidgetSize.Tall, narrow = small || _buildShape == WidgetSize.Tall;
-        int room = many ? 9 : small ? 3 : 4;
+        int room = MoreRows(many ? 9 : small ? 3 : 4, 23);
 
         var (box, input) = Field(L.T("Новое дело"), 13);
         box.Padding = new Thickness(10, 4, 10, 4);

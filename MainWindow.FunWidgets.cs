@@ -113,6 +113,7 @@ public partial class MainWindow
         string last = "-";
         List<string> order = [];
 
+        if (small) return Tell;
         // ---- the search, in the place of the rows
         var field = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, MaxLength = 120, FontSize = 12.5 };
         System.Windows.Automation.AutomationProperties.SetName(field, L.T("Название"));
@@ -192,7 +193,9 @@ public partial class MainWindow
         }
         field.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Find(); } else if (e.Key == Key.Escape) { e.Handled = true; Search(false); } };
 
-        return () =>
+        return Tell;
+
+        void Tell()
         {
             int fresh = Mangas.Titles.Sum(m => m.Fresh), titles = Mangas.Titles.Count(m => m.Fresh > 0), reading = Mangas.Titles.Count(m => m.State == "reading");
             bool going = _mangaStop != null;
@@ -223,7 +226,7 @@ public partial class MainWindow
                 row.Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 6, 0, 0);
                 rows.Children.Add(row);
             }
-        };
+        }
     }
 
     /// <summary>A text field in a widget. The desktop's widgets never take the keyboard: a click in the field lifts its card for as long as one types.</summary>
