@@ -2,6 +2,7 @@
 # program and of Windows' own composition (dwm), each in its turn. A machine without a graphics card: there dwm draws by the processor.
 # -part rest: what the island at rest costs without this or that of its own.
 # -part games: each of the five whole looks in the mood of games.
+# -part capsule: how often the folded island draws what moves on it (Settings -> Appearance -> Animation).
 param([string]$part = '')
 $log = "$env:LOCALAPPDATA\DynamicIsland\log.txt"
 New-Item -ItemType Directory -Force "$env:APPDATA\DynamicIsland" | Out-Null
@@ -33,6 +34,12 @@ if ($part -eq 'games') {
   Cost 'nothing' ''
   foreach ($l in @('arena', 'runes'), @('dungeon', 'chains'), @('tabletop', 'dice'), @('cellar', 'rats'), @('fairywood', 'mushrooms')) { Cost "the look: $($l[0]), $($l[1])" ",`"Backdrop`":`"$($l[0])`",`"Decor`":`"$($l[1])`"" }
   Cost 'nothing, once more' ''
+  exit
+}
+if ($part -eq 'capsule') {
+  foreach ($b in 'none', 'flow') { foreach ($f in 0, 30, 60) { Cost "inside: $b, $f frames" ",`"Backdrop`":`"$b`",`"CapsuleFps`":$f" } }
+  Cost 'inside: flow, as the screen' ',"Backdrop":"flow","CapsuleFps":1000'
+  Get-Content $log | Where-Object { $_ -match 'FAIL|failed|Exception' } | Select-Object -Last 10
   exit
 }
 Cost 'nothing, light graphics' '' 'true'
