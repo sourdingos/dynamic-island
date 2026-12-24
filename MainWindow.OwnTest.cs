@@ -69,6 +69,7 @@ public partial class MainWindow
         if (only is "" or "decor") await OwnDecorAsync(folder, Check);
         if (only == "hear") await OwnHearAsync(folder, Check);   // aloud: only when asked for
         if (only is "tabs" or "hand") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
+        if (only is "pokes" or "hand") await OwnPokesAsync(folder, Check);
         if (only is "leaves" or "hand") await OwnLeavesAsync(folder, Check);
         if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
         if (only == "rooms") await OwnRoomsAsync(folder, Check);

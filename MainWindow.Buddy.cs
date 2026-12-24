@@ -69,6 +69,9 @@ public partial class MainWindow
             if (p.X < -4 || p.Y < -4 || p.X > ch.ActualWidth + 4 || p.Y > ch.ActualHeight + 4) continue;
             ch.Emote();
             Kick(1.2);
+#if DEBUG
+            if (_pokes >= 0) _pokes++;   // it reached the island all the same
+#endif
             return true;
         }
         return false;

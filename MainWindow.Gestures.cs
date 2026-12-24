@@ -43,6 +43,9 @@ public partial class MainWindow
     /// <summary>The folded pill clicked: open it now, or (a double click chosen) once no second click follows.</summary>
     private void PillClicked()
     {
+#if DEBUG
+        if (_pokes >= 0) { _pokes++; return; }
+#endif
         if (_settings.DoubleClickAction is "" or "none") { OpenSmart(); return; }
         _singleClick.Stop();
         _singleClick.Start();
