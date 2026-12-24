@@ -90,8 +90,8 @@ public partial class MainWindow
         {
             _settings.MotionLevel = how; ApplyMotionLevel();
             SetMode(Mode.Compact);
-            await Task.Delay(1400);
-            ShrinkNow();
+            async Task Small() { await Task.Delay(1400); for (int i = 0; i < 20 && !_composed && Height > 600; i++) { ShrinkNow(); await Task.Delay(150); } }
+            await Small();
             double small = Height;
             Expand();
             bool kept = OpenViewKept;
@@ -101,8 +101,7 @@ public partial class MainWindow
                 (_composed || Height > small) && kept && still && Math.Abs(ExpandedView.ActualWidth - CurrentPage.Width) < 1);
             await Task.Delay(1500);
             SetMode(Mode.Compact);
-            await Task.Delay(1400);
-            ShrinkNow();
+            await Small();
             Island_MouseEnter(this, null!);
             double ready = Height;
             Expand();

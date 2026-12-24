@@ -98,7 +98,7 @@ public partial class MainWindow
             if (only is "" or "shelves") await OwnShelvesAsync(folder, Check);
             if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
             if (only is "busy" or "hand") await OwnBusyAsync(folder, Check);   // a measurement
-            if (only == "load") await OwnLoadAsync(folder, Check);
+            if (only.StartsWith("load")) await OwnLoadAsync(folder, Check, only);
             if (only == "blurcost") await OwnBlurCostAsync(folder, Check);
             if (only == "scenery") await OwnSceneryAsync(folder, Check);
             if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows

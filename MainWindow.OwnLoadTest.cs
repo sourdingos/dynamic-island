@@ -13,7 +13,8 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    private async Task OwnLoadAsync(string folder, Action<string, bool> check)
+    /// <summary>"load-rest": only what it takes folded and left alone, a few times over, at 30 pictures a second and at the usual rate.</summary>
+    private async Task OwnLoadAsync(string folder, Action<string, bool> check, string only = "load")
     {
         _settings.LiteGraphics = false;   // the program chooses light graphics itself where there is no card
         Motion.TestSystemReduced = Motion.TestNoTransparency = false;
@@ -66,6 +67,20 @@ public partial class MainWindow
             Log.Write($"own: load, {what}: {Said(all / times, "0")} ms of the processor's time in 1.1 s (the interface {Said(one / times, "0")})");
         }
 
+        if (only == "load-rest")
+        {
+            (_settings.MotionLevel, _settings.Reactive, _settings.ShowShadow) = ("off", false, false);
+            ApplyMotionLevel(); ApplyLook();
+            for (int round = 1; round <= 5; round++)
+                foreach (int fps in new[] { 30, 0 })
+                {
+                    _settings.CapsuleFps = fps; ApplyMotionLevel(); SyncBeat();
+                    await Task.Delay(2500);
+                    await Rest($"folded, {(fps == 0 ? "the usual rate" : fps + " a second")}, time {round}", 9000);
+                }
+            check("measured", true);
+            return;
+        }
         foreach (var (how, level, glow, fps) in new[] { ("as it comes now", "off", false, 30), ("as it came before", "full", true, 0) })
             foreach (var (look, scene, blur) in new[] { ("plain", "", 0), ("aurora, plates blurred", "aurora", 40) })
             {

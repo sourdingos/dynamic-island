@@ -28,7 +28,7 @@ if ($part -match 'before:') {
   git worktree add -q $old $then
   foreach ($f in 'MainWindow.OwnLoadTest.cs', 'MainWindow.OwnMovesTest.cs', 'MainWindow.OwnScreenTest.cs') { Copy-Item $f $old }
   $t = "$old\MainWindow.OwnTest.cs"; $line = 'if (only == "moves") await OwnMovesAsync(folder, Check);'
-  (Get-Content $t -Raw).Replace($line, $line + ' if (only == "load") await OwnLoadAsync(folder, Check); if (only == "screen") await OwnScreenAsync(folder, Check);') | Set-Content $t -Encoding utf8
+  (Get-Content $t -Raw).Replace($line, $line + ' if (only.StartsWith("load")) await OwnLoadAsync(folder, Check, only); if (only == "screen") await OwnScreenAsync(folder, Check);') | Set-Content $t -Encoding utf8
   dotnet publish "$old\DynamicIsland.csproj" -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\before" -v q -nologo
 }
 foreach ($one in $part -split ',') {
