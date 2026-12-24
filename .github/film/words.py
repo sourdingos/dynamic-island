@@ -1,41 +1,30 @@
-"""The words of the film: each caption drawn by a browser on nothing (a PNG with see-through ground). Its title and its line are
+"""The words of a film: each caption drawn by a browser on nothing (a PNG with see-through ground). Its title and its line are
 pictures of their own, both where they stand in the caption.
-words.py <folder with the unpacked @fontsource-variable/manrope> <out folder>"""
-import subprocess, sys, pathlib, html
+words.py <own5 or own8: the film> <folder with the unpacked @fontsource-variable/manrope> <out folder>"""
+import html, importlib, pathlib, re, subprocess, sys
 
-MID, LEFT = 'mid', 'left'
-WORDS = {
-    'intro': (MID, 'Остров для Windows', 'своя сборка 2.5.0-own.5'),
-    'home': (LEFT, 'Главная из своих виджетов', 'Добавь, поменяй размер, перетащи. Всё прямо на ней'),
-    'tabs': (LEFT, 'Вкладки листает Tab', 'Музыка, погода, таймер, буфер, заметки, календарь, итоги дня, система'),
-    'sides': (MID, 'Кружки по бокам', 'До пяти с каждой стороны. Клик выключает микрофон, колёсико меняет громкость'),
-    'like': (MID, 'Лайк для Яндекс Музыки', 'Сердечко появляется справа, плеер открывать не нужно'),
-    'files': (MID, 'Файл скачался', 'Полоска показывает, сколько карточка ещё повисит. Клик откроет папку с файлом'),
-    'timer': (LEFT, 'Таймер до секунды', 'Время крутится колёсиком мыши'),
-    'counts': (MID, 'Отсчёт виден на капсуле', 'в ролике он ускорен'),
-    'rings': (MID, 'И его слышно', 'У таймера, напоминаний и уведомлений свои звуки, любой можно выключить'),
-    'reminder': (LEFT, 'Удобные напоминания', 'Впиши дело, а день и время выбери мышкой'),
-    'behind': (LEFT, '12 живых фонов', 'Северное сияние, неоновый закат, океан, космос'),
-    'decor': (MID, '15 украшений', 'Неон, сакура, фонарики, листья: не только на Новый год'),
-    'ghost': (MID, 'Не мешает работать', 'Под курсором капсула прозрачна, клики проходят сквозь неё'),
-    'opens': (LEFT, 'Открывается двойным кликом', 'или своей клавишей'),
-    'end': (MID, 'Всё можно менять под себя', 'своя сборка на открытом Atoll'),
-}
 W, ROW = 1920, 440
 
 
-def draw(fonts, out):
+def bound(words):
+    """A short word doesn't end a line: it goes with the next one."""
+    return re.sub(r'(?<!\S)(а|в|во|до|за|и|из|или|к|на|не|о|от|по|с|со|у|для)\s', lambda m: m[1] + '\u00a0', words, flags=re.I)
+
+
+def draw(film, fonts, out):
+    film = importlib.import_module(film)
+    tab = film.TAB and film.TAB[0]
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     face = ''.join(f"@font-face{{font-family:M;font-weight:200 800;src:url('file://{pathlib.Path(fonts).resolve()}/files/manrope-{s}-wght-normal.woff2');unicode-range:{r}}}"
                    for s, r in (('latin', 'U+0000-00FF,U+2000-206F'), ('cyrillic', 'U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116')))
     def row(kind, title, line, shown, key=''):
         key = f'<span class="key {key}">Tab</span>' if key else ''
-        return f'<div class="r {kind} {shown}"><h1>{html.escape(title)}</h1><p>{html.escape(line)}</p>{key}</div>'
+        return f'<div class="r {kind} {shown}"><h1>{html.escape(bound(title))}</h1><p>{html.escape(bound(line))}</p>{key}</div>'
     names, rows = [], []
-    for name, (kind, title, line) in WORDS.items():
-        shown = ['title', 'line'] + (['key', 'down'] if name == 'tabs' else [])
+    for name, (kind, title, line) in film.WORDS.items():
+        shown = ['title', 'line'] + (['key', 'down'] if name == tab else [])
         names += [f'{name}-{x}' for x in shown]
-        rows += [row(kind, title, line, 'only-' + ('key' if x == 'down' else x), x if name == 'tabs' else '') for x in shown]
+        rows += [row(kind, title, line, 'only-' + ('key' if x == 'down' else x), x if name == tab else '') for x in shown]
     page = out / 'words.html'
     page.write_text(f'''<!doctype html><meta charset=utf-8><style>{face}
 *{{margin:0;box-sizing:border-box}} body{{width:{W}px;background:transparent;font-family:M;color:#fff}}
@@ -59,4 +48,4 @@ h1{{font-weight:800;letter-spacing:-.025em;line-height:1.1}} p{{font-weight:500;
     for i, name in enumerate(names): cv2.imwrite(str(out / f'{name}.png'), all_[i * ROW:(i + 1) * ROW])
 
 
-if __name__ == '__main__': draw(*sys.argv[1:3])
+if __name__ == '__main__': draw(*sys.argv[1:4])

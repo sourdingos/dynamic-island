@@ -64,6 +64,14 @@ internal sealed class FilmReel : IDisposable
         Frames++;
     }
 
+    /// <summary>The frame before this one, as a picture.</summary>
+    public BitmapSource Last()
+    {
+        var b = BitmapSource.Create(W, H, 96, 96, PixelFormats.Bgr32, null, _frame, W * 4);
+        b.Freeze();
+        return b;
+    }
+
     public void Dispose()
     {
         _to.Dispose();

@@ -67,7 +67,8 @@ public partial class MainWindow
         SetMode(Mode.Compact);
         PlaceHand(new Point(0, 420));
         await Task.Delay(1500);
-        FilmClock.Take(Dispatcher, new DateTime(2026, 12, 23, 14, 8, 0));
+        Application.Current.Resources["MenuBg"] = new SolidColorBrush(Color.FromArgb(0xF6, 0x1E, 0x1E, 0x24));   // what Windows blurs behind a menu isn't in this picture
+        FilmClock.Take(Dispatcher, new DateTime(2026, 12, 24, 18, 24, 0));
         FilmData();
         await Wait(1.5);
         using (_reel = new FilmReel(Path.Combine(folder, "film-" + scene)))
@@ -84,7 +85,7 @@ public partial class MainWindow
                 case "looks": await FilmLooks(); break;
                 case "ghost": await FilmGhost(); break;
                 case "end": await FilmEnd(); break;
-                default: Log.Write("film: no such scene: FAIL"); break;
+                default: if (!await FilmNews(scene)) Log.Write("film: no such scene: FAIL"); break;
             }
             Log.Write($"film: {scene}: {_reel.Frames} frames, {_reel.Frames / (double)FilmReel.Fps:0.00} s");
         }
@@ -120,6 +121,7 @@ public partial class MainWindow
     {
         const double dt = 1 / 60.0;
         foreach (var g in new[] { _camX, _camTop, _camZoom, _handX, _handY, _handSeen }) g.Step(dt);
+        StepProps(dt);
         PlaceHand(HandAt);
         await FilmClock.Step(dt);
     }
@@ -170,7 +172,7 @@ public partial class MainWindow
     private async Task Tap(double after = 0.12)
     {
         _clickedAt = FilmClock.Now;
-        Log.Write($"film: click at {_reel!.Frames / (double)FilmReel.Fps:0.00}");   // heard in the film, softly
+        Heard("click");
         Native.MouseClick();
         await Roll(after);
     }
@@ -199,6 +201,8 @@ public partial class MainWindow
             TextOptions.SetTextHintingMode(card, TextHintingMode.Animated);
             _reel.Draw(card, On(card.Left - middle, card.Top));
         }
+        foreach (var (menu, at) in FilmMenus()) _reel.Draw(menu, On(at.X - Root.ActualWidth / 2, at.Y + Top));
+        DrawProps();
         if (_handSeen.Now <= 0.01) return;
         var hand = HandAt;
         double size = 2.3 * FilmReel.K, since = FilmClock.Now - _clickedAt;
@@ -241,7 +245,7 @@ public partial class MainWindow
         _settings.WidgetTodos = [.. DemoTodos];
         _settings.Reminders =
         [
-            new Reminder { Title = "Созвон с командой", When = now.Date.AddHours(16.5) },
+            new Reminder { Title = "Созвон с командой", When = now.Date.AddHours(now.Hour + 2.5) },
             new Reminder { Title = "Забрать посылку", When = now.Date.AddDays(1).AddHours(18) },
             new Reminder { Title = "Тренировка", When = now.Date.AddDays(2).AddHours(9) },
         ];
@@ -485,8 +489,7 @@ public partial class MainWindow
         await FilmClock.Step(_timer.Remaining.TotalSeconds - 1);
         double rings = _reel!.Frames / (double)FilmReel.Fps + 1;
         Log.Write($"film: timer: it rings at {rings:0.00} s");
-        // its own sound, for the film
-        File.WriteAllBytes(Path.Combine(_filmFolder, "timer.f32"), System.Runtime.InteropServices.MemoryMarshal.AsBytes(Signals.Samples(SoundOf("timer")).AsSpan()).ToArray());
+        KeepSound("timer");
         await Until(rings + 0.7);
         Hand(new Point(60, 74), 0.7);
         await Until(9.6 + Over);

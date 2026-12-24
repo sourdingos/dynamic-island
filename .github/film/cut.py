@@ -1,24 +1,21 @@
-"""The film put together: the scenes one into another, the words over them, the music under them.
-cut.py <folder with film-*.mp4, timer.f32 and log.txt> <folder with the words (words.py)> <out.mp4> [stills: seconds to look at instead]"""
-import json, pathlib, re, subprocess, sys
+"""A film put together: the scenes one into another, the words over them, the music under them.
+cut.py <own5 or own8: the film> <folder with film-*.mp4, its .f32 and log.txt> <folder with the words (words.py)> <out.mp4> [stills: seconds to look at instead]"""
+import importlib, json, pathlib, re, subprocess, sys
 import cv2
 import numpy as np
 from scipy.signal import resample_poly
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import music
-from words import WORDS, ROW
+from words import ROW
 
 FPS, OVER = 30, 8
-SCENES = [('home', 10.8), ('tabs', 7.2), ('sides', 6.0), ('like', 4.8), ('files', 4.8), ('timer', 9.6), ('reminder', 6.0), ('looks', 10.8), ('ghost', 7.2), ('end', 3.6)]
-STARTS = dict(zip([s for s, _ in SCENES], np.cumsum([0] + [n for _, n in SCENES]).round(3).tolist()))
-LENGTH = round(sum(n for _, n in SCENES), 3)
-# which words, in which scene, from and to which second of it
-SAID = [('home', 'intro', 0.7, 3.25), ('home', 'home', 4.5, 10.6), ('tabs', 'tabs', 0.25, 6.2), ('sides', 'sides', 0.5, 5.8), ('like', 'like', 0.45, 4.6),
-        ('files', 'files', 0.45, 4.6), ('timer', 'timer', 1.0, 3.55), ('timer', 'counts', 4.3, 6.3), ('timer', 'rings', 6.75, 9.35), ('reminder', 'reminder', 0.3, 5.8),
-        ('looks', 'behind', 0.3, 4.4), ('looks', 'decor', 5.3, 10.55), ('ghost', 'ghost', 0.35, 4.0), ('ghost', 'opens', 4.75, 6.95), ('end', 'end', 0.35, 9)]
-TURNS = [round(STARTS['tabs'] + 0.6 * i, 2) for i in range(1, 9)]   # Tab is pressed
-RINGS = STARTS['timer'] + 6.6
+
+
+def scene_starts(film):
+    at, starts = 0, {}
+    for name, seconds in film.SCENES: starts[name] = round(at, 3); at += seconds
+    return starts, round(at, 3)
 
 
 def ease(u): u = min(1, max(0, u)); return 1 - (1 - u) ** 3
@@ -31,7 +28,7 @@ class Stamp:
         if k != 1: p = cv2.resize(p, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
         x, y, w, h = cv2.boundingRect((p[..., 3] > 0).astype(np.uint8))
         self.x, self.y, self.w, self.h = x, y, w, h
-        p = p[y:y + h, x:x + w].astype(np.float32)
+        p = cv2.cvtColor(p, cv2.COLOR_BGRA2RGBA)[y:y + h, x:x + w].astype(np.float32)
         self.a = p[..., 3:] / 255
         self.c = p[..., :3] * self.a
 
@@ -50,61 +47,65 @@ class Stamp:
 
 
 def frames(path, size):
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], stdout=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     n = size[0] * size[1] * 3
     while len(b := p.stdout.read(n)) == n: yield np.frombuffer(b, np.uint8).reshape(size[1], size[0], 3).copy()
     p.wait()
 
 
-def scenes(folder, size):
-    """Every frame of the film: a scene fades in over the end of the one before."""
+def scenes(film, folder, size, stills):
+    """Every frame of the film and its time: a scene fades in over the end of the one before. Of the stills only the scenes they are in."""
     left = []
-    for name, seconds in SCENES:
+    for name, seconds in film.SCENES:
+        start = round(scene_starts(film)[0][name] * FPS); n = round(seconds * FPS)
+        if stills and not any(start - 1 <= s * FPS < start + n + 1 for s in stills): left = []; continue
         it = frames(folder / f'film-{name}.mp4', size)
-        for i in range(round(seconds * FPS)):
+        for i in range(n):
             f = next(it)
             if i < len(left):
                 u = (i + 1) / (len(left) + 1); u = u * u * (3 - 2 * u)
                 f = cv2.addWeighted(f, u, left[i], 1 - u, 0)
-            yield f
+            yield (start + i) / FPS, f
         left = [f for f in it][:OVER]
 
 
-def words(folder, k):
-    said = []
-    for scene, name, a, b in SAID:
-        parts = [Stamp(folder / f'{name}-{x}.png', k) for x in ('title', 'line') + (('key', 'down') if name == 'tabs' else ())]
-        top = (460 - ROW / 2 if WORDS[name][0] == 'left' else 725 if name == 'ghost' else 545) * k   # beside the open island, or under the capsule
-        said.append((STARTS[scene] + a, STARTS[scene] + b, top, parts))
+def words(film, folder, k):
+    """Each piece of the words: from when to when, its row's upper edge, how late it comes, its picture (and the pressed one, of a key)."""
+    starts, said = scene_starts(film)[0], []
+    pressed = [starts[film.TAB[0]] + s for s in film.TAB[1]] if film.TAB else []
+    for scene, name, a, b, *only in film.SAID:
+        top = (460 - ROW / 2 if film.WORDS[name][0] == 'left' else 725 if name in film.LOWER else 545) * k   # beside the open island, or under the capsule
+        for i, x in enumerate(only or ('title', 'line')):
+            said.append((starts[scene] + a, starts[scene] + b, top, 0 if only else 0.12 * i, Stamp(folder / f'{name}-{x}.png', k), None, ()))
+        if film.TAB and name == film.TAB[0]:
+            said.append((starts[scene] + a, starts[scene] + b, top, 0.24, Stamp(folder / f'{name}-key.png', k), Stamp(folder / f'{name}-down.png', k), pressed))
     return said
 
 
-def film(folder, words_folder, out, stills=()):
-    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(folder / 'film-home.mp4')], capture_output=True, text=True).stdout
+def cut(film, folder, words_folder, out, stills=()):
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(folder / f'film-{film.SCENES[0][0]}.mp4')], capture_output=True, text=True).stdout
     size = tuple(int(v) for v in probe.strip().split(',')[:2]); k = size[0] / 1920
-    said = words(words_folder, k)
+    said = words(film, words_folder, k)
+    length = scene_starts(film)[1]
     # a hair of noise, the same in every frame: soft slopes of colour keep from showing steps
     grain = np.rint(np.random.default_rng(3).normal(0, 0.9, (size[1], size[0], 1))).astype(np.int8).repeat(3, 2)
     lighter, darker = np.maximum(grain, 0).astype(np.uint8), np.maximum(-grain, 0).astype(np.uint8)
     if not stills:
         unfinished = out.with_name('part-' + out.name)
-        enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{size[0]}x{size[1]}', '-r', str(FPS), '-i', '-', '-i', str(folder / 'sound.wav'),
+        enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{size[0]}x{size[1]}', '-r', str(FPS), '-i', '-', '-i', str(folder / 'sound.wav'),
                                 '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-x264-params', 'aq-mode=3:aq-strength=1.0:deblock=-1,-1',
                                 '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', str(unfinished)], stdin=subprocess.PIPE)
-    for i, f in enumerate(scenes(folder, size)):
-        t = i / FPS
+    for t, f in scenes(film, folder, size, stills):
         if stills and not any(abs(t - s) < 0.5 / FPS for s in stills): continue
-        for a, b, top, parts in said:
+        for a, b, top, late, part, down, pressed in said:
             if not a <= t < b + 0.25: continue
-            gone = min(1, max(0, (t - b) / 0.25))
-            key = parts[2:] and [parts[3 if any(0 <= t - x < 0.17 for x in TURNS) else 2]]   # Tab goes down as it is pressed
-            for i_, part in enumerate(parts[:2] + key):
-                u = ease((t - a - 0.12 * i_) / 0.5)
-                if u > 0: part.on(f, top + (1 - u) * 22 * k, u * (1 - gone))
+            if down and any(0 <= t - x < 0.17 for x in pressed): part = down   # the key goes down
+            u = ease((t - a - late) / 0.5)
+            if u > 0: part.on(f, top + (1 - u) * 22 * k, u * (1 - min(1, max(0, (t - b) / 0.25))))
         f = cv2.subtract(cv2.add(f, lighter), darker)
-        dark = min(1, max(0, (LENGTH - t - 1 / FPS) / 0.7))
+        dark = min(1, max(0, (length - t - 1 / FPS) / 0.7))
         if dark < 1: f = cv2.convertScaleAbs(f, alpha=dark)
-        if stills: cv2.imwrite(str(out.with_name(f'still-{t:05.2f}.png')), f)
+        if stills: cv2.imwrite(str(out.with_name(f'still-{t:05.2f}.png')), cv2.cvtColor(f, cv2.COLOR_RGB2BGR))
         else: enc.stdin.write(f.tobytes())
     if stills: return
     enc.stdin.close()
@@ -112,30 +113,35 @@ def film(folder, words_folder, out, stills=()):
     unfinished.rename(out)
 
 
-def sound(folder):
+def sound(film, folder):
+    starts, length = scene_starts(film)
+    at = lambda place: round(starts[place[0]] + place[1], 3)
     log = (folder / 'log.txt').read_text(encoding='utf-8', errors='replace')
-    clicks, scene = [], None
-    # the log of each scene ends with its name: its clicks come before
-    held = []
+    # the log of each scene ends with its name: what is heard in it comes before
+    heard, held = dict(click=[], key=[], shot=[]), []
     for line in log.splitlines():
-        if m := re.search(r'film: click at ([\d.,]+)', line): held.append(float(m[1].replace(',', '.')))
-        if m := re.search(r'film: (\w+): \d+ frames', line): clicks += [STARTS[m[1]] + c for c in held]; held = []
-    cues = dict(length=LENGTH, end=STARTS['end'], start=3.6, swells=[3.6, STARTS['looks'], STARTS['end']], quiet=[[STARTS['timer'] + 4.6, STARTS['reminder']]],
-                full=[[STARTS['tabs'], STARTS['sides']], [STARTS['looks'], STARTS['ghost']]],
-                level=[[0, 1], [RINGS - 0.25, 1], [RINGS, 0.3], [RINGS + 1.7, 0.3], [RINGS + 2.6, 1], [LENGTH, 1]], clicks=clicks, keys=TURNS)
+        if m := re.search(r'film: (click|key|shot) at ([\d.,]+)', line): held.append((m[1], float(m[2].replace(',', '.'))))
+        if m := re.search(r'film: (\w+): \d+ frames', line):
+            for what, second in held: heard[what].append(round(starts[m[1]] + second, 3))
+            held = []
+    file, scene, second, loud, under, for_ = film.OWN_SOUND
+    own = at((scene, second))
+    cues = dict(length=length, end=at(film.END), start=at(film.START), swells=[at(p) for p in film.SWELLS], quiet=[[at(a), at(b)] for a, b in film.QUIET], full=[[at(a), at(b)] for a, b in film.FULL],
+                level=[[0, 1], [own - 0.25, 1], [own, under], [own + for_, under], [own + for_ + 0.9, 1], [length, 1]],
+                clicks=heard['click'], keys=[at((film.TAB[0], s)) for s in film.TAB[1]] if film.TAB else [], typed=heard['key'], shots=heard['shot'], tune=film.TUNE)
     (folder / 'cues.json').write_text(json.dumps(cues))
     x = music.make(cues)
     x *= 0.5 / np.abs(x).max()
-    ring = np.fromfile(folder / 'timer.f32', '<f4').reshape(-1, 2)
-    ring = resample_poly(ring, 160, 147, axis=0)
-    at = int(RINGS * music.RATE); n = min(len(ring), len(x) - at)
-    x[at:at + n] += ring[:n] * 0.42 / np.abs(ring).max()
+    ring = resample_poly(np.fromfile(folder / file, '<f4').reshape(-1, 2), 160, 147, axis=0)
+    i = int(own * music.RATE); n = min(len(ring), len(x) - i)
+    x[i:i + n] += ring[:n] * loud / np.abs(ring).max()
     music.save(str(folder / 'sound.wav'), x)
-    print(f'{len(clicks)} clicks, loudest {np.abs(x).max():.2f}')
+    print(f"{len(heard['click'])} clicks, {len(heard['key'])} letters, loudest {np.abs(x).max():.2f}")
 
 
 if __name__ == '__main__':
-    folder, words_folder, out = (pathlib.Path(p) for p in sys.argv[1:4])
-    stills = [round(float(s) * FPS) / FPS for s in sys.argv[4:]]
-    if not stills: sound(folder)
-    film(folder, words_folder, out, stills)
+    film = importlib.import_module(sys.argv[1])
+    folder, words_folder, out = (pathlib.Path(p) for p in sys.argv[2:5])
+    stills = [round(float(s) * FPS) / FPS for s in sys.argv[5:]]
+    if not stills: sound(film, folder)
+    cut(film, folder, words_folder, out, stills)

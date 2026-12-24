@@ -1,11 +1,12 @@
-# The scenes of the film about this build: film.yml
+# The scenes of a film about the program: film.yml
 param([string]$scenes)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
 pip install --quiet imageio-ffmpeg
 $env:FILM_FFMPEG = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
 "ffmpeg: $env:FILM_FFMPEG"
-if (-not $scenes) { $scenes = 'home tabs sides like files timer reminder looks ghost end' }
+if (-not $scenes) { $scenes = 'fun stats share manga menu notice board power themes noted colour pace capture finish' }   # (the first film: home tabs sides like files timer reminder looks ghost end)
+$env:FILM_COVERS = "$PSScriptRoot\film\covers"
 foreach ($s in $scenes -split '[ ,]+') {
   $took = Measure-Command { Selftest 'own' 1500 @("$pwd\film", "film-$s") | Out-Host }
   Log 'film: '

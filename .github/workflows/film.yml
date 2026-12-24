@@ -1,12 +1,12 @@
-# Started by hand (Actions → Film → Run workflow): the scenes of the film about this build, taken of the program itself on a real
-# Windows (MainWindow.OwnFilm.cs), without words and music. Each file is kept as a blob of this repository, in no commit: its number is in the log.
+# Started by hand (Actions → Film → Run workflow): the scenes of a film about the program, taken of the program itself on a real
+# Windows (MainWindow.OwnFilm.cs, MainWindow.OwnFilmNews.cs), without words and music. Each file is kept as a blob of this repository, in no commit: its number is in the log.
 name: Film
 
 on:
   workflow_dispatch:
     inputs:
       scenes:
-        description: 'which scenes ("home tabs sides like files timer reminder looks ghost end"); empty: all'
+        description: 'which scenes (their names are in film/own5.py and film/own8.py); empty: all of the second film'
         default: ''
 
 permissions:

@@ -1,5 +1,6 @@
-"""The film's own music, made of sums: soft chords, plucked notes, a bass and quiet drums, 100 beats a minute.
-music.py <cues.json> <out.wav>: the cues say how long it is, where a scene opens up, where it makes room for the timer, and what clicks."""
+"""A film's own music, made of sums: soft chords, plucked notes, a bass and quiet drums, 100 beats a minute.
+music.py <cues.json> <out.wav>: the cues say how long it is, where a scene opens up, where it makes room for the program's own sound, what clicks,
+and which tune it is."""
 import json, sys, wave
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -19,6 +20,9 @@ def high(x, hz, order=2): return sosfilt(butter(order, hz, 'high', fs=RATE, outp
 # the chords: the bass note, then the notes above it
 D, BM, G, A = (38, [54, 57, 61, 64, 69]), (35, [54, 57, 59, 62, 66]), (43, [54, 57, 59, 62, 66]), (45, [52, 57, 59, 62, 64])
 LOOP = [D, BM, G, A]
+# what is plucked in a bar: the sixteenth, which note of the chord, how loud
+PLUCKED = [(2 * i, k, 1 if i % 4 == 0 else 0.72) for i, k in enumerate((0, 2, 4, 1, 3, 2, 4, 3))]
+KICKS = ((0, 8), (0, 8, 10))   # in turn
 
 
 class Tape:
@@ -96,6 +100,14 @@ def key():
     return low(rng.standard_normal(len(t)), 2600) * np.exp(-70 * t) + 0.7 * np.sin(6.28318 * 210 * t) * np.exp(-60 * t)
 
 
+def shutter():
+    """Of a camera: it opens and closes."""
+    t = times(0.05); x = high(rng.standard_normal(len(t)), 1800) * np.exp(-150 * t) + 0.5 * np.sin(6.28318 * 900 * t) * np.exp(-180 * t)
+    both = np.zeros(int(0.16 * RATE))
+    both[:len(x)] += x; i = int(0.075 * RATE); both[i:i + len(x)] += x * 0.8
+    return both
+
+
 def room(x, seconds=1.9):
     n = int(seconds * RATE); t = np.arange(n) / RATE
     ir = low(rng.standard_normal((n, 2)), 4200) * np.exp(-3.4 * t)[:, None]
@@ -106,24 +118,26 @@ def room(x, seconds=1.9):
 
 def make(cues):
     total = cues['length']; end = cues['end']; start = cues['start']
+    tune = cues.get('tune') or {}
+    loop, plucked, kicks = tune.get('loop', LOOP), tune.get('plucked', PLUCKED), tune.get('kicks', KICKS)
     tape = lambda: Tape(total)
     pads, notes, low_end, drums, wet, clicks = (tape() for _ in range(6))
     bars = int(np.ceil(end / BAR))
     quiet = lambda at: any(a <= at < b for a, b in cues['quiet'])
     full = lambda at: any(a <= at < b for a, b in cues['full'])
     for b in range(bars):
-        root, up = LOOP[b % 4]; at = b * BAR
+        root, up = loop[b % len(loop)]; at = b * BAR
         long = min(BAR, end - at)
         pads.lay(at, pad(up, long), 1.0)
-        for i in range(8):
-            when = at + i * BEAT / 2
+        for i, (sixteenth, which, loud) in enumerate(plucked):
+            when = at + sixteenth * BEAT / 4
             if when >= end - 0.01: continue
-            if when < start and i % 2: continue
-            n = up[[0, 2, 4, 1, 3, 2, 4, 3][i]] + 12
-            g = 0.34 * (1 if i % 4 == 0 else 0.72) * (0.55 if quiet(when) else 1)
+            if when < start and sixteenth % 4: continue
+            n = up[which] + 12
+            g = 0.34 * loud * (0.55 if quiet(when) else 1)
             notes.lay(when, pluck(n, bright=0.7 + 0.3 * (i % 3 == 0)), g, pan=[-0.35, 0.3, -0.1, 0.4][i % 4])
             if full(when) and i in (0, 3, 6):
-                wet.lay(when, bell(up[[4, 0, 0, 3, 0, 0, 2][i]] + 24, 2.2), 0.10, pan=0.25)
+                wet.lay(when, bell(up[{0: 4, 3: 3, 6: 2}[i]] + 24, 2.2), 0.10, pan=0.25)
         if at < start - 0.01 and at + BAR <= start + 0.01: continue
         for i, (beat, long_) in enumerate(((0, 1.0), (1.5, 0.45), (2, 0.85), (3.5, 0.4))):
             when = at + beat * BEAT
@@ -132,12 +146,12 @@ def make(cues):
         for q in range(16):
             when = at + q * BEAT / 4 + (0.018 if q % 2 else 0)
             if when < start or when >= end or quiet(when): continue
-            if q in (0, 8) or (q == 10 and b % 2): drums.lay(when, kick(), 0.80 if q == 0 else 0.62)
+            if q in kicks[b % len(kicks)]: drums.lay(when, kick(), 0.80 if q == 0 else 0.62)
             if q in (4, 12): drums.lay(when, snap(), 0.15); wet.lay(when, snap(), 0.05)
             if q % 2 == 0 or full(when): drums.lay(when, hat(q % 8 == 6), 0.050 if q % 4 == 2 else 0.028, pan=0.2)
     # the way into a new part, and the last chord
     for at in cues['swells']: wet.lay(at - 1.0, swell(1.0), 0.05)
-    root, up = D
+    root, up = tune.get('last', D)
     pads.lay(end, pad(up, total - end + 1.2), 1.05); low_end.lay(end, bass(root, 2.6), 0.6)
     for i, n in enumerate([up[0], up[2], up[4], up[1] + 12, up[3] + 12]): wet.lay(end + i * 0.075, bell(n + 12, 3.4), 0.16, pan=-0.4 + i * 0.2)
 
@@ -153,11 +167,13 @@ def make(cues):
     dry = low(pads.x, 2300) * 0.62 * duck[:, None] + notes.x * 0.50 * (0.4 + 0.6 * duck[:, None]) + low_end.x * 0.42 + drums.x * 0.55 + wet.x * 0.55
     x = dry + room(pads.x * 0.22 + notes.x * 0.30 + wet.x * 0.75 + drums.x * 0.05) * 0.55
     x = high(x, 32)
-    # room for the timer
+    # room for the program's own sound
     level = np.interp(t, *zip(*cues['level']))
     x *= level[:, None]
     for at in cues['clicks']: clicks.lay(at, tick(), 0.11)
     for at in cues['keys']: clicks.lay(at, key(), 0.17)
+    for at in cues.get('typed', ()): clicks.lay(at, key(), 0.055 + 0.02 * rng.random())
+    for at in cues.get('shots', ()): clicks.lay(at, shutter(), 0.16)
     x += clicks.x
     x = np.tanh(x * 1.15) / 1.15
     x *= np.interp(t, [0, 0.3, total - 1.1, total], [0, 1, 1, 0])[:, None]
