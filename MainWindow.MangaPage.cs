@@ -322,6 +322,7 @@ public partial class MainWindow
                         if (m.Score == 0) m.Score = one.Score;
                     }
                     KeepManga();
+                    ShowWholeShelf();   // whatever part of it was chosen: what has just come is seen
                     said.Text = list.Count == 0 ? L.T("Список есть, но манги в нём нет.") : L.F("В списке {0}, новых на полке: {1}.", list.Count, fresh);
                 }
             }
@@ -357,16 +358,24 @@ public partial class MainWindow
     private FrameworkElement FoundRow(MangaFound f, CancellationToken stop)
     {
         var picture = new Image { Width = 44, Height = 62, Stretch = Stretch.UniformToFill };
+        var cover = new Grid { Width = 44, Height = 62, Clip = new RectangleGeometry(new Rect(0, 0, 44, 62), 8, 8), Children = { CoverFace(f.Shown, "", 44), picture }, Margin = new Thickness(0, 0, 12, 0) };
         async void Bring()
         {
-            foreach (var url in f.Covers.Take(3))
+            if (f.Covers.Count == 0 || OffLine) return;
+            var bar = ComingBar(44);
+            cover.Children.Add(bar);
+            try
             {
-                if (stop.IsCancellationRequested || OffLine) return;
-                if (await Catalogues.PictureAsync(url, stop) is { } bytes && await Task.Run(() => CoverArt.Decode(bytes, 88)) is { } b) { picture.Source = b; return; }
+                foreach (var url in f.Covers.Take(3))
+                {
+                    if (stop.IsCancellationRequested) return;
+                    if (await Catalogues.PictureAsync(url, stop) is { } bytes && await Task.Run(() => CoverArt.Decode(bytes, 88)) is { } b) { picture.Source = b; return; }
+                }
             }
+            catch (OperationCanceledException) { /* another search */ }
+            finally { cover.Children.Remove(bar); }
         }
         Bring();
-        var cover = new Grid { Width = 44, Height = 62, Clip = new RectangleGeometry(new Rect(0, 0, 44, 62), 8, 8), Children = { CoverFace(f.Shown, "", 44), picture }, Margin = new Thickness(0, 0, 12, 0) };
         DockPanel.SetDock(cover, Dock.Left);
 
         var name = new TextBlock { Text = f.Shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Shown };

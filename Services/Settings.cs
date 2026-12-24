@@ -724,16 +724,25 @@ public sealed class Settings
             s.LiquidWaves = false;
             s.Version = CurrentVersion;
         }
-        // (what is new in a build of ours is brought to an older file once; what is chosen after that stays)
-        if (s.OwnVersion < 6)
+        s.BringOwn();
+        return s;
+    }
+
+    /// <summary>What is new in a build of ours is brought to an older file once (what is chosen after that stays), and what a file edited by hand may hold is put right.</summary>
+    internal void BringOwn()
+    {
+        if (OwnVersion < 6)
         {
             // the island minds its own business until it is clicked; an older file holds the old defaults as if they had been chosen
-            s.ExpandOnHover = false;
-            s.YieldToCursor = false;
+            ExpandOnHover = false;
+            YieldToCursor = false;
         }
-        if (s.OwnVersion < 8 && s.FastAnimations) s.AnimationSpeed = 130;   // the switch «Быстрая» is a slider now
-        s.OwnVersion = CurrentOwn;
-        return s;
+        if (OwnVersion < 8 && FastAnimations) AnimationSpeed = 130;   // the switch «Быстрая» is a slider now
+        OwnVersion = CurrentOwn;
+        AnimationSpeed = Math.Clamp(AnimationSpeed, 50, 250);
+        AnimationBounce = Math.Clamp(AnimationBounce, 0, 100);
+        MangaOff ??= []; MangaLanguages ??= ["ru", "en"]; ShelfLook ??= []; ShelfOrder ??= [];
+        if (GameSpan != "own" && !DynamicIsland.Services.GameStats.Spans.Contains(GameSpan)) GameSpan = "week";
     }
 
     /// <summary>Read, waiting out a short hold on the file (a backup or an antivirus has it for a moment).</summary>

@@ -154,7 +154,8 @@ public partial class MainWindow
         var titles = Mangas.ToCheck();
         if (titles.Count == 0) { ShowToast("\uE736", L.T("Проверять пока нечего"), L.T("Отметьте то, что читаете, словом «Читаю» или звёздочкой"), ms: 3500); return; }
         await CheckManga(titles, TimeSpan.FromDays(1));
-        if (FunPage.IsVisible && !GamesOpen && _funView.Length == 0) FillShelf();   // those with new chapters come first
+        // those with new chapters come first; unless the reader is down among the others already
+        if (FunPage.IsVisible && !GamesOpen && _funView.Length == 0) FillShelf(sameOrder: _shelfScroll?.VerticalOffset > 0);
     }
 
     /// <summary>
