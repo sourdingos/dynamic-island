@@ -20,6 +20,7 @@ public class GameCoversTests
         {
             var url = Uri.UnescapeDataString(ask.RequestUri!.ToString());
             lock (Asked) Asked.Add(url);
+            if (all.Any(a => a.Says == "down" && url.Contains(a.Part))) throw new HttpRequestException("no way there");
             if (url.Contains("gone")) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             foreach (var (part, says) in all)
                 if (url.Contains(part)) return Task.FromResult(says == "500" ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : new(HttpStatusCode.OK) { Content = new StringContent(says) });
@@ -69,6 +70,22 @@ public class GameCoversTests
         // a game of Steam's own is asked by its number, whatever it is called here
         using var own = new GameCovers(new Net(("GetItems", SteamItems.Replace("?t=17", ""))));
         Assert.Contains("/222/ab12/", From(await own.FirstAsync(new Game { Name = "как я её назвал", Shop = "steam", ShopId = "222" }, true, default)));
+    }
+
+    [Fact]
+    public async Task A_network_that_is_not_reached_is_left_for_another()
+    {
+        var net = new Net(("fastly", "down"), ("storesearch", SteamFound), ("GetItems", SteamItems.Replace("?t=17", "")));
+        using var c = new GameCovers(net);
+        Assert.Contains("//shared.akamai.steamstatic.com/", From(await c.FirstAsync(new Game { Name = "Moonlit Watch" }, true, default)));
+        Assert.Single(net.Asked, u => u.Contains("fastly"));
+        await c.FirstAsync(new Game { Name = "Moonlit Watch" }, true, default);
+        Assert.Single(net.Asked, u => u.Contains("fastly"));   // the way that is open is remembered
+        // a picture that isn't there is not looked for in all the networks
+        var none = new Net(("library_", "500"), ("header", "500"), ("storesearch", SteamFound), ("GetItems", SteamItems.Replace("?t=17", "")), ("gog", "{}"), ("wikipedia", "{}"));
+        using var q = new GameCovers(none);
+        Assert.Null(await q.FirstAsync(new Game { Name = "Moonlit Watch" }, true, default));
+        Assert.DoesNotContain(none.Asked, u => u.Contains("akamai"));
     }
 
     private const string Gog = """{"products":[{"id":"1","title":"Moonlit Watch 2","productType":"game","coverHorizontal":"https://images.gog-statics.com/2h.png","coverVertical":"https://images.gog-statics.com/2v.jpg"},{"id":"2","title":"Moonlit Watch","coverHorizontal":"https://images.gog-statics.com/1h.png","coverVertical":"https://images.gog-statics.com/1v.jpg"}]}""";

@@ -63,7 +63,8 @@ public static class CoverArt
     }
 
     /// <summary>A picture from the internet; null: no answer, or no picture.</summary>
-    public static async Task<byte[]?> FetchAsync(System.Net.Http.HttpClient http, string url, CancellationToken stop)
+    /// <param name="silent">called when nobody has answered at all</param>
+    public static async Task<byte[]?> FetchAsync(System.Net.Http.HttpClient http, string url, CancellationToken stop, Action? silent = null)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var at) || at.Scheme is not ("https" or "http")) return null;
         try
@@ -72,7 +73,7 @@ public static class CoverArt
             if (!a.IsSuccessStatusCode || a.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true) return null;
             return await a.Content.ReadAsByteArrayAsync(stop);
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or TaskCanceledException && !stop.IsCancellationRequested) { return null; }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or TaskCanceledException && !stop.IsCancellationRequested) { silent?.Invoke(); return null; }
     }
 
     /// <summary>

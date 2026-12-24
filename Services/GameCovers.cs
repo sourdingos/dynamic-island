@@ -108,10 +108,22 @@ public sealed class GameCovers : IDisposable
             try { return File.Exists(at) ? await File.ReadAllBytesAsync(at, stop) : null; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         }
-        return await CoverArt.FetchAsync(_http, at, stop);
+        if (!at.Contains(SteamNetworks[0], StringComparison.Ordinal)) return await CoverArt.FetchAsync(_http, at, stop);
+        for (int i = 0; i < SteamNetworks.Length; i++)
+        {
+            bool answered = true;
+            var bytes = await CoverArt.FetchAsync(_http, at.Replace(SteamNetworks[0], SteamNetworks[_network]), stop, () => answered = false);
+            if (answered) return bytes;
+            _network = (_network + 1) % SteamNetworks.Length;   // the next picture is asked for there at once
+        }
+        return null;
     }
 
     // ================================================================ Steam
+
+    /// <summary>Steam keeps the same pictures in several networks, and not each of them is reached from everywhere.</summary>
+    private static readonly string[] SteamNetworks = ["shared.fastly.steamstatic.com", "shared.akamai.steamstatic.com", "shared.cloudflare.steamstatic.com"];
+    private int _network;
 
     /// <summary>What the shop's search found: number and name (games only).</summary>
     internal static List<(string Id, string Name)> FromSteamSearch(string json)
@@ -134,7 +146,7 @@ public sealed class GameCovers : IDisposable
 
     /// <summary>Where the pictures of older games lie; those of newer ones have a name of their own, only told by <see cref="FromSteamItems"/>.</summary>
     private static List<string> SteamPictures(string id) =>
-        [$"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{id}/library_600x900.jpg", $"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{id}/header.jpg"];
+        [$"https://{SteamNetworks[0]}/store_item_assets/steam/apps/{id}/library_600x900.jpg", $"https://{SteamNetworks[0]}/store_item_assets/steam/apps/{id}/header.jpg"];
 
     internal static Dictionary<string, List<string>> FromSteamItems(string json)
     {
@@ -146,7 +158,7 @@ public sealed class GameCovers : IDisposable
             string id = S(i, "appid") is { Length: > 0 } app ? app : S(i, "id");
             if (id.Length == 0 || !i.TryGetProperty("assets", out var a) || S(a, "asset_url_format") is not { Length: > 0 } way) continue;
             var pictures = new[] { "library_capsule", "library_capsule_2x", "header" }.Select(k => S(a, k)).Where(f => f.Length > 0)
-                .Select(f => "https://shared.fastly.steamstatic.com/store_item_assets/" + way.Replace("${FILENAME}", f)).ToList();
+                .Select(f => $"https://{SteamNetworks[0]}/store_item_assets/" + way.Replace("${FILENAME}", f)).ToList();
             if (pictures.Count > 0) found[id] = pictures;
         }
         return found;
