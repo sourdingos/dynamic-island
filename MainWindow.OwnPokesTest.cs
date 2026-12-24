@@ -35,8 +35,8 @@ public partial class MainWindow
                     WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = width, Height = height,
                     Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x4A, 0x5E)), Title = "behind",
                 };
-                _w.PreviewMouseDown += (_, _) => Downs++;
-                _w.PreviewMouseUp += (_, _) => Ups++;
+                _w.PreviewMouseDown += (_, _) => { Downs++; _w.CaptureMouse(); };   // as programs do: the release is theirs too
+                _w.PreviewMouseUp += (_, _) => { Ups++; _w.ReleaseMouseCapture(); };
                 _w.Show();
                 ready.Set();
                 Dispatcher.Run();
@@ -134,7 +134,8 @@ public partial class MainWindow
         // and the other way round: beside it, on its shadow and further off, every click is the other window's
         int theirs = 0, all = 0;
         var kept = new List<string>();
-        foreach (var by in new[] { new Vector(-14, 14), new Vector(-70, 10), new Vector(-190, 20), new Vector(w + 14, 14), new Vector(w + 90, 8), new Vector(w + 240, 24), new Vector(w / 2, h + 9), new Vector(w * 0.3, h + 26), new Vector(w * 0.7, h + 60), new Vector(w / 2, h + 130) })
+        // (nearer than the rim reaches out to the cursor, 12 pixels, it is neither here nor there)
+        foreach (var by in new[] { new Vector(-22, 14), new Vector(-70, 10), new Vector(-190, 20), new Vector(w + 22, 14), new Vector(w + 90, 8), new Vector(w + 240, 24), new Vector(w / 2, h + 18), new Vector(w * 0.3, h + 26), new Vector(w * 0.7, h + 60), new Vector(w / 2, h + 130) })
             foreach (int stop in new[] { 40, 120 })
             {
                 int downs = behind.Downs, ups = behind.Ups, before = _pokes;
