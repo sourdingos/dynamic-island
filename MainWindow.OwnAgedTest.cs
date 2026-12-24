@@ -12,7 +12,8 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    private async Task OwnAgedAsync(string folder, Action<string, bool> check)
+    /// <param name="only">"aged"; or "aged-looks", "aged-tabs"…: that kind alone, four times over: does it go on growing?</param>
+    private async Task OwnAgedAsync(string folder, Action<string, bool> check, string only = "aged")
     {
         _settings.LiteGraphics = false;
         ApplyGlass();
@@ -77,6 +78,21 @@ public partial class MainWindow
             ("looks", 15, async i => { TabHome.IsChecked = true; PutOnLook(GameLooks[i % GameLooks.Length]); await Task.Delay(250); TakeLookOff(); await Task.Delay(100); }),
             ("circles", 30, async i => { _pinnedOpen = false; SetMode(Mode.Compact); _settings.Parts.Left = [new MiniPart { Id = "cpu" }, new MiniPart { Id = "volume" }]; _settings.Parts.Right = [new MiniPart { Id = "timer" }, new MiniPart { Id = "shutdown" }]; BuildMinis(); await Task.Delay(90); _settings.Parts.Left = []; _settings.Parts.Right = []; BuildMinis(); await Task.Delay(60); }),
         };
+        if (only.Length > 5)
+        {
+            var (name, times, once) = kinds.First(k => k.Name == only[5..]);
+            for (int i = 0; i < 6; i++) await once(i);
+            var was = await Held();
+            var row = new List<string> { $"{was.Gdi}/{was.User}/{was.Handles}/{was.Mb:0.0}" };
+            for (int round = 0; round < 4; round++)
+            {
+                for (int i = 0; i < times; i++) await once(i);
+                var now = await Held();
+                row.Add($"{now.Gdi}/{now.User}/{now.Handles}/{now.Mb:0.0}");
+            }
+            Log.Write($"own: aged: {name}, {times} at a time, GDI/USER/handles/MB: {string.Join(" → ", row)}");
+            return;
+        }
         foreach (var (name, times, once) in kinds)
         {
             if (name == "tabs") { _settings.Glass = false; _frostTestBackdrop = null; SetLook("tiles.blur", "0"); ApplyGlass(); }

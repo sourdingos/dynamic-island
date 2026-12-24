@@ -91,7 +91,7 @@ public partial class MainWindow
             if (only == "moves") await OwnMovesAsync(folder, Check);
             if (only.StartsWith("frames")) await OwnFramesAsync(folder, only, Check);   // time stands from there on: by itself
             if (only == "screen") await OwnScreenAsync(folder, Check);   // the mouse and the screen are taken for it
-            if (only == "aged") await OwnAgedAsync(folder, Check);   // some minutes: only when asked for
+            if (only.StartsWith("aged")) await OwnAgedAsync(folder, Check, only);   // some minutes: only when asked for
             if (only == "rooms") await OwnRoomsAsync(folder, Check);
             if (only is "" or "covers") await OwnCoversAsync(folder, Check);
             if (only is "" or "share") await OwnShareAsync(folder, Check);
