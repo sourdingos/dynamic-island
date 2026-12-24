@@ -117,7 +117,7 @@ public class GameStatsTests
         // where the sign between columns is the decimal sign too, another one stands between them
         var odd = (CultureInfo)ru.Clone();
         odd.TextInfo.ListSeparator = ",";
-        Assert.True(GameStats.Table(s, odd, "День", "Всего").StartsWith("День;Всего;"));
+        Assert.Equal("День;Всего;", GameStats.Table(s, odd, "День", "Всего")[..11]);
     }
 
     [Theory]
@@ -136,7 +136,6 @@ public class GameStatsTests
     [InlineData("2025-12-24", "2025-12-24", "24 декабря 2025")]
     public void Days_in_words(string from, string to, string words)
     {
-        Loc.Init("ru");
         Assert.Equal(words, MainWindow.DaysWords(DateTime.Parse(from), DateTime.Parse(to), Today));
     }
 }

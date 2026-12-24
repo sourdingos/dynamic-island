@@ -3979,6 +3979,7 @@ public partial class MainWindow : Window
             case Mode.Expanded:
             {
                 var page = CurrentPage;
+                if (page == HomePage) FitHomeHeight();   // (own) before it has ever been seen it knew no limit, and the island set out for more than it got
                 page.Measure(Views.PageRoom.RoomFor(page));   // the same it is given on the island: nothing is measured twice
                 return new Size(page.Width + 28, 10 + 32 + 10 + page.DesiredSize.Height + 14);
             }

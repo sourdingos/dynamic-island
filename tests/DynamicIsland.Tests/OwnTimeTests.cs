@@ -260,7 +260,7 @@ public class OwnTimeTests
             N(@"BTHENUM\{0000111E-0000-1000-8000-00805F9B34FB}_Y\8&4", 4, "Старые наушники Hands-Free AG", 90),
             N(@"BTHENUM\DEV_222222222222\8&5", 5, "Телефон", on: true),                                // says nothing
         ]);
-        Assert.Equal(["MX Master 3S 45", "WH-1000XM5 78", "Колонка 60"], found.Select(r => r.Device + " " + r.Percent));
+        Assert.Equal(["MX Master 3S 45", "WH-1000XM5 78", "Колонка 60"], found.Select(r => r.Device + " " + r.Percent).Order(StringComparer.Ordinal));   // (which alphabet comes first is up to the language of Windows)
     }
 
     [Fact]

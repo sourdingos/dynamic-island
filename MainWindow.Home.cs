@@ -349,8 +349,11 @@ public partial class MainWindow
     /// <summary>Home may grow as high as the screen lets it; past that it scrolls.</summary>
     private void FitHomeHeight()
     {
-        double bar = HomeEditBar.Visibility == Visibility.Visible ? HomeEditBar.ActualHeight + 8 : 0;
-        HomeScroll.Limit = Math.Max(200, PageRoom() - bar);
+        double bar = HomeEditBar.Visibility == Visibility.Visible ? HomeEditBar.ActualHeight + 8 : 0, limit = Math.Max(200, PageRoom() - bar);
+        if (HomeScroll.Limit == limit) return;
+        HomeScroll.Limit = limit;
+        // while the page is put away nobody passes this on to it, and its size is asked for before it is seen
+        for (DependencyObject? e = HomeScroll; e is UIElement u; e = e == HomePage ? null : VisualTreeHelper.GetParent(e)) u.InvalidateMeasure();
     }
 
     private void PlaceHomeThumb()
