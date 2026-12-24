@@ -86,6 +86,42 @@ public partial class MainWindow
         _fakeCursor = fake;
     }
 
+    /// <summary>"capture": Settings → General: the island is in pictures of the screen, or it isn't (a real Windows only).</summary>
+    private async Task OwnCaptureAsync(string folder, Action<string, bool> check)
+    {
+        _pinnedOpen = false;
+        SetMode(Mode.Compact);
+        using var behind = new Behind(SystemParameters.PrimaryScreenWidth, 500);
+        await Task.Delay(1200);
+        Native.KeepTopmost(_hwnd);
+        async Task<bool> Seen(string name)
+        {
+            await Task.Delay(900);
+            var a = Island.PointToScreen(new Point(-40, -8)); var b = Island.PointToScreen(new Point(Island.ActualWidth + 40, Island.ActualHeight + 30));
+            using var bmp = new System.Drawing.Bitmap((int)(b.X - a.X), (int)(b.Y - a.Y));
+            using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen((int)a.X, Math.Max(0, (int)a.Y), 0, 0, bmp.Size);
+            bmp.Save(System.IO.Path.Combine(folder, name + ".png"));
+            int other = 0, all = 0;
+            for (int x = 60; x < bmp.Width - 60; x += 3)
+                for (int y = 14; y < 40; y += 3) { var p = bmp.GetPixel(x, y); all++; if (Math.Abs(p.R - 0x3A) + Math.Abs(p.G - 0x4A) + Math.Abs(p.B - 0x5E) > 40) other++; }
+            return other > all / 2;
+        }
+        void Choose(bool shown)
+        {
+            CaptureSwitch.IsChecked = shown;
+            CaptureSwitch.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+        TabSettings.IsChecked = true;
+        SetMode(Mode.Compact);
+        RefreshSettingsPage();
+        Choose(false);
+        bool hidden = await Seen("capture-off");
+        Choose(true);
+        bool shown = await Seen("capture-on");
+        check($"off, a picture of the screen has the window behind in the island's place ({!hidden}); on, the island is in it ({shown}); kept in the settings ({_settings.CaptureHidden})", !hidden && shown && _settings.CaptureHidden == false);
+        TabHome.IsChecked = true;
+    }
+
     private int _holdUp;
 
     /// <summary>Where on the pill, and how long after coming there the press: every place many times.</summary>

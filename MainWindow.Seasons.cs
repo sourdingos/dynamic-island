@@ -60,7 +60,7 @@ public partial class MainWindow
     /// </summary>
     private void SeasonBeat()
     {
-        if (_seasonPace <= 0 || _mode == Mode.Compact && _gazeTicks % BeatEvery != 0) return;
+        if (_seasonPace <= 0 || _beating || _mode == Mode.Compact && _gazeTicks % BeatEvery != 0) return;
         if ((DateTime.UtcNow - _seasonLast).TotalSeconds >= _seasonPace * 0.75) Measure("season scene", SeasonTick);
     }
 

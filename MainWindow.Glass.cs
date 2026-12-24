@@ -915,7 +915,6 @@ public partial class MainWindow
         TintLabel.Text = $"{_settings.GlassTint}%";
         FadeSwitch.IsChecked = _settings.BottomFade;
         RefreshMotionChoice();
-        (_settings.FastAnimations ? SpeedFast : SpeedNormal).IsChecked = true;
         (_settings.TabIcons == "always" ? IconsAlways : IconsHover).IsChecked = true;
         foreach (RadioButton chip in AuraChips.Children)
             chip.IsChecked = (string)chip.Tag == _settings.Aura;
@@ -996,15 +995,9 @@ public partial class MainWindow
         _settings.Bouncy = level == "full";   // an older version reading these settings keeps the closest feel
         _settings.Save();
         ApplyMotionLevel();
+        MotionChosen?.Invoke();
         Remeasure();   // the jelly's room above and below comes or goes with it
         if (level == "full") Reveal(SettingsSections, 0.97, 0, 0); // show what it feels like
-    }
-
-    private void Speed_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_settingsLoading || SpeedFast == null) return;
-        _settings.FastAnimations = SpeedFast.IsChecked == true;
-        _settings.Save();
     }
 
     private void Icons_Checked(object sender, RoutedEventArgs e)

@@ -606,7 +606,7 @@ public partial class MainWindow
         if (hop)  // a small jump: drops in from a few pixels above and settles on a spring
             tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-4, 0, move) { BeginTime = begin, EasingFunction = spring });
 
-        el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320))
+        el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Services.Motion.Paced(320)))
         {
             BeginTime = begin,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
@@ -678,9 +678,9 @@ public partial class MainWindow
         if (Services.Motion.Reduced) { StopContent(el, 0); done(); return; }
         if (el == ExpandedView) { _openWarm = false; KeepOpenView(); }
         var m = ContentOf(el, el.Visibility == Visibility.Visible);
-        m.Opacity.Use(MotionSpec.ContentOut);
+        m.Opacity.Use(MotionSpec.ContentOut.Faster(Services.Motion.Speed));
         m.Opacity.To(0);
-        m.Scale.Use(MotionSpec.ContentShrink);
+        m.Scale.Use(MotionSpec.ContentShrink.Faster(Services.Motion.Speed));
         m.Scale.To(MotionSpec.ContentScale);
         m.Gone = done;
         StartRendering();
@@ -702,8 +702,8 @@ public partial class MainWindow
         el.Visibility = Visibility.Visible;
         if (Services.Motion.Reduced) { StopContent(el, 1); return; }
         var m = ContentOf(el, shown);
-        double delay = m.Opacity.Value < 0.05 ? MotionSpec.ContentDelay : 0;
-        m.Opacity.Use(MotionSpec.ContentIn);
+        double delay = m.Opacity.Value < 0.05 ? Services.Motion.Paced(MotionSpec.ContentDelay) : 0;
+        m.Opacity.Use(MotionSpec.ContentIn.Faster(Services.Motion.Speed));
         m.Opacity.To(1, delay);
         m.Scale.Use(OutlineSpring(MotionSpec.ContentGrow));
         m.Scale.To(1, delay);

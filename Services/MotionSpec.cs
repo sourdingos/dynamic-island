@@ -21,6 +21,9 @@ public static class MotionSpec
         /// <summary>Just as quick, without the overshoot (damping ratio 1).</summary>
         public Preset Calm => this with { Damping = 2 * Math.Sqrt(Stiffness * Mass) };
 
+        /// <summary>(own) Just as quick, with that part of its overshoot left: 1 as it is, 0 none.</summary>
+        public Preset Bouncing(double part) => Damping >= Calm.Damping ? this : this with { Damping = Calm.Damping + (Damping - Calm.Damping) * Math.Clamp(part, 0, 1) };
+
         /// <summary>How long it takes to settle (s), as an animation of it lasts.</summary>
         public double Duration() => new IslandSpringEase { Stiffness = Stiffness, Damping = Damping }.Duration.TotalSeconds;
     }
@@ -44,9 +47,6 @@ public static class MotionSpec
     public static Preset Corner = Smooth;
     /// <summary>In from the edge and away into it.</summary>
     public static readonly Preset Lift = new(300, 24);
-    /// <summary>Settings → "Fast animations": everything this many times quicker, with the same feel.</summary>
-    public static readonly double FastFactor = Math.Sqrt(1.65);
-
     // ---- the island's body
     public static Preset Press = new(520, 18);
     /// <summary>Squash and stretch: underdamped, wobbles a couple of times like a drop of water.</summary>

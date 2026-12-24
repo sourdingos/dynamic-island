@@ -17,7 +17,7 @@ public partial class MainWindow
 {
     // ---------------------------------------------------------------- one spring
 
-    /// <summary>The island's width spring as an easing curve (Fast and Calm in Settings change both alike).</summary>
+    /// <summary>The island's width spring as an easing curve (its speed and bounce in Settings change both alike).</summary>
     private Services.IslandSpringEase IslandEase()
     {
         var e = new Services.IslandSpringEase { Stiffness = _w.Stiffness, Damping = _w.Damping };
@@ -60,12 +60,12 @@ public partial class MainWindow
             tt = new TranslateTransform();
             page.RenderTransform = new TransformGroup { Children = { st, tt } };
         }
-        var dur = TimeSpan.FromMilliseconds(150);
+        var dur = TimeSpan.FromMilliseconds(Services.Motion.Paced(150));
         tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-slide * 0.45, dur) { EasingFunction = CssEase });
         var shrink = new DoubleAnimation(0.985, dur) { EasingFunction = CssEase };
         st.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
         st.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(130)) { EasingFunction = CssEase };
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(Services.Motion.Paced(130))) { EasingFunction = CssEase };
         fade.Completed += (_, _) =>
         {
             if (gen != _leaveGen || ReferenceEquals(page, _shownPage)) return;   // switched again meanwhile

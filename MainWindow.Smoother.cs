@@ -76,6 +76,7 @@ public partial class MainWindow
     private FrameworkElement? _pageDue;      // asked for, and being drawn before anything moves
     private double _pageDueSlide;
     private int _pageDueFrames;
+    private bool _pageDueFull;
     private long _pageDueSince;
     private TimeSpan _pageDueLast;
 
@@ -98,6 +99,7 @@ public partial class MainWindow
         next.IsHitTestVisible = false;
         next.Visibility = Visibility.Visible;
         KeepPage(next);
+        _pageDueFull = false;
         (_pageDue, _pageDueSlide, _pageDueFrames, _pageDueSince, _pageDueLast) = (next, slide, 0, Environment.TickCount64, TimeSpan.Zero);
         CompositionTarget.Rendering -= DueFrame;
         CompositionTarget.Rendering += DueFrame;
@@ -117,7 +119,7 @@ public partial class MainWindow
         double gap = _pageDueLast == TimeSpan.Zero ? 1000 : (at - _pageDueLast).TotalMilliseconds;
         _pageDueLast = at;
         _pageDueFrames++;
-        if ((_pageDueFrames < 2 || gap > 26) && Environment.TickCount64 - _pageDueSince < 130) return;
+        if ((_pageDueFrames < 2 || gap > 26 || !_pageDueFull) && Environment.TickCount64 - _pageDueSince < 130) return;
         CompositionTarget.Rendering -= DueFrame;
         SetOut();
     }

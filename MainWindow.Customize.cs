@@ -465,6 +465,7 @@ public partial class MainWindow
         _layoutBuilt = true;
 
         // Appearance: what moves inside and hangs outside, shape and look, the New Year
+        BuildPace();
         GameLooksHost.Children.Add(GameLooksTile());
         DecorHost.Children.Add(BackdropTile());
         DecorHost.Children.Add(DecorTile());

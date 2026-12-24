@@ -358,7 +358,14 @@ public sealed class Settings
     public bool Bouncy { get; set; } = true;
     /// <summary>The island's motion: "off" (least, as with Windows' animations off), "calm" (no bounce, no wobble), "full"; null: from <see cref="Bouncy"/>.</summary>
     public string? MotionLevel { get; set; }
+    /// <summary>Before own.8, a switch: now <see cref="AnimationSpeed"/>.</summary>
     public bool FastAnimations { get; set; }
+    /// <summary>(own) How fast the island opens, folds and goes from page to page, in percent of its usual pace.</summary>
+    public int AnimationSpeed { get; set; } = 100;
+    /// <summary>(own) How far springs go past their goal, in percent of how they were made (0: straight there). For "full" motion.</summary>
+    public int AnimationBounce { get; set; } = 100;
+    /// <summary>(own) How many times a second what lives on the folded capsule is drawn: 30, 60, 1000 (as the screen does); 0: 10–15, as it always was.</summary>
+    public int CapsuleFps { get; set; }
     /// <summary>Header: "hover" = page dots that turn into icons under the cursor, "always" = icons.</summary>
     public string TabIcons { get; set; } = "hover";
     public int Version { get; set; }
@@ -658,7 +665,7 @@ public sealed class Settings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DynamicIsland", "settings.json");
 
-    private const int CurrentVersion = 3, CurrentOwn = 6;
+    private const int CurrentVersion = 3, CurrentOwn = 8;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
@@ -708,14 +715,15 @@ public sealed class Settings
             s.LiquidWaves = false;
             s.Version = CurrentVersion;
         }
-        if (s.OwnVersion < CurrentOwn)
+        // (what is new in a build of ours is brought to an older file once; what is chosen after that stays)
+        if (s.OwnVersion < 6)
         {
-            // own.6: the island minds its own business until it is clicked. An older file holds the old defaults as if they had been
-            // chosen, so they are changed in it once; what is chosen after that stays.
+            // the island minds its own business until it is clicked; an older file holds the old defaults as if they had been chosen
             s.ExpandOnHover = false;
             s.YieldToCursor = false;
-            s.OwnVersion = CurrentOwn;
         }
+        if (s.OwnVersion < 8 && s.FastAnimations) s.AnimationSpeed = 130;   // the switch «Быстрая» is a slider now
+        s.OwnVersion = CurrentOwn;
         return s;
     }
 

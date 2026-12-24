@@ -89,7 +89,7 @@ public partial class MainWindow
         // nothing to draw here: the lights twinkle on the card. Now it is only watched that the pill is still seen, and where
         _garlandTimer.Interval = TimeSpan.FromMilliseconds(Garland.GlowElsewhere ? 200 : Garland.Moves ? 40 : 100);
         if (Garland.GlowElsewhere) ShowGlows();
-        else if (!Garland.Still) Garland.Step(dt * GarlandPace);
+        else if (!Garland.Still && !_beating) Garland.Step(dt * GarlandPace);
     }
 
     /// <summary>How fast it lives: 0 stands still (light graphics, or chosen so), 1 as it was made. The New Year's garlands know only these two.</summary>

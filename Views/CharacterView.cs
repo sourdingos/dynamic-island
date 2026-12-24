@@ -114,6 +114,9 @@ public sealed partial class CharacterView : FrameworkElement
     /// <summary>Performance test only: stop drawing.</summary>
     public static bool PerfFreeze;
 
+    /// <summary>How many times a second one that only breathes is drawn (Settings → Appearance → Animation).</summary>
+    public static double CalmRate = 15;
+
     public void Tick(double dt)
     {
         if (PerfFreeze || _kind == "none" && !Placeholder) return;   // nothing drawn: nothing to redraw
@@ -150,13 +153,20 @@ public sealed partial class CharacterView : FrameworkElement
         bool eyes = _kind != "pulse";
         bool lively = _emoteLeft > 0 || _kind == "d20" && _real - _rollAt < 3.2 || _happy > 0 || !_jump.IsSettled || Mood == CharacterMood.Music || _beat > 0.02
                       || eyes && (_blink > 0 || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015);
-        double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / 15.0;
+        double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / CalmRate;
         if (_sinceDraw + 1e-6 < interval) return;
         _sinceDraw = 0;
         _drawnLookX = _lookX;
         _drawnLookY = _lookY;
         InvalidateVisual();
+#if DEBUG
+        Drawn++;
+#endif
     }
+#if DEBUG
+    /// <summary>How many times it has been drawn: tests.</summary>
+    internal int Drawn;
+#endif
 
     // ------------------------------------------------------------------ drawing
 

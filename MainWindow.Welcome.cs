@@ -11,7 +11,7 @@ namespace DynamicIsland;
 
 /// <summary>
 /// The first start: three short steps (a look, what to show, how to use it). And after an update:
-/// a notice that opens "what's new" for that version, with the Telegram channel one click away.
+/// a notice that opens "what's new" for that version.
 /// </summary>
 public partial class MainWindow
 {
@@ -177,7 +177,6 @@ public partial class MainWindow
 
             buttons.Children.Add(dots);
             if (step > 0) buttons.Children.Add(CardButton(L.T("Назад"), "GhostPill", () => { step--; Render(); }));
-            if (step == 2) buttons.Children.Add(CardButton(L.T("Telegram-канал"), "GhostPill", () => SafeShell.OpenUrl(TelegramUrl)));
             buttons.Children.Add(step < 2
                 ? CardButton(L.T("Далее"), "AccentPill", () => { step++; Render(); })
                 : CardButton(L.T("Готово"), "AccentPill", () => { RefreshSettingsPage(); win.Close(); }));
@@ -252,7 +251,6 @@ public partial class MainWindow
             list.Children.Add(row);
         }
         body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        buttons.Children.Add(CardButton(L.T("Telegram-канал"), "GhostPill", () => SafeShell.OpenUrl(TelegramUrl)));
         if (!AppPackage.IsPackaged) buttons.Children.Add(CardButton(L.T("Все версии"), "GhostPill", () => SafeShell.OpenUrl("https://github.com/Fuwni/dynamic-island-windows/releases")));
         buttons.Children.Add(CardButton(L.T("Понятно"), "AccentPill", win.Close));
         win.Show();

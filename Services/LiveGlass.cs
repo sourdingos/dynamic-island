@@ -38,6 +38,13 @@ public static class Motion
     /// <summary>"Сдержанно" or less: everything still moves, but no spring goes past its goal and nothing wobbles.</summary>
     public static bool Calm => Reduced || Level == "calm";
 
+    /// <summary>(own) How fast the island goes from one size and page to another: 1 is its usual pace.</summary>
+    public static double Speed { get; set; } = 1;
+    /// <summary>(own) How far springs go past their goal: 1 as they were made, 0 not at all.</summary>
+    public static double Bounce { get; set; } = 1;
+    /// <summary>A length of time (s, or ms) at the chosen speed.</summary>
+    public static double Paced(double time) => time / Speed;
+
     private static bool _noTransparency;
     private static DateTime _checked;
 

@@ -188,7 +188,7 @@ public partial class MainWindow
             GeminiVoiceApiKeyBox.Password = _settings.GeminiVoiceApiKey;
         VoiceVolumeSlider.Value = Math.Clamp(_settings.GeminiVoiceVolume, 0, 100);
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
-        CaptureSwitch.IsChecked = HideFromCapture;
+        CaptureSwitch.IsChecked = !HideFromCapture;
         ShotModeBox.SelectedIndex = _settings.ScreenshotQuick ? 1 : 0;
         ShotRevealSwitch.IsChecked = _settings.ScreenshotReveal;
         ScaleSlider.Value = Math.Clamp(_settings.IslandScale, 80, 130);
@@ -292,9 +292,9 @@ public partial class MainWindow
         _settings.DiscordSidePill = DiscordSideSwitch.IsChecked == true;
         _settings.ShowDiscordCall = DiscordShowSwitch.IsChecked == true;
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
-        if (HideFromCapture != (CaptureSwitch.IsChecked == true))
+        if (HideFromCapture == (CaptureSwitch.IsChecked == true))
         {
-            _settings.CaptureHidden = CaptureSwitch.IsChecked == true;
+            _settings.CaptureHidden = CaptureSwitch.IsChecked != true;
             ApplyCaptureExclusion();
             CaptureFrost();
             UpdateGlassFill();
@@ -331,12 +331,9 @@ public partial class MainWindow
         NotifyHint.Visibility = hint == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>The Atoll channel on Telegram.</summary>
-    private const string TelegramUrl = "https://t.me/atollisland";
     /// <summary>Where donations go; the button stays hidden while this is empty.</summary>
     private const string DonateUrl = "";
 
-    private void Telegram_Click(object sender, RoutedEventArgs e) => SafeShell.OpenUrl(TelegramUrl);
     private void Donate_Click(object sender, RoutedEventArgs e) { if (DonateUrl.Length > 0) SafeShell.OpenUrl(DonateUrl); }
 
     private string CommandHotkeyHint() => _settings.CommandHotkey != "Alt+Space" ? ""

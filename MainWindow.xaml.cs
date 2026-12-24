@@ -117,7 +117,7 @@ public partial class MainWindow : Window
             if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input);
             else if (_pressed && Mouse.LeftButton != MouseButtonState.Pressed) { _pressed = false; Release(); Unsquish(0); }   // let go somewhere we didn't hear of
         };
-        _gaze.Tick += (_, _) => { Measure("gaze", UpdateGaze); SeasonBeat(); };
+        _gaze.Tick += (_, _) => { Measure("gaze", UpdateGaze); SyncBeat(); SeasonBeat(); };
         _blink.Tick += (_, _) => Blink();
         // hover: not while typing (the cursor just happens to sit there), and on the tab that fits the moment
         _expandDelay.Tick += (_, _) => { _expandDelay.Stop(); if (_mode == Mode.Compact && !_dragging && !Typing) OpenSmart(); };
@@ -1484,7 +1484,7 @@ public partial class MainWindow : Window
                     Settings.ReadOnly = true;
                     Island.IsHitTestVisible = false; _settings.ExpandOnHover = false;
                     await Task.Delay(4000);
-                    Log.Write($"morphtest: motion={Services.Motion.Level}, fast={_settings.FastAnimations}, reduced={Services.Motion.Reduced}");
+                    Log.Write($"morphtest: motion={Services.Motion.Level}, speed={Services.Motion.Speed}, reduced={Services.Motion.Reduced}");
                     async Task Record(string name, Action go, bool shots)
                     {
                         double w0 = _w.Value, h0 = _h.Value;
@@ -3616,7 +3616,7 @@ public partial class MainWindow : Window
     private void RenderFrame(EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
-        if (now == _lastFrame) return;
+        if (now == _lastFrame || WavesMayWait(now)) return;
         double dt = _lastFrame == TimeSpan.Zero ? 1 / 60.0 : (now - _lastFrame).TotalSeconds;   // each spring cuts it to MotionSpec.MaxStep
         _lastFrame = now;
         _islandFrames++;
@@ -3656,6 +3656,8 @@ public partial class MainWindow : Window
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
         }
 
+        _onlyWaves = _audioLevel > 0 && _w.IsSettled && _h.IsSettled && _r.IsSettled && _y.IsSettled && !content && !_posActive && !_dragging && _ripple == 0 && !PullMoving
+            && _sx.IsSettled && _sy.IsSettled && _skew.IsSettled && _press.IsSettled && _hover.IsSettled && _magX.IsSettled && _magY.IsSettled && _split.IsSettled && _shake.IsSettled && _dropNow.R <= 0;
         if (_w.IsSettled && _h.IsSettled && _r.IsSettled && _y.IsSettled && !liquid && !content)
         {
             CompositionTarget.Rendering -= OnRendering;
@@ -3865,7 +3867,7 @@ public partial class MainWindow : Window
         MorphSprings(grow);
         // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
         bool staged = !Services.Motion.Reduced && Math.Abs(size.Width - _w.Target) > 4 && Math.Abs(size.Height - _h.Target) > 4;
-        double across = staged && grow ? MotionSpec.StageDelay : 0, along = staged && !grow ? MotionSpec.StageDelay : 0;
+        double stage = Services.Motion.Paced(MotionSpec.StageDelay), across = staged && grow ? stage : 0, along = staged && !grow ? stage : 0;
         _w.To(size.Width, Vertical ? across : along);
         // asked again for the same height (a second morph to the same mode) while dipping under it: still folding,
         // or the dip would show in full for a moment, down to the floor
@@ -3885,19 +3887,18 @@ public partial class MainWindow : Window
     /// A spring of the outline as Settings want it: "Fast" plays it quicker with the same feel; "Сдержанно" and less
     /// (Windows' animations off too) take the overshoot out, as Morph island does for reduced motion.
     /// </summary>
-    private MotionSpec.Preset OutlineSpring(MotionSpec.Preset p)
-    {
-        if (_settings.FastAnimations) p = p.Faster(MotionSpec.FastFactor);
-        return Tame(p);
-    }
+    private static MotionSpec.Preset OutlineSpring(MotionSpec.Preset p) => Tame(p.Faster(Services.Motion.Speed));
 
-    /// <summary>"Сдержанно" or less: the spring keeps its pace but never goes past its goal.</summary>
-    private static MotionSpec.Preset Tame(MotionSpec.Preset p) => Services.Motion.Calm ? p.Calm : p;
+    /// <summary>"Сдержанно" or less: the spring keeps its pace but never goes past its goal. Else as far past it as the user likes.</summary>
+    private static MotionSpec.Preset Tame(MotionSpec.Preset p) => Services.Motion.Calm ? p.Calm : p.Bouncing(Services.Motion.Bounce);
 
     /// <summary>The motion setting (or, with none chosen, the old "Пружинка" switch) and Windows' animations switch, into every spring of the island.</summary>
     private void ApplyMotionLevel()
     {
         Services.Motion.Level = _settings.MotionLevel ?? (_settings.Bouncy ? "full" : "calm");
+        Services.Motion.Speed = Math.Clamp(_settings.AnimationSpeed, 40, 300) / 100.0;
+        Services.Motion.Bounce = Math.Clamp(_settings.AnimationBounce, 0, 100) / 100.0;
+        Views.CharacterView.CalmRate = CalmRate;
         _y.Use(Tame(MotionSpec.Lift));
         _press.Use(Tame(MotionSpec.Press));
         _sx.Use(Tame(MotionSpec.Jelly));
@@ -4153,6 +4154,8 @@ public partial class MainWindow : Window
         if (_mode != Mode.Expanded) return;
         if (_pageDue == null) { Kick(1.5); MorphTo(TargetSize(Mode.Expanded)); }   // else once the page is drawn: SetOut
         OnPageShown();
+        // what the page puts off till it is shown is on it before its size is taken
+        if (_pageDue is { } due) Dispatcher.BeginInvoke(() => { if (_pageDue == due) _pageDueFull = true; }, DispatcherPriority.Background);
     }
 
     /// <summary>Lazy work for the tab that just became visible.</summary>
@@ -4544,6 +4547,7 @@ public partial class MainWindow : Window
     {
         _tickCount++;
         CoolOpenView();
+        if (_tickCount % 4 == 0) MeasureCapsule();
         UiStep("tick");
         var now = _demoClock ?? DateTime.Now.ToString(ClockFormat, System.Globalization.CultureInfo.InvariantCulture);
         if (ExpandedTime.Text != now) ExpandedTime.Text = now;
@@ -4622,32 +4626,10 @@ public partial class MainWindow : Window
         var gazeNow = DateTime.Now;
         double gazeDt = Math.Clamp((gazeNow - _gazeAt).TotalSeconds, 0.001, 0.15);   // real time since the last frame
         _gazeAt = gazeNow;
-        bool playing = _lastMedia?.IsPlaying == true;
-        double beat = playing ? Math.Min(1, _audio.Peak * 1.6) : 0;
-        var mood = _demoSleep || (_demoMedia == null && Native.IdleSeconds() > 120) ? Views.CharacterMood.Sleep
-                 : _claudeCurrent != null ? Views.CharacterMood.Think
-                 : playing ? Views.CharacterMood.Music : Views.CharacterMood.Idle;
+        var mood = MoodNow;
+        void Drive(Views.CharacterView ch, Views.CharacterMood? moodOverride = null) => DriveCharacter(ch, cursor, moodOverride ?? mood, gazeDt);
 
-        void Drive(Views.CharacterView ch, Views.CharacterMood? moodOverride = null)
-        {
-            if (!ch.IsVisible) return;
-            if (!_charCenters.TryGetValue(ch, out var cached) || _gazeTicks - cached.Tick > 15 || _rendering)
-            {
-                try { cached = (ch.PointToScreen(new Point(ch.ActualWidth / 2, ch.ActualHeight / 2)), _gazeTicks); }
-                catch { return; }
-                _charCenters[ch] = cached;
-            }
-            var c = cached.Center;
-            ch.LookX = Math.Clamp((cursor.X - c.X) / 170.0, -1, 1);
-            ch.LookY = Math.Clamp((cursor.Y - c.Y) / 170.0, -1, 1);
-            ch.Beat = beat;
-            ch.Mood = moodOverride ?? mood;
-            ch.Tint = _albumColor;
-            ch.Sketch = _settings.HandDrawn;
-            ch.Tick(gazeDt);
-        }
-
-        if (_mode == Mode.Compact) Drive(Character);
+        if (_mode == Mode.Compact && !_beating) Drive(Character);   // else with the capsule's own beat
         // the Claude Code buddy on the chat window
         bool buddy = _settings.Character == "clawd" && _mode == Mode.Expanded && TabChat.IsChecked == true;
         var buddyVis = buddy ? Visibility.Visible : Visibility.Collapsed;
@@ -4677,6 +4659,29 @@ public partial class MainWindow : Window
             foreach (var preview in _previewCharacters) Drive(preview);
 
         UpdateReach(cursor);
+    }
+
+    private Views.CharacterMood MoodNow => _demoSleep || (_demoMedia == null && Native.IdleSeconds() > 120) ? Views.CharacterMood.Sleep
+                 : _claudeCurrent != null ? Views.CharacterMood.Think
+                 : _lastMedia?.IsPlaying == true ? Views.CharacterMood.Music : Views.CharacterMood.Idle;
+
+    private void DriveCharacter(Views.CharacterView ch, Native.POINT cursor, Views.CharacterMood mood, double dt)
+    {
+        if (!ch.IsVisible) return;
+        if (!_charCenters.TryGetValue(ch, out var cached) || _gazeTicks - cached.Tick > 15 || _rendering)
+        {
+            try { cached = (ch.PointToScreen(new Point(ch.ActualWidth / 2, ch.ActualHeight / 2)), _gazeTicks); }
+            catch { return; }
+            _charCenters[ch] = cached;
+        }
+        var c = cached.Center;
+        ch.LookX = Math.Clamp((cursor.X - c.X) / 170.0, -1, 1);
+        ch.LookY = Math.Clamp((cursor.Y - c.Y) / 170.0, -1, 1);
+        ch.Beat = _lastMedia?.IsPlaying == true ? Math.Min(1, _audio.Peak * 1.6) : 0;
+        ch.Mood = mood;
+        ch.Tint = _albumColor;
+        ch.Sketch = _settings.HandDrawn;
+        ch.Tick(dt);
     }
 
     private void ScheduleBlink()
