@@ -179,6 +179,7 @@ public partial class MainWindow
         };
         cover.Children.Add(search);
         cover.Children.Add(CardLink(L.T("Своя обложка…"), () => PickCover(g.Id, file => { g.Cover = file; Changed(); RenderFun(); })));
+        cover.Children.Add(CardLink(L.T("Поделиться"), () => GoFun(ShareView + ":" + g.Id)));
         var top = new Border { Style = (Style)FindResource("Tile"), Child = CardFrame(g.Cover, GameFaceOf(g, 138), cover, beside) };
 
         // ---- its time

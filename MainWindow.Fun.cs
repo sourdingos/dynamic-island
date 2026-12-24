@@ -64,19 +64,22 @@ public partial class MainWindow
             };
             _funParts.Children.Add(chip);
         }
-        _funBack = NoteTool("\uE72B", L.T("Назад"), () => GoFun(""), 30);
+        void Back() => GoFun(IsShare(_funView) ? ShareOne : "");   // from a picture of one title back to its card
+        _funBack = NoteTool("\uE72B", L.T("Назад"), Back, 30);
         _funTitle = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         _funTitle.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
 
-        _funSearch = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, Width = 176, MaxLength = 60 };
+        _funSearch = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, Width = 150, MaxLength = 60 };
         _funSearch.TextChanged += (_, _) => { _funWords = _funSearch.Text.Trim(); _funRows = ShelfRows; if (_funView.Length == 0) FillShelf(); };
         _funDie = new DieButton { Width = 30, Height = 30, ToolTip = L.T("Пусть решит кубик"), Margin = new Thickness(6, 0, 0, 0) };
         _funDie.Clicked += RollForOne;
+        var share = NoteTool("\uE72D", L.T("Поделиться картинкой"), () => ShareFrom(_funFilter[GamesOpen ? "games" : "manga"]), 30);
+        share.Margin = new Thickness(2, 0, 0, 0);
         var setup = NoteTool("\uE713", L.T("Настройки вкладки"), () => GoFun("setup"), 30);
-        setup.Margin = new Thickness(2, 0, 6, 0);
+        setup.Margin = new Thickness(0, 0, 6, 0);
         var add = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Добавить"), Padding = new Thickness(14, 6, 14, 6), Focusable = false };
         add.Click += (_, _) => GoFun("add");
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { AtelierPlaceholder(_funSearch, L.T("Поиск на полке")), _funDie, setup, add } };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { AtelierPlaceholder(_funSearch, L.T("Поиск на полке")), _funDie, share, setup, add } };
         DockPanel.SetDock(tools, Dock.Right);
         _funTools = new DockPanel { Children = { tools, _funParts } };
         DockPanel.SetDock(_funBack, Dock.Left);
@@ -86,7 +89,7 @@ public partial class MainWindow
         FunPage.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
-            if (_funView.Length > 0) { e.Handled = true; GoFun(""); }
+            if (_funView.Length > 0) { e.Handled = true; Back(); }
             else if (_funWords.Length > 0) { e.Handled = true; _funSearch.Clear(); }
         };
     }
@@ -95,7 +98,7 @@ public partial class MainWindow
     private void ShowFunPage()
     {
         bool there = _funBody.Children.Count > 0;
-        if (there && _funView is "add" or "setup") { Remeasure(); return; }
+        if (there && (_funView is "add" or "setup" || IsShare(_funView))) { Remeasure(); return; }
         if (there && _funView.Length > 0) RedrawCard(); else RenderFun();
     }
 
@@ -120,6 +123,7 @@ public partial class MainWindow
         _shelfHost = null;
         UIElement body;
         if (_funView.StartsWith("widget:", StringComparison.Ordinal) && FunShelves.Contains(_funView[7..])) { _funTitle!.Text = L.T("Виджет"); body = WidgetSetup(_funView[7..]); }
+        else if (IsShare(_funView)) { _funTitle!.Text = L.T("Поделиться"); body = SharePage(); }
         else if (_funView == "setup") { _funTitle!.Text = GamesOpen ? L.T("Как считаются игры") : L.T("Как проверяется манга"); body = GamesOpen ? GamesSetup() : MangaSetup(); }
         else if (_funView == "add") { _funTitle!.Text = GamesOpen ? L.T("Добавить игру") : L.T("Добавить мангу, манхву, книгу"); body = GamesOpen ? GamesAdd() : MangaAdd(); }
         else if (!shelf && GamesOpen && Games.Games.Find(g => g.Id == _funView) is { } game) { _funTitle!.Text = L.T("Игры"); body = GameCard(game); }

@@ -34,6 +34,22 @@ public sealed class MiniPart
     public MiniPart Copy() => new() { Id = Id, Look = Look, Color = Color, Back = Back, Text = Text };
 }
 
+/// <summary>(own) How a picture of games or of manga is made: see <see cref="ShareSheet"/>.</summary>
+public sealed class ShareLook
+{
+    /// <summary>"all", "stats", "loved", a state, "picked".</summary>
+    public string Games { get; set; } = "all";
+    public string Manga { get; set; } = "all";
+    public List<string> GamesPicked { get; set; } = [];
+    public List<string> MangaPicked { get; set; } = [];
+    public string Shape { get; set; } = "";
+    public string Ground { get; set; } = "";
+    public bool Listed { get; set; }
+    public bool Names { get; set; } = true;
+    public bool Lines { get; set; } = true;
+    public bool Scores { get; set; } = true;
+}
+
 /// <summary>(own) What a widget with covers shows, and what is done and written there.</summary>
 public sealed class FunWidget
 {
@@ -475,6 +491,8 @@ public sealed class Settings
     public Dictionary<string, string> HomeWidgets { get; set; } = [];
     /// <summary>Own: where a tile of Home stands: column, row, and columns and rows it takes, if its size is the user's own.</summary>
     public Dictionary<string, int[]> HomePlaces { get; set; } = [];
+    /// <summary>Own: how the last picture to share was made: "" as it comes.</summary>
+    public ShareLook Share { get; set; } = new();
     /// <summary>Own: what the shelves of «Развлечения» on Home and on the desktop show ("gameshelf", "gameone", "mangashelf").</summary>
     public Dictionary<string, FunWidget> FunWidgets { get; set; } = [];
     /// <summary>Own: a game without a cover is looked up by its name on the open pages of Steam, GOG and Wikipedia.</summary>

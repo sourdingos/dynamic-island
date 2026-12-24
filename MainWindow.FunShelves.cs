@@ -301,47 +301,55 @@ public partial class MainWindow
             Remeasure();
             if (FunOf(id).Show != "picked") return;
             var titles = manga ? Mangas.Show("", "").ConvertAll(OnShelfOf) : Games.Show("", "").ConvertAll(OnShelfOf);
-            var rows = new WrapPanel { Margin = new Thickness(0, 6, -8, 0) };
-            foreach (var c in titles)
-            {
-                const double wide = 64, high = 88;
-                var picture = new Image { Width = wide, Height = high, Stretch = Stretch.UniformToFill };
-                picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, c.Cover, wide); };
-                var front = new Grid { Width = wide, Height = high, Clip = new RectangleGeometry(new Rect(0, 0, wide, high), 9, 9), Children = { c.Face(wide), picture } };
-                var number = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                var mark = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Child = number };
-                mark.SetResourceReference(Border.BackgroundProperty, "AccentBlue");
-                var frame = new Border { CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(2), IsHitTestVisible = false };
-                frame.SetResourceReference(Border.BorderBrushProperty, "AccentBlue");
-                var name = new TextBlock { Text = c.Name, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(1, 3, 1, 0) };
-                name.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
-                var item = new StackPanel { Width = wide, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = c.Name, Tag = c.Id, Children = { new Grid { Children = { front, frame, mark } }, name } };
-                System.Windows.Automation.AutomationProperties.SetName(item, c.Name);
-                item.MouseLeftButtonUp += (_, _) =>
-                {
-                    KeepFun(id, w => { if (!w.Picked.Remove(c.Id)) { if (one) w.Picked.Clear(); w.Picked.Add(c.Id); } });
-                    Paint();
-                };
-                rows.Children.Add(item);
-            }
-            void Paint()
-            {
-                var picked = FunOf(id).Picked;
-                foreach (StackPanel item in rows.Children)
-                {
-                    int at = picked.IndexOf((string)item.Tag);
-                    var over = (Grid)item.Children[0];
-                    over.Children[1].Visibility = over.Children[2].Visibility = at >= 0 ? Visibility.Visible : Visibility.Collapsed;
-                    item.Opacity = at >= 0 || picked.Count == 0 ? 1 : 0.62;
-                    ((TextBlock)((Border)over.Children[2]).Child).Text = one ? "✓" : (at + 1).ToString(Loc.Culture);
-                }
-            }
-            Paint();
             var tile = titles.Count == 0
                 ? SettingsTile(manga ? L.T("ТАЙТЛЫ") : L.T("ИГРЫ"), SettingsHint(L.T("На полке пока ничего нет.")))
-                : SettingsTile(manga ? L.T("ТАЙТЛЫ") : L.T("ИГРЫ"), SettingsHint(one ? L.T("Нажмите на игру, которую показывать.") : L.T("Нажимайте в том порядке, в каком они должны стоять.")), rows);
+                : SettingsTile(manga ? L.T("ТАЙТЛЫ") : L.T("ИГРЫ"), SettingsHint(one ? L.T("Нажмите на игру, которую показывать.") : L.T("Нажимайте в том порядке, в каком они должны стоять.")), TitlePicks(titles, FunOf(id).Picked, one, () => KeepFun(id, _ => { })));
             tile.Margin = new Thickness(0, 10, 0, 0);
             picks.Children.Add(tile);
+        }
+    }
+
+    /// <summary>Covers picked by a click, numbered in the order of the clicks; or a single one of them.</summary>
+    private WrapPanel TitlePicks(List<OnShelf> titles, List<string> picked, bool one, Action changed)
+    {
+        const double wide = 64, high = 88;
+        var rows = new WrapPanel { Margin = new Thickness(0, 6, -8, 0) };
+        foreach (var c in titles)
+        {
+            var picture = new Image { Width = wide, Height = high, Stretch = Stretch.UniformToFill };
+            picture.Loaded += (_, _) => { if (picture.Source == null) CoverArt.Show(picture, c.Cover, wide); };
+            var front = new Grid { Width = wide, Height = high, Clip = new RectangleGeometry(new Rect(0, 0, wide, high), 9, 9), Children = { c.Face(wide), picture } };
+            var number = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var mark = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Child = number };
+            mark.SetResourceReference(Border.BackgroundProperty, "AccentBlue");
+            var frame = new Border { CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(2), IsHitTestVisible = false };
+            frame.SetResourceReference(Border.BorderBrushProperty, "AccentBlue");
+            var name = new TextBlock { Text = c.Name, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(1, 3, 1, 0) };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
+            var item = new StackPanel { Width = wide, Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = c.Name, Children = { new Grid { Children = { front, frame, mark } }, name } };
+            System.Windows.Automation.AutomationProperties.SetName(item, c.Name);
+            item.MouseLeftButtonUp += (_, _) =>
+            {
+                if (!picked.Remove(c.Id)) { if (one) picked.Clear(); picked.Add(c.Id); }
+                Paint();
+                changed();
+            };
+            rows.Children.Add(item);
+        }
+        Paint();
+        return rows;
+
+        void Paint()
+        {
+            for (int i = 0; i < titles.Count; i++)
+            {
+                int at = picked.IndexOf(titles[i].Id);
+                var item = (StackPanel)rows.Children[i];
+                var over = (Grid)item.Children[0];
+                over.Children[1].Visibility = over.Children[2].Visibility = at >= 0 ? Visibility.Visible : Visibility.Collapsed;
+                item.Opacity = at >= 0 || picked.Count == 0 ? 1 : 0.62;
+                ((TextBlock)((Border)over.Children[2]).Child).Text = one ? "✓" : (at + 1).ToString(Loc.Culture);
+            }
         }
     }
 

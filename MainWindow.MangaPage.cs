@@ -212,7 +212,7 @@ public partial class MainWindow
         beside.Children.Add(ScoreChoice(() => m.Score, n => { m.Score = n; KeepManga(); }));
         beside.Children.Add(CardNote(L.T("Свои слова: на чём остановились, кто кому кто…"), () => m.Note, t => { m.Note = t; KeepManga(); }));
         AskCover(m);
-        var under = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Children = { CardLink(L.T("Своя обложка…"), () => PickCover(m.Id, file => { m.Cover = file; KeepManga(); RedrawCard(); })) } };
+        var under = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Children = { CardLink(L.T("Своя обложка…"), () => PickCover(m.Id, file => { m.Cover = file; KeepManga(); RedrawCard(); })), CardLink(L.T("Поделиться"), () => GoFun(ShareView + ":" + m.Id)) } };
         var top = new Border { Style = (Style)FindResource("Tile"), Child = CardFrame(m.Cover, CoverFace(m.Name, "", 138), under, beside) };
 
         // ---- where it is read
