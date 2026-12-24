@@ -681,7 +681,7 @@ public partial class MainWindow
         Games.Save();
         if (HomePage.IsVisible) TickHome();
         if (!FunPage.IsVisible) return;   // (widgets on the desktop see to it themselves)
-        if (_funView.Length > 0) { if (_funView is not ("add" or "setup") && !IsShare(_funView)) RedrawCard(); return; }
+        if (_funView.Length > 0) { if (_funView is not ("add" or "setup") && !IsShare(_funView)) RedrawCard(); return; }   // (the statistics too)
         RefreshFunHead();
         FillShelf(sameOrder: true);
         if (said.Length > 0) ShelfSays(said, back == null ? null : () => { back(); TitleChanged(); });

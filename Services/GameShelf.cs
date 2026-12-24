@@ -58,7 +58,8 @@ public sealed class Game
 public sealed class GameShelf
 {
     public static readonly string[] States = ["playing", "planned", "finished", "dropped"];
-    private const int SessionsKept = 40;
+    /// <summary>For the statistics of a year: that many of one game are some four a day.</summary>
+    private const int SessionsKept = 1500;
 
     private readonly ShelfFile<Game> _file;
     private bool _dirty;

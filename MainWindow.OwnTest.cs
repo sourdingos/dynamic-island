@@ -65,6 +65,7 @@ public partial class MainWindow
         if (only is "" or "gamelooks") await OwnGameLooksAsync(folder, Check);
         if (only is "" or "fun") await OwnFunAsync(folder, Check);
         if (only is "" or "manga") await OwnMangaAsync(folder, Check);
+        if (only is "" or "stats") await OwnStatsAsync(folder, Check);
         if (only is "" or "plates") await OwnPlatesAsync(folder, Check);
         if (only == "tones") await OwnPlateColoursAsync(folder, Check);   // a piece of "plates"
         if (only is "" or "decor") await OwnDecorAsync(folder, Check);

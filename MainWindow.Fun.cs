@@ -38,6 +38,8 @@ public partial class MainWindow
     private StackPanel? _funParts;
     private DieButton? _funDie;
     private Button? _funLook, _funStats, _funAdded;
+    /// <summary>Beside the title of a page: what can be done with it.</summary>
+    private readonly Border _funEnd = new() { VerticalAlignment = VerticalAlignment.Center };
 
     /// <summary>Beside the title of the page where titles are added: how many there are now, and a way to them.</summary>
     private void CountAdded()
@@ -79,7 +81,8 @@ public partial class MainWindow
             };
             _funParts.Children.Add(chip);
         }
-        void Back() => GoFun(IsShare(_funView) ? ShareOne : "");   // from a picture of one title back to its card
+        // from a picture of one title back to its card, from one of the statistics back to them, from those of one game to all of it
+        void Back() => GoFun(IsShare(_funView) ? ShareOne.Length > 0 ? ShareOne : !_shareStats ? "" : _shareStatsOne.Length > 0 ? StatsView + ":" + _shareStatsOne : StatsView : StatsOne.Length > 0 ? StatsView : "");
         _funBack = NoteTool("\uE72B", L.T("Назад"), Back, 30);
         _funTitle = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         _funTitle.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
@@ -90,7 +93,7 @@ public partial class MainWindow
         _funDie.Clicked += RollForOne;
         _funLook = NoteTool("", L.T("Как показывать полку"), () => ShelfMenu(_funLook!), 30);
         _funLook.Margin = new Thickness(2, 0, 0, 0);
-        _funStats = NoteTool("\uE9D2", L.T("Статистика по играм"), () => GoFun("stats"), 30);
+        _funStats = NoteTool("\uE9D2", L.T("Статистика по играм"), () => GoFun(StatsView), 30);
         _funStats.Margin = new Thickness(2, 0, 0, 0);
         var share = NoteTool("\uE72D", L.T("Поделиться картинкой"), () => ShareFrom(_funFilter[GamesOpen ? "games" : "manga"]), 30);
         share.Margin = new Thickness(2, 0, 0, 0);
@@ -105,7 +108,8 @@ public partial class MainWindow
         _funAdded = new Button { Style = (Style)FindResource("ToolChip"), Focusable = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
         _funAdded.Click += (_, _) => GoFun("");
         DockPanel.SetDock(_funAdded, Dock.Right);
-        var head = new Grid { Height = 32, Children = { _funTools, new DockPanel { Children = { _funBack, _funAdded, _funTitle } } } };
+        DockPanel.SetDock(_funEnd, Dock.Right);
+        var head = new Grid { Height = 32, Children = { _funTools, new DockPanel { Children = { _funBack, _funAdded, _funEnd, _funTitle } } } };
         FunPage.Children.Add(head);
         FunPage.Children.Add(_funBody);
         FunPage.PreviewKeyDown += (_, e) =>
@@ -121,7 +125,7 @@ public partial class MainWindow
     {
         if (_funMade) { Remeasure(); return; }
         bool there = _funBody.Children.Count > 0;
-        if (there && (_funView is "add" or "setup" || IsShare(_funView))) { Remeasure(); return; }
+        if (there && (_funView is "add" or "setup" || IsShare(_funView) || IsStats(_funView))) { Remeasure(); return; }
         if (there && _funView.Length > 0) RedrawCard(); else RenderFun();
     }
 
@@ -147,9 +151,16 @@ public partial class MainWindow
         foreach (RadioButton chip in _funParts!.Children) chip.IsChecked = (string)chip.Tag == (GamesOpen ? "games" : "manga");
         _funBody.Children.Clear();
         _shelfHost = null;
+        _funEnd.Child = GamesOpen && IsStats(_funView) ? StatsTools(StatsOne) : null;
+        if (!IsShare(_funView)) _shareStats = false;
         UIElement body;
         if (_funView.StartsWith("widget:", StringComparison.Ordinal) && FunShelves.Contains(_funView[7..])) { _funTitle!.Text = L.T("Виджет"); body = WidgetSetup(_funView[7..]); }
         else if (IsShare(_funView)) { _funTitle!.Text = L.T("Поделиться"); body = SharePage(); }
+        else if (GamesOpen && IsStats(_funView) && (StatsOne.Length == 0 || Games.Games.Exists(g => g.Id == StatsOne)))
+        {
+            _funTitle!.Text = StatsOne.Length > 0 ? L.F("Статистика: {0}", Shorten(Games.Games.Find(g => g.Id == StatsOne)!.Name, 34)) : L.T("Статистика по играм");
+            body = StatsPage(StatsOne);
+        }
         else if (_funView == "setup") { _funTitle!.Text = GamesOpen ? L.T("Как считаются игры") : L.T("Как проверяется манга"); body = GamesOpen ? GamesSetup() : MangaSetup(); }
         else if (_funView == "add") { _funTitle!.Text = GamesOpen ? L.T("Добавить игру") : L.T("Добавить мангу, манхву, книгу"); body = GamesOpen ? GamesAdd() : MangaAdd(); }
         else if (!shelf && GamesOpen && Games.Games.Find(g => g.Id == _funView) is { } game) { _funTitle!.Text = L.T("Игры"); body = GameCard(game); }

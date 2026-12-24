@@ -390,6 +390,8 @@ public sealed class Settings
     public bool GameSummary { get; set; } = true;
     /// <summary>Games and hours are taken from Steam's files on this computer.</summary>
     public bool GamesFromSteam { get; set; }
+    /// <summary>The span the statistics of games show: GameStats.Spans, or "own" (days picked by hand).</summary>
+    public string GameSpan { get; set; } = "week";
     /// <summary>In which languages new chapters are looked for (MangaDex).</summary>
     public List<string> MangaLanguages { get; set; } = ["ru", "en"];
     /// <summary>Who is not asked for new chapters (MangaSources.ForChapters).</summary>

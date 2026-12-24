@@ -65,6 +65,9 @@ public partial class MainWindow
         var bars = GameDays(null, 14, 44);
         bars.Margin = new Thickness(6, 0, 16, 0);
         bars.VerticalAlignment = VerticalAlignment.Center;
+        bars.Cursor = Cursors.Hand;
+        bars.Background = Brushes.Transparent;
+        bars.MouseLeftButtonUp += (_, _) => { if (!_justDragged) GoFun(StatsView); };
         Grid.SetColumn(bars, 1);
         row.Children.Add(bars);
 
@@ -183,6 +186,7 @@ public partial class MainWindow
         cover.Children.Add(search);
         cover.Children.Add(CardLink(L.T("Своя обложка…"), () => PickCover(g.Id, file => { g.Cover = file; Changed(); RenderFun(); })));
         cover.Children.Add(CardLink(L.T("Поделиться"), () => GoFun(ShareView + ":" + g.Id)));
+        cover.Children.Add(CardLink(L.T("Статистика"), () => GoFun(StatsView + ":" + g.Id)));
         var top = new Border { Style = (Style)FindResource("Tile"), Child = CardFrame(g.Cover, GameFaceOf(g, 138), cover, beside) };
 
         // ---- its time

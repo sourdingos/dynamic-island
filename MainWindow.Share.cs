@@ -26,7 +26,7 @@ public partial class MainWindow
     private string ShareOne => _funView.Length > ShareView.Length ? _funView[(ShareView.Length + 1)..] : "";
 
     private (string Id, string Name)[] ShareWhats => GamesOpen
-        ? [("all", L.T("Всё")), ("stats", L.T("Только цифры")), ("playing", L.T("Прохожу")), ("loved", L.T("Любимые")), ("finished", L.T("Пройдено")), ("planned", L.T("В планах")), ("dropped", L.T("Заброшено")), ("picked", L.T("Выбрать самому"))]
+        ? [("all", L.T("Всё")), ("stats", L.T("Только цифры")), ("period", L.T("За период")), ("playing", L.T("Прохожу")), ("loved", L.T("Любимые")), ("finished", L.T("Пройдено")), ("planned", L.T("В планах")), ("dropped", L.T("Заброшено")), ("picked", L.T("Выбрать самому"))]
         : [("all", L.T("Всё")), ("stats", L.T("Только цифры")), ("reading", L.T("Читаю")), ("loved", L.T("Любимое")), ("finished", L.T("Прочитано")), ("planned", L.T("В планах")), ("dropped", L.T("Заброшено")), ("picked", L.T("Выбрать самому"))];
 
     private string ShareWhat { get => GamesOpen ? _settings.Share.Games : _settings.Share.Manga; set { if (GamesOpen) _settings.Share.Games = value; else _settings.Share.Manga = value; } }
@@ -144,11 +144,11 @@ public partial class MainWindow
         void Redraw() { soon.Stop(); soon.Start(); }
         void SyncShare()
         {
-            if (manner != null) manner.Visibility = ((UIElement)right.Children[right.Children.IndexOf(manner) - 1]).Visibility = ShareWhat is "all" or "stats" ? Visibility.Collapsed : Visibility.Visible;
+            if (manner != null) manner.Visibility = ((UIElement)right.Children[right.Children.IndexOf(manner) - 1]).Visibility = ShareWhat is "all" or "stats" or "period" ? Visibility.Collapsed : Visibility.Visible;
             head.Tag = head.Text = _shareHeads.GetValueOrDefault(HeadKey) ?? ShareHeading(games, ShareWhat);
-            bool pick = !one && ShareWhat == "picked";
-            picks.Visibility = pick ? Visibility.Visible : Visibility.Collapsed;
-            picks.Content = pick ? TitlePicks(games ? Games.Show("", "").ConvertAll(OnShelfOf) : Mangas.Show("", "").ConvertAll(OnShelfOf), SharePicked, false, () => { _settings.SaveSoon(); Redraw(); }) : null;
+            bool pick = !one && ShareWhat == "picked", period = !one && ShareWhat == "period";
+            picks.Visibility = pick || period ? Visibility.Visible : Visibility.Collapsed;
+            picks.Content = period ? NoteLink(DaysWords(StatDays.From, StatDays.To, DateTime.Today) + " · " + L.T("другие даты"), () => GoFun(_shareStats && _shareStatsOne.Length > 0 ? StatsView + ":" + _shareStatsOne : StatsView)) : pick ? TitlePicks(games ? Games.Show("", "").ConvertAll(OnShelfOf) : Mangas.Show("", "").ConvertAll(OnShelfOf), SharePicked, false, () => { _settings.SaveSoon(); Redraw(); }) : null;
             Remeasure();
         }
         SyncShare();
@@ -160,7 +160,7 @@ public partial class MainWindow
 
     private static string ShareHeading(bool games, string what) => (games, what) switch
     {
-        (true, "stats") => L.T("Мои игры в цифрах"), (true, "playing") => L.T("Сейчас прохожу"), (true, "loved") => L.T("Любимые игры"), (true, "finished") => L.T("Пройденные игры"), (true, "planned") => L.T("Хочу сыграть"), (true, "dropped") => L.T("Не зашло"), (true, _) => L.T("Мои игры"),
+        (true, "stats") => L.T("Мои игры в цифрах"), (true, "period") => L.T("Во что я играю"), (true, "playing") => L.T("Сейчас прохожу"), (true, "loved") => L.T("Любимые игры"), (true, "finished") => L.T("Пройденные игры"), (true, "planned") => L.T("Хочу сыграть"), (true, "dropped") => L.T("Не зашло"), (true, _) => L.T("Мои игры"),
         (_, "stats") => L.T("Что я читаю, в цифрах"), (_, "reading") => L.T("Сейчас читаю"), (_, "loved") => L.T("Любимое"), (_, "finished") => L.T("Прочитано"), (_, "planned") => L.T("Хочу прочитать"), (_, "dropped") => L.T("Не зашло"), _ => L.T("Что я читаю"),
     };
 
@@ -189,6 +189,7 @@ public partial class MainWindow
 
     private async Task<ShareSheet?> GamesSheet(string what)
     {
+        if (what == "period") return await PeriodSheet();
         var all = Games.Games.Where(g => !g.Ignored).ToList();
         async Task<List<ShareTitle>> Of(IEnumerable<Game> some) => [.. await Task.WhenAll(some.Select(g => ShareTitleOf(g, ShareLine(g), g.Total())))];
         List<Game> State(string s) => [.. all.Where(g => s == "loved" ? g.Loved : g.State == s).OrderByDescending(g => s == "playing" ? g.Last ?? g.Added : DateTime.MinValue).ThenByDescending(g => g.Total()).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)];
