@@ -139,12 +139,14 @@ public sealed partial class SeasonView : FrameworkElement
 #if DEBUG
     /// <summary>How many times it has been drawn: tests.</summary>
     internal int Pictures;
+    internal bool Hollow;   // nothing of it is drawn, but its place is made anew as if it were
 #endif
 
     protected override void OnRender(DrawingContext dc)
     {
 #if DEBUG
         Pictures++;
+        if (Hollow) { dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); return; }
 #endif
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2 || _kind.Length == 0) return;

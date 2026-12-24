@@ -3628,7 +3628,9 @@ public partial class MainWindow : Window
         _y.Step(dt);
         // volume (Morph island): while the height moves fast the width gives back a little, up to 5 %
         // (down to the point it comes out of: MotionSpec.EmergeDot)
-        Island.Width = Math.Max(10, _w.Value * (1 + Math.Clamp(-_h.Velocity / 7000, -0.05, 0.05)));
+        // (own) a part of the bounce: without that the outline goes straight to its size, and this was a jolt of 30 pixels there and back
+        double volume = Services.Motion.Calm ? 0 : Math.Clamp(-_h.Velocity / 7000, -0.05, 0.05);
+        Island.Width = Math.Max(10, _w.Value * (1 + volume));
         // Morph island's states are small (36…84 px); this island opens to hundreds of pixels, and folding, the same
         // spring would dip tens of pixels under the pill — for a moment nearly a line. Below its target while
         // shrinking, the height gives way softly (at most about 8 px, the original's size of dip), never under 20.
@@ -4163,8 +4165,8 @@ public partial class MainWindow : Window
         UpdatePageDots();
         FitTabStrip();   // each page has its own width
         if (_mode != Mode.Expanded) return;
+        OnPageShown();   // (own) first: the island sets out for the size of the page as it is, not as it was when last seen
         if (_pageDue == null) { Kick(1.5); MorphTo(TargetSize(Mode.Expanded)); }   // else once the page is drawn: SetOut
-        OnPageShown();
         // what the page puts off till it is shown is on it before its size is taken
         if (_pageDue is { } due) Dispatcher.BeginInvoke(() => { if (_pageDue == due) _pageDueFull = true; }, DispatcherPriority.Background);
     }

@@ -94,10 +94,13 @@ public partial class MainWindow
         return new Int32Rect(x, y, Math.Max(0, r - x), Math.Max(0, d - y));
     }
 
+    private Action<string, bool>? _framesCheck;
+
     private async Task<List<Shot>> FramesOf(FrameEye eye, string folder, string name, Action go, bool pictures, int frames = 54)
     {
         eye.Forget();
         var was = InsideNow();
+        double fromW = Island.ActualWidth, fromH = Island.ActualHeight;
         eye.Next(was);
         if (pictures) eye.Save(Path.Combine(folder, $"{name}-00.png"));
         go();
@@ -119,9 +122,16 @@ public partial class MainWindow
         string Row(Func<Shot, double> f, string how) => string.Join(" ", all.Select(s => f(s).ToString(how, System.Globalization.CultureInfo.InvariantCulture)));
         int there = all.FindIndex(s => Math.Abs(s.W - all[^1].W) < 0.5 && Math.Abs(s.H - all[^1].H) < 0.5) + 1, page = all.FindIndex(s => s.Page > 0.98) + 1, plate = all[^1].Plates < 0 ? 0 : all.FindIndex(s => s.Plates > 0.98) + 1;
         Log.Write($"own: frames, {name}: at its size in frame {there}, the page there in {page}, the plates' blur in {plate}; flicker at most {all.Max(s => s.Flicker):0.00} %, in all {all.Sum(s => s.Flicker):0.0}");
+        // how often it goes there and back again
+        static int Turns(IEnumerable<double> way, double least) => way.Zip(way.Skip(1), (a, b) => b - a).Where(d => Math.Abs(d) > least).Select(Math.Sign).Aggregate((Turns: 0, Last: 0), (t, s) => (t.Turns + (t.Last != 0 && s != t.Last ? 1 : 0), s)).Turns;
         var off = all.Select(s => s.At - all[^1].At).Where(o => !double.IsNaN(o)).ToList();
-        int back = off.Zip(off.Skip(1), (a, b) => b - a).Where(d => Math.Abs(d) > 0.3).Select(Math.Sign).Aggregate((Turns: 0, Last: 0), (t, s) => (t.Turns + (t.Last != 0 && s != t.Last ? 1 : 0), s)).Turns;
-        Log.Write($"own: frames, {name}: off its place by {Row(s => s.At - all[^1].At, "0.0")}; it turned back {back} times");
+        Log.Write($"own: frames, {name}: off its place by {Row(s => s.At - all[^1].At, "0.0")}; it turned back {Turns(off, 0.3)} times");
+        // how far the outline goes past where it ends up
+        double Past(double from, Func<Shot, double> f) => Math.Max(0, all.Max(s => (f(s) - f(all[^1])) * Math.Sign(f(all[^1]) - from)));
+        double wide = Past(fromW, s => s.W), high = Past(fromH, s => s.H);
+        int turned = Turns(all.Select(s => s.W).Prepend(fromW).ToList(), 0.3), stood = Turns(all.Select(s => s.H).Prepend(fromH).ToList(), 0.3);
+        Log.Write($"own: frames, {name}: the outline past its goal by {wide:0.0} across and {high:0.0} down, turned back {turned} and {stood} times; {Row(s => s.W, "0")}; {Row(s => s.H, "0")}");
+        if (Services.Motion.Calm) _framesCheck?.Invoke($"{name}: without bounce the outline goes straight to its size (past it by {wide:0.0} and {high:0.0}, turned back {turned} and {stood} times)", wide < 1 && high < 1 && turned + stood == 0);
         Log.Write($"own: frames, {name}: change {Row(s => s.Change, "0.0")}");
         Log.Write($"own: frames, {name}: flicker {Row(s => s.Flicker, "0.00")}");
         return all;
@@ -129,6 +139,7 @@ public partial class MainWindow
 
     private async Task OwnFramesAsync(string folder, string how, Action<string, bool> check)
     {
+        _framesCheck = check;
         bool pictures = how.Contains("-pictures");
         string[] wanted = how.Contains(':') ? how[(how.IndexOf(':') + 1)..].Split(',') : [""];
         _settings.LiteGraphics = false;

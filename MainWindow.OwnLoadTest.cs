@@ -44,16 +44,26 @@ public partial class MainWindow
             _settings.Backdrop = scene; ApplyScene();
             Blur(0);
             await Take(scene);
+            Season.Hollow = true;
+            await Take(scene + ", all round it but not itself");
+            ExpandedView.Visibility = System.Windows.Visibility.Hidden;
+            await Take(scene + ", neither it nor the page");
+            Season.Hollow = false;
+            await Take(scene + ", without the page");
+            ExpandedView.Visibility = System.Windows.Visibility.Visible;
+            var cut = Season.Clip;
+            Season.Clip = null;
+            await Take(scene + ", not cut to the outline");
+            Season.Clip = cut;
+            var body = IslandContent.Clip;
+            IslandContent.Clip = null;
+            await Take(scene + ", the page not cut");
+            IslandContent.Clip = body;
             Blur(40);
             await Take(scene + ", blurred 40");
-            Blur(100);
-            await Take(scene + ", blurred 100");
-            Blur(0);
-            ExpandedView.CacheMode = new System.Windows.Media.BitmapCache { RenderAtScale = Dpi * UiScale };
-            await Take(scene + ", the page kept");
-            Blur(40);
-            await Take(scene + ", blurred 40, the page kept");
-            ExpandedView.CacheMode = null;
+            Season.Hollow = true;
+            await Take(scene + ", blurred 40, all but itself");
+            Season.Hollow = false;
         }
         check("measured", true);
     }
