@@ -309,8 +309,10 @@ public partial class MainWindow
         if (_shared is not var (picture, name)) return null;
         try
         {
+            bool pulled = folder == null;   // into a chat: a file for the moment
             folder ??= Path.Combine(Path.GetTempPath(), "DynamicIsland", "share");
             Directory.CreateDirectory(folder);
+            if (pulled) foreach (var old in Directory.EnumerateFiles(folder, "*.png").Where(f => DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(1)).ToList()) File.Delete(old);
             var plain = string.Join(' ', new string([.. name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '.' ? ' ' : c)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
             string start = Path.Combine(folder, (plain.Length > 0 ? plain : "Atoll") + " " + DateTime.Now.ToString("yyyy-MM-dd")), file = start + ".png";
             for (int i = 2; File.Exists(file) && i < 1000; i++) file = $"{start} ({i}).png";
