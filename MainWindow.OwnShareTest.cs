@@ -30,6 +30,7 @@ public partial class MainWindow
             long took = watch.ElapsedMilliseconds;
             var png = SharePicture.Png(made);
             File.WriteAllBytes(Path.Combine(many, name + ".png"), png);
+            if (name is "games-all" or "games-stats" or "game-one" or "manga-all" or "games-list-story" or "games-all-wide") File.WriteAllBytes(Path.Combine(folder, "picture-" + name + ".png"), png);
             var (w, h) = SharePicture.SizeOf(sheet);
             drawn++;
             check($"{name}: {made.PixelWidth}×{made.PixelHeight}, {took} ms, {png.Length / 1024} KB", made.PixelWidth == w && (h == 0 ? made.PixelHeight is > 400 and < 4600 : made.PixelHeight == h));
@@ -77,6 +78,11 @@ public partial class MainWindow
         check($"picked by hand: {_shared?.Name}", _shared?.Name == L.T("Мои игры"));
         var file = ShareFile(Path.Combine(folder, "share-out"));
         check($"a file of its own: {Path.GetFileName(file)}", file != null && new FileInfo(file).Length > 20_000 && ShareFile(Path.Combine(folder, "share-out"))!.EndsWith("(2).png"));
+        CopyShare();
+        await Task.Delay(400);
+        bool there = false;
+        try { there = Clipboard.ContainsImage() && Clipboard.GetData("PNG") is MemoryStream { Length: > 20_000 }; } catch (Exception ex) { Log.Write("own: share: clipboard: " + ex.Message); }
+        check("on the clipboard: a picture, and the same as a PNG", there);
         _shared = null;
         GoFun("share:" + Games.Games[0].Id);
         await Drawn();

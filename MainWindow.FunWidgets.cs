@@ -117,13 +117,15 @@ public partial class MainWindow
         // ---- the search, in the place of the rows
         var field = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, MaxLength = 120, FontSize = 12.5 };
         System.Windows.Automation.AutomationProperties.SetName(field, L.T("Название"));
-        TypeInWidget(field, body);
         var results = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         var searches = new StackPanel { Children = { AtelierPlaceholder(field, L.T("Название и Enter")), results }, Visibility = Visibility.Collapsed };
         ((Panel)rows.Parent).Children.Add(searches);
         if (rows.Parent is DockPanel) { searches.VerticalAlignment = VerticalAlignment.Center; searches.Margin = rows.Margin; }
         else searches.Margin = rows.Margin;
         CancellationTokenSource? asked = null;
+        Action type = () => { };
+        field.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Find(); } else if (e.Key == Key.Escape) Search(false); };   // (TypingOn lets go of the keyboard then)
+        type = TypingOn(body, field);
         turn = () => Search(searches.Visibility != Visibility.Visible);
         void Search(bool on)
         {
@@ -131,8 +133,9 @@ public partial class MainWindow
             searches.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             rows.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             ((TextBlock)look.Tag).Text = on ? "\uE711" : "\uE721";
-            if (!on) { field.Clear(); results.Children.Clear(); return; }
-            Dispatcher.BeginInvoke(() => FocusInWidget(field, body), System.Windows.Threading.DispatcherPriority.Input);
+            if (on) { type(); return; }
+            field.Clear();
+            results.Children.Clear();
         }
         async void Find()
         {
@@ -191,8 +194,6 @@ public partial class MainWindow
                 }
             }
         }
-        field.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Find(); } else if (e.Key == Key.Escape) { e.Handled = true; Search(false); } };
-
         return Tell;
 
         void Tell()
@@ -227,20 +228,6 @@ public partial class MainWindow
                 rows.Children.Add(row);
             }
         }
-    }
-
-    /// <summary>A text field in a widget. The desktop's widgets never take the keyboard: a click in the field lifts its card for as long as one types.</summary>
-    private void TypeInWidget(TextBox box, FrameworkElement body)
-    {
-        box.PreviewMouseLeftButtonDown += (_, _) => { if (!_widgetsEditing) Dispatcher.BeginInvoke(() => FocusInWidget(box, body), System.Windows.Threading.DispatcherPriority.Input); };
-        box.LostKeyboardFocus += (_, _) => { if (Window.GetWindow(body) is DesktopWidgetWindow h && !_openWidgets.ContainsKey(h.Id)) h.Raised = false; };
-    }
-
-    private static void FocusInWidget(TextBox box, FrameworkElement body)
-    {
-        if (Window.GetWindow(body) is DesktopWidgetWindow h) h.Raised = true;
-        box.Focus();
-        Keyboard.Focus(box);
     }
 
     // ================================================================ on the capsule and in its circles

@@ -1,4 +1,4 @@
-# One part of our own checks on a real Windows, and all its pictures: check.yml, "part". (check.ps1 has everything else)
+# One part of our own checks on a real Windows, or a few of them ("covers,share"), and all their pictures: check.yml, "part". (check.ps1 has everything else)
 param([string]$part, [int]$width = 1300)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
@@ -18,5 +18,8 @@ app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height
 '@ | Set-Content "$app\resources\app\main.js"
   Get-ChildItem $app -Filter *.exe | ForEach-Object Name
 }
-Selftest 'own' 900 @("$pwd\own", $part)
-Get-ChildItem "$pwd\own" -Filter *.png | Sort-Object Name | ForEach-Object { Show $_.FullName $_.BaseName $width }
+foreach ($one in $part -split ',') {
+  Remove-Item "$pwd\own\*.png" -ErrorAction SilentlyContinue
+  Selftest 'own' 900 @("$pwd\own", $one.Trim())
+  Get-ChildItem "$pwd\own" -Filter *.png | Sort-Object Name | ForEach-Object { Show $_.FullName $_.BaseName $width }
+}
