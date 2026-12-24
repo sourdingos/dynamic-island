@@ -664,8 +664,7 @@ public partial class MainWindow
             if (big)
             {
                 events.Children.Clear();
-                // under a month of six weeks there is room for fewer
-                var day = _calendar.Upcoming(31).Where(e => e.Start.Date == selected).Take(Math.Clamp((int)((inside - 38 - rows * rh - 27) / 25), 1, 8)).ToList();
+                var day = _calendar.Upcoming(31).Where(e => e.Start.Date == selected).Take(8).ToList();
                 events.Children.Add(W(selected == today ? L.T("Сегодня") : selected.ToString("d MMMM, dddd", Loc.Culture), 12, FontWeights.SemiBold, Dim));
                 if (day.Count == 0) events.Children.Add(W(L.T("Нет событий"), 13.5));
                 foreach (var e in day)
@@ -676,6 +675,9 @@ public partial class MainWindow
                     DockPanel.SetDock(bar, Dock.Left);
                     row.Children.Add(bar); row.Children.Add(when); row.Children.Add(W(e.Title, 13.5, FontWeights.SemiBold));
                     events.Children.Add(row);
+                    // under a month of six weeks there is room for fewer
+                    events.Measure(new Size(300, double.PositiveInfinity));
+                    if (38 + rows * rh + events.DesiredSize.Height > inside && events.Children.Count > 2) { events.Children.Remove(row); break; }
                 }
             }
         }

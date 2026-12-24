@@ -190,7 +190,8 @@ public partial class MainWindow
             (content.Width, content.Height, content.Margin) = (nw - m.Left - m.Right, nh - m.Top - m.Bottom, new Thickness(0));
             content.HorizontalAlignment = HorizontalAlignment.Center; content.VerticalAlignment = VerticalAlignment.Center;
         }
-        _buildSize = LayoutOf(design); _buildShape = design; _buildAccent = null; _buildRoom = new Size(view.Width, view.Height);
+        _buildSize = LayoutOf(design); _buildShape = design; _buildAccent = null;
+        _buildRoom = ZoomWidgets.Contains(id) ? null : new Size(view.Width, view.Height);   // (one that is only made larger has the room it was drawn for)
         Action update;
         try { update = BuildWidget(id, content, wash); update(); }
         catch (Exception e) { Log.Write($"home widget {id}: {e}"); return null; }
