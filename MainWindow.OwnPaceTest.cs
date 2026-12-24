@@ -85,6 +85,32 @@ public partial class MainWindow
         _settings.MotionLevel = "off"; ApplyMotionLevel();
         double off = (await Open()).Past;
         check($"without motion it goes straight there ({off:0.0} px past)", off < 1);
+        // folded, the window is small. It grows as the island opens, and Windows has it drawn there and then, in the middle of setting out
+        foreach (var how in new[] { "off", "full" })
+        {
+            _settings.MotionLevel = how; ApplyMotionLevel();
+            SetMode(Mode.Compact);
+            await Task.Delay(1400);
+            ShrinkNow();
+            double small = Height;
+            Expand();
+            bool kept = OpenViewKept;
+            await Task.Delay(50);
+            bool still = OpenViewKept;
+            check($"motion «{how}»: the window grows from {small:0} to {Height:0} as the island opens, and the open view stays laid out for its goal ({kept}, {still}, {ExpandedView.ActualWidth:0} wide)",
+                (_composed || Height > small) && kept && still && Math.Abs(ExpandedView.ActualWidth - CurrentPage.Width) < 1);
+            await Task.Delay(1500);
+            SetMode(Mode.Compact);
+            await Task.Delay(1400);
+            ShrinkNow();
+            Island_MouseEnter(this, null!);
+            double ready = Height;
+            Expand();
+            check($"motion «{how}»: under the cursor the window grows first ({ready:0}, then {Height:0})", ready == Height);
+            await Task.Delay(1500);
+        }
+        SetMode(Mode.Compact);
+        await Task.Delay(1000);
         _settings.MotionLevel = level; ApplyMotionLevel();
 
         await OwnBeatAsync(check);

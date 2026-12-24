@@ -94,7 +94,7 @@ public partial class MainWindow
     {
         if (!GhostNow) return;
         if (_mode == Mode.Toast) { Toast_Click(ToastView, null!); return; }
-        GrowWindow();
+        GrowToOpen();
         OpenSmart();
         _ghostOpened = true;
         _ghostOff = 0;

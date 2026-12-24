@@ -322,7 +322,7 @@ public partial class MainWindow
                     }
                 check($"{scene}, {level}: the scene never goes out ({times} of 12 times, {dark} pictures of {all})", times == 0);
             }
-        // the glass, without motion: another colour behind the island every quarter of a second
+        // the glass, without motion: another colour behind the island every quarter of a second (it flashed in 6 changes of 14, folded)
         _settings.Backdrop = ""; ApplyScene();
         (_settings.Glass, _settings.GlassTint) = (true, 30);
         _settings.MotionLevel = "off"; ApplyMotionLevel();
@@ -331,55 +331,49 @@ public partial class MainWindow
         byte[] Backdrop(int w, int h) { var px = new byte[w * h * 4]; for (int i = 0; i < px.Length; i += 4) (px[i], px[i + 1], px[i + 2], px[i + 3]) = (three[colour].B, three[colour].G, three[colour].R, 255); return px; }
         _frostTestBackdrop = Backdrop;
         ApplyGlass();
-        foreach (bool was in new[] { true, false })
+        // which of the three each picture shows on the island: 0…2, or - for none of them
+        string Row(List<Photo> photos) => string.Concat(photos.Select(p =>
         {
-            FrostAsItWas = was;
-            string who = was ? "the glass as it was" : "the glass";
-            // which of the three each picture shows on the island: 0…2, or - for none of them
-            string Row(List<Photo> photos) => string.Concat(photos.Select(p =>
-            {
-                long[] sum = new long[3]; int n = 0;
-                var px = p.Px;
-                var wall = (B: px[^3], G: px[^2], R: px[^1]);
-                for (int i = 0; i < px.Length; i += 3) if (Math.Abs(px[i] - wall.B) + Math.Abs(px[i + 1] - wall.G) + Math.Abs(px[i + 2] - wall.R) >= 24) { sum[0] += px[i + 2]; sum[1] += px[i + 1]; sum[2] += px[i]; n++; }
-                if (n < 200) return "-";
-                int most = Array.IndexOf(sum, sum.Max());
-                return sum[most] > 1.6 * sum.Where((_, k) => k != most).Max() ? most.ToString() : "-";
-            }));
-            foreach (bool open in new[] { false, true })
-            {
-                _pinnedOpen = open;
-                if (open) Expand(); else SetMode(Mode.Compact);
-                await Task.Delay(1500);
-                var (_, photos, stop) = Photograph(piece);
-                for (int k = 0; k < 14; k++) { colour = (colour + 1) % 3; GrabFrost(Island.ActualWidth, Island.ActualHeight); await Task.Delay(250); }
-                await Task.Run(stop);
-                string row = Row(photos);
-                // each colour once, one after another: whatever comes between them is a flash
-                var runs = System.Text.RegularExpressions.Regex.Matches(row, @"(.)\1*").Select(m => m.Value[0]).ToList();
-                int flashes = runs.Zip(runs.Skip(1), (a, b) => a == '-' || b == '-' || (b - a + 3) % 3 != 1).Count(f => f);
-                Log.Write($"own: scenery, {who}, {(open ? "open" : "folded")}: {row} | {flashes} flashes in 14 changes");
-                if (!was) check($"{who}, {(open ? "open" : "folded")}: what is behind it changes without a flash ({flashes})", flashes == 0);
-            }
-            int goes = 0, out_ = 0;
-            for (int round = 0; round < 8; round++)
-            {
-                bool open = round % 2 == 1;   // it is open now
-                await Task.Delay(700);
-                var (_, photos, stop) = Photograph(piece);
-                _pinnedOpen = open;
-                if (open) Expand(); else SetMode(Mode.Compact);
-                await Task.Delay(900);
-                await Task.Run(stop);
-                string row = Row(photos);
-                int gone = row.Count(c => c != row[^1]);
-                if (gone > 0) goes++;
-                out_ += gone;
-                Log.Write($"own: scenery, {who}, {(open ? "opens" : "folds")}: {row}");
-            }
-            if (!was) check($"{who}: opening and folding what is behind it stays there ({goes} of 8 times without it, {out_} pictures)", goes == 0);
+            long[] sum = new long[3]; int n = 0;
+            var px = p.Px;
+            var wall = (B: px[^3], G: px[^2], R: px[^1]);
+            for (int i = 0; i < px.Length; i += 3) if (Math.Abs(px[i] - wall.B) + Math.Abs(px[i + 1] - wall.G) + Math.Abs(px[i + 2] - wall.R) >= 24) { sum[0] += px[i + 2]; sum[1] += px[i + 1]; sum[2] += px[i]; n++; }
+            if (n < 200) return "-";
+            int most = Array.IndexOf(sum, sum.Max());
+            return sum[most] > 1.6 * sum.Where((_, k) => k != most).Max() ? most.ToString() : "-";
+        }));
+        foreach (bool open in new[] { false, true })
+        {
+            _pinnedOpen = open;
+            if (open) Expand(); else SetMode(Mode.Compact);
+            await Task.Delay(1500);
+            var (_, photos, stop) = Photograph(piece);
+            for (int k = 0; k < 14; k++) { colour = (colour + 1) % 3; GrabFrost(Island.ActualWidth, Island.ActualHeight); await Task.Delay(250); }
+            await Task.Run(stop);
+            string row = Row(photos);
+            // each colour once, one after another: whatever comes between them is a flash
+            var runs = System.Text.RegularExpressions.Regex.Matches(row, @"(.)\1*").Select(m => m.Value[0]).ToList();
+            int flashes = runs.Zip(runs.Skip(1), (a, b) => a == '-' || b == '-' || (b - a + 3) % 3 != 1).Count(f => f);
+            Log.Write($"own: scenery, the glass, {(open ? "open" : "folded")}: {row} | {flashes} flashes in 14 changes");
+            check($"the glass, {(open ? "open" : "folded")}: what is behind it changes without a flash ({flashes})", flashes == 0);
         }
-        FrostAsItWas = false;
+        int goes = 0, out_ = 0;
+        for (int round = 0; round < 8; round++)
+        {
+            bool open = round % 2 == 1;   // it is open now
+            await Task.Delay(700);
+            var (_, photos, stop) = Photograph(piece);
+            _pinnedOpen = open;
+            if (open) Expand(); else SetMode(Mode.Compact);
+            await Task.Delay(900);
+            await Task.Run(stop);
+            string row = Row(photos);
+            int gone = row.Count(c => c != row[^1]);
+            if (gone > 0) goes++;
+            out_ += gone;
+            Log.Write($"own: scenery, the glass, {(open ? "opens" : "folds")}: {row}");
+        }
+        check($"the glass: opening and folding what is behind it stays there ({goes} of 8 times without it, {out_} pictures)", goes == 0);
         _frostTestBackdrop = null;
         _settings.Glass = false; ApplyGlass();
         _fakeCursor = fake;

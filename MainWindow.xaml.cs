@@ -3613,7 +3613,7 @@ public partial class MainWindow : Window
     private void RenderFrame(EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
-        if (now == _lastFrame || WavesMayWait(now)) return;
+        if (_settingOut || now == _lastFrame || WavesMayWait(now)) return;
         double dt = _lastFrame == TimeSpan.Zero ? 1 / 60.0 : (now - _lastFrame).TotalSeconds;   // each spring cuts it to MotionSpec.MaxStep
         _lastFrame = now;
         _islandFrames++;
@@ -3831,9 +3831,14 @@ public partial class MainWindow : Window
         // the frosted picture must cover the new size: take it now for that size (solid only if that fails)
         if ((Math.Abs(size.Width - _w.Target) > 1 || Math.Abs(size.Height - _h.Target) > 1) && !PrecaptureFrost(size)) SetFrostCovers(false);
         _shrinkTimer.Stop();
-        double need = Math.Ceiling(IslandTopMargin + Math.Max(size.Height, Island.ActualHeight) * UiScale + PillRoom);
+        double need = RoomFor(Math.Max(size.Height, Island.ActualHeight));
         if (PerfNoResize || need > Height) GrowWindow(need);
     }
+
+    /// <summary>(own) Before the folded island is asked to open: the window is as large as this page of it will need.</summary>
+    private void GrowToOpen() => GrowWindow(_mode == Mode.Compact ? RoomFor(TargetSize(Mode.Expanded).Height) : 0);
+
+    private double RoomFor(double island) => Math.Ceiling(IslandTopMargin + island * UiScale + PillRoom);
 
     private void GrowWindow(double need = 0)
     {
@@ -3854,14 +3859,20 @@ public partial class MainWindow : Window
         _shrinkTimer.Stop();
         if (_composed) return;   // nothing is copied per frame: it keeps its full size, and resizing it could flicker
         if (_dragging || _rendering && !(_w.IsSettled && _h.IsSettled) || _mode is not (Mode.Compact or Mode.Toast) || Island.IsMouseOver) return;
-        double h = Math.Max(CompactWindowHeight * UiScale, Math.Ceiling(IslandTopMargin + Math.Max(Island.Height, _h.Target) * UiScale + PillRoom));
+        double h = Math.Max(CompactWindowHeight * UiScale, RoomFor(Math.Max(Island.Height, _h.Target)));
         h = Math.Min(FullWindowHeight, h);
         if (Math.Abs(Height - h) > 1) Height = h;
     }
 
+    // (own) the window may have to grow for the way ahead, and Windows has it drawn there and then: a frame in the middle of setting out,
+    // with everything still at its old size. Taken for the end of a way, it let go of what had just been kept for this one
+    private bool _settingOut;
+
     private void MorphTo(Size size)
     {
-        GrowWindowFor(size);
+        _settingOut = true;
+        try { GrowWindowFor(size); }
+        finally { _settingOut = false; }
         if (_mode == Mode.Expanded && (size.Height < _h.Value - 1 || size.Width < _w.Value - 1)) _shrankAt = Environment.TickCount64;
         if (_mode == Mode.Expanded && !double.IsNaN(ExpandedView.Width)) ExpandedView.Width = CurrentPage.Width;   // another page while the island is still opening
         // (own) what is on the island is laid out for its goal, and at its place there, from the first frame on
@@ -4101,7 +4112,7 @@ public partial class MainWindow : Window
         if (_editMode || _atelier) return;   // its size or its look is being changed: it stays as it is
         _collapseDelay.Stop();
         _shrinkTimer.Stop();
-        GrowWindow();   // room to open, before anything moves (resizing mid-animation would stutter)
+        GrowToOpen();   // room to open, before anything moves (resizing mid-animation would stutter)
         if (_mode == Mode.Compact && !_dragging) PrecaptureFrost(TargetSize(Mode.Expanded));   // and the glass's picture for the open size
         if (_mode == Mode.Compact && !_dragging)
         {

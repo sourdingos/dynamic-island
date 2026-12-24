@@ -36,6 +36,7 @@ public partial class MainWindow
         var watch = new PerfWatch(Dispatcher, frames: false);
         go();
         double asked = clock.Elapsed.TotalMilliseconds;   // what had to be done before anything could move
+        bool kept = ExpandedView.CacheMode != null;       // laid out for its goal, once
         double still = 0;
         while (clock.ElapsedMilliseconds < atMost)
         {
@@ -62,7 +63,7 @@ public partial class MainWindow
         }
         var way = new Way(what, starts, ends, moving.Count, gaps.Count > 0 ? gaps.Max(g => g.Ms) : 0, gaps.Count(g => g.Ms > usual * 1.6), turns, turned, watch.Long.Count > 0 ? watch.Long.Max(l => l.Ms) : 0, told.ToString());
         _ways.Add(way);
-        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}{(way.Worst > 120 ? " | " + all : "")}");
+        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}{(kept ? "" : "; the open view is laid out anew all the way")}{(way.Worst > 120 ? " | " + all : "")}");
         return way;
     }
 

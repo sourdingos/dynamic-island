@@ -215,9 +215,6 @@ public partial class MainWindow
     }
 
     /// <summary>Snapshot of the screen behind the island (our own window isn't in it), blurred by the Image's effect.</summary>
-#if DEBUG
-    private bool FrostAsItWas;
-#endif
     /// <summary>Test: a made-up backdrop instead of the real screen (see --run liquidtest).</summary>
     private Func<int, int, byte[]>? _frostTestBackdrop;
 
@@ -509,9 +506,6 @@ public partial class MainWindow
         bool Fits(int i) => _frostBmps[i] is { } b && b.PixelWidth == w && b.PixelHeight == h;
         int next = fade == 0 && Fits(_frostFront) ? _frostFront : 1 - _frostFront;
         bool still = fade == 0 && !Fits(next);
-#if DEBUG
-        if (FrostAsItWas) (next, still) = (1 - _frostFront, false);
-#endif
         var layers = FrostLayers;
         var layer = layers[next];
         ApplyLiquidBlur();
