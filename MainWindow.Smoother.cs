@@ -160,7 +160,7 @@ public partial class MainWindow
     private bool _openWarm;          // drawn while the cursor is on the capsule, before it is asked for
     private long _openWarmTill;
 
-    private static readonly Thickness OpenMargin = new(14, 10, 14, 14), OpenMarginFree = new(-400, 10, -400, -2000);
+    private static readonly Thickness OpenMargin = new(14, 10, 14, 14), OpenMarginFree = new(14, 10, -4000, -4000);
 
     /// <summary>
     /// On its way in and out the open view is laid out as wide as it will be (or was), drawn once, and only laid over the island after
@@ -170,8 +170,9 @@ public partial class MainWindow
     private void KeepOpenView()
     {
         ExpandedView.Width = CurrentPage.Width;
-        if (ExpandedView.CacheMode != null) return;
-        ExpandedView.HorizontalAlignment = HorizontalAlignment.Center;
+        if (OpenViewKept) return;
+        _openRest = LeftNow;   // it stays where it is, unless it is on its way to another place (MorphTo)
+        ExpandedView.HorizontalAlignment = HorizontalAlignment.Left;
         ExpandedView.Margin = OpenMarginFree;   // never narrower than itself: nothing to cut, nothing to lay out again
         ExpandedView.CacheMode = new BitmapCache { RenderAtScale = Dpi * UiScale };
     }
@@ -184,12 +185,47 @@ public partial class MainWindow
         ExpandedView.Width = double.NaN;
         ExpandedView.HorizontalAlignment = HorizontalAlignment.Stretch;
         ExpandedView.Margin = OpenMargin;
+        Stand(ExpandedView, 0);
+    }
+
+    // ---------------------------------------------------------------- what is kept stands still on the screen
+
+    // where the island's left side is, in its window, when each of them is at its place
+    private double _openRest, _toastRest, _pillRest;
+
+    private double LeftNow => VisualTreeHelper.GetOffset(Island).X;
+
+    /// <summary>The same for an island of this width, put on whole points of the screen as WPF puts it there.</summary>
+    private double LeftFor(double island)
+    {
+        double k = Dpi, wide = Math.Round(island * k) / k * UiScale;
+        return Math.Round((Root.ActualWidth - wide) / 2 * k) / k;
+    }
+
+    /// <summary>
+    /// Both the island and what is on it are put on whole points of the screen, each for itself. On its way the island changes its width by
+    /// parts of a point, and the two roundings together made its content tremble by a point or two, all of it at once. What is kept
+    /// stands where it will be when the island has arrived, whatever the width is meanwhile. With every new size (Island_SizeChanged).
+    /// </summary>
+    private void StandKept()
+    {
+        if (OpenViewKept) Stand(ExpandedView, _openRest - LeftNow);
+        if (_toastKeptWide) Stand(ToastView, _toastRest - LeftNow);
+        if (_pillKept) Stand(CompactView, _pillRest - LeftNow);
+    }
+
+    private void Stand(FrameworkElement view, double aside)
+    {
+        if (aside == 0 && view.RenderTransform is not TransformGroup) return;
+        MorphScale(view);
+        if (view.RenderTransform is TransformGroup { Children: [_, TranslateTransform { IsFrozen: false } at] }) at.X = aside / UiScale;
     }
 
     // ---------------------------------------------------------------- a notice comes and goes laid out once
 
-    private bool _toastKeptWide;
-    private static readonly Thickness ToastRoom = new(12, 0, 18, 0);   // its margins in MainWindow.xaml
+    private bool _toastKeptWide, _pillKept;
+    private double _pillFor;   // the width of the island it is kept for
+    private static readonly Thickness ToastRoom = new(12, 0, 18, 0), PillRoomBeside = new(15, 0, 15, 0);   // their margins in MainWindow.xaml
 
     /// <summary>
     /// A notice is laid out as wide as it is going to be (or was) and the island only opens over it: laid out anew at every width on the
@@ -197,10 +233,11 @@ public partial class MainWindow
     /// </summary>
     private void KeepToastWide(double island)
     {
+        _toastRest = _mode == Mode.Toast ? LeftFor(island) : LeftNow;
         _toastKeptWide = true;
         ToastView.Width = Math.Max(1, island - ToastRoom.Left - ToastRoom.Right);
-        ToastView.HorizontalAlignment = HorizontalAlignment.Center;
-        ToastView.Margin = new Thickness(ToastRoom.Left - 400, 0, ToastRoom.Right - 400, 0);
+        ToastView.HorizontalAlignment = HorizontalAlignment.Left;
+        ToastView.Margin = ToastRoom with { Right = -4000 };
     }
 
     private void LetToastGo()
@@ -210,6 +247,27 @@ public partial class MainWindow
         ToastView.Width = double.NaN;
         ToastView.HorizontalAlignment = HorizontalAlignment.Stretch;
         ToastView.Margin = ToastRoom;
+        Stand(ToastView, 0);
+    }
+
+    /// <summary>Without motion the capsule's own things are at their place at once as well, and the island closes (or opens) round them.</summary>
+    private void KeepPill(double island)
+    {
+        (_pillKept, _pillFor, _pillRest) = (true, island, LeftFor(island));
+        CompactView.Width = Math.Max(1, island - PillRoomBeside.Left - PillRoomBeside.Right);
+        CompactView.HorizontalAlignment = HorizontalAlignment.Left;
+        CompactView.Margin = PillRoomBeside with { Right = -4000 };
+        Stand(CompactView, _pillRest - LeftNow);
+    }
+
+    private void LetPillGo()
+    {
+        if (!_pillKept) return;
+        _pillKept = false;
+        CompactView.Width = double.NaN;
+        CompactView.HorizontalAlignment = HorizontalAlignment.Stretch;
+        CompactView.Margin = PillRoomBeside;
+        Stand(CompactView, 0);
     }
 
     /// <summary>

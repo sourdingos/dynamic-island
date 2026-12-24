@@ -99,6 +99,7 @@ public partial class MainWindow
             if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
             if (only is "busy" or "hand") await OwnBusyAsync(folder, Check);   // a measurement
             if (only == "load") await OwnLoadAsync(folder, Check);
+            if (only == "blurcost") await OwnBlurCostAsync(folder, Check);
             if (only == "wintercost") await OwnWinterCostAsync(Check);   // a real Windows
             if (only.StartsWith("film-")) await OwnFilmAsync(folder, only[5..]);
         }

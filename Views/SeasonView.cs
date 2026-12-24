@@ -136,8 +136,16 @@ public sealed partial class SeasonView : FrameworkElement
     private static SolidColorBrush B(byte a, byte r, byte g, byte b2) { var x = new SolidColorBrush(Color.FromArgb(a, r, g, b2)); x.Freeze(); return x; }
     private static Pen P(Brush b, double t) { var p = new Pen(b, t) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze(); return p; }
 
+#if DEBUG
+    /// <summary>How many times it has been drawn: tests.</summary>
+    internal int Pictures;
+#endif
+
     protected override void OnRender(DrawingContext dc)
     {
+#if DEBUG
+        Pictures++;
+#endif
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2 || _kind.Length == 0) return;
         if (_bits.Count == 0 && _kind is "winter" or "spring" or "autumn") Reset();

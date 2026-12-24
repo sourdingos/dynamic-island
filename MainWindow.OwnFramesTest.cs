@@ -17,13 +17,15 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     /// <summary>One frame: its size, how much of it differs from the one before, how many of its points came and went.</summary>
-    private readonly record struct Shot(double W, double H, double Change, double Flicker, double Plates, double Page);
+    private readonly record struct Shot(double W, double H, double Change, double Flicker, double Plates, double Page, double At);
 
     private sealed class FrameEye(MainWindow island)
     {
-        private readonly RenderTargetBitmap _to = new((int)island.Root.ActualWidth, 760, 96, 96, PixelFormats.Pbgra32);
+        // in the points of the screen, whatever its scale is
+        private readonly RenderTargetBitmap _to = new((int)(island.Root.ActualWidth * island.Dpi), (int)(760 * island.Dpi), 96 * island.Dpi, 96 * island.Dpi, PixelFormats.Pbgra32);
         // the same three over and over: a large piece of memory asked for with every frame has it all swept, which takes seconds while time stands
-        private byte[] _now = new byte[(int)island.Root.ActualWidth * 760 * 4], _was = new byte[(int)island.Root.ActualWidth * 760 * 4], _before = new byte[(int)island.Root.ActualWidth * 760 * 4];
+        private byte[] _now = Room(island), _was = Room(island), _before = Room(island);
+        private static byte[] Room(MainWindow island) => new byte[(int)(island.Root.ActualWidth * island.Dpi) * (int)(760 * island.Dpi) * 4];
         private int _seen;
         public int Wide => _to.PixelWidth;
         public int High => _to.PixelHeight;
@@ -81,7 +83,8 @@ public partial class MainWindow
     private Int32Rect InsideNow()
     {
         var at = Island.TransformToAncestor(Root).TransformBounds(new Rect(Island.RenderSize));
-        int x = (int)Math.Ceiling(at.X) + 5, y = (int)Math.Ceiling(at.Y) + 5, r = (int)Math.Floor(Math.Min(Root.ActualWidth, at.Right)) - 5, b = (int)Math.Floor(Math.Min(760, at.Bottom)) - 5;
+        double k = Dpi;
+        int x = (int)Math.Ceiling(at.X * k) + 5, y = (int)Math.Ceiling(at.Y * k) + 5, r = (int)Math.Floor(Math.Min(Root.ActualWidth, at.Right) * k) - 5, b = (int)Math.Floor(Math.Min(760, at.Bottom) * k) - 5;
         return new Int32Rect(x, y, Math.Max(0, r - x), Math.Max(0, b - y));
     }
 
@@ -106,13 +109,19 @@ public partial class MainWindow
             var (change, flicker) = eye.Next(Both(was, now));
             was = now;
             double plates = PlatesBlurred ? PlateBlurHost.Visibility == Visibility.Visible && _platesAt.Count > 0 ? PlateBlurHost.Opacity : 0 : -1;
-            all.Add(new(Island.ActualWidth, Island.ActualHeight, change, flicker, plates, (ExpandedView.IsVisible ? ExpandedView.Opacity : 0) * (_shownPage?.Opacity ?? 1)));
+            // where what is on it stands: the middle of it, in points of the screen
+            FrameworkElement what = _mode switch { Mode.Expanded => CurrentPage, Mode.Toast => ToastView, _ => CompactView };
+            double at = what.IsVisible && what.ActualWidth > 1 ? what.TransformToAncestor(Root).Transform(new Point(what.ActualWidth / 2, 0)).X * Dpi : double.NaN;
+            all.Add(new(Island.ActualWidth, Island.ActualHeight, change, flicker, plates, (ExpandedView.IsVisible ? ExpandedView.Opacity : 0) * (_shownPage?.Opacity ?? 1), at));
             if (pictures) eye.Save(Path.Combine(folder, $"{name}-{i:00}.png"));
         }
         // by then all of it is over: what it looks like now is what it should have been going to
         string Row(Func<Shot, double> f, string how) => string.Join(" ", all.Select(s => f(s).ToString(how, System.Globalization.CultureInfo.InvariantCulture)));
         int there = all.FindIndex(s => Math.Abs(s.W - all[^1].W) < 0.5 && Math.Abs(s.H - all[^1].H) < 0.5) + 1, page = all.FindIndex(s => s.Page > 0.98) + 1, plate = all[^1].Plates < 0 ? 0 : all.FindIndex(s => s.Plates > 0.98) + 1;
         Log.Write($"own: frames, {name}: at its size in frame {there}, the page there in {page}, the plates' blur in {plate}; flicker at most {all.Max(s => s.Flicker):0.00} %, in all {all.Sum(s => s.Flicker):0.0}");
+        var off = all.Select(s => s.At - all[^1].At).Where(o => !double.IsNaN(o)).ToList();
+        int back = off.Zip(off.Skip(1), (a, b) => b - a).Where(d => Math.Abs(d) > 0.3).Select(Math.Sign).Aggregate((Turns: 0, Last: 0), (t, s) => (t.Turns + (t.Last != 0 && s != t.Last ? 1 : 0), s)).Turns;
+        Log.Write($"own: frames, {name}: off its place by {Row(s => s.At - all[^1].At, "0.0")}; it turned back {back} times");
         Log.Write($"own: frames, {name}: change {Row(s => s.Change, "0.0")}");
         Log.Write($"own: frames, {name}: flicker {Row(s => s.Flicker, "0.00")}");
         return all;

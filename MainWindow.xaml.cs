@@ -3643,7 +3643,7 @@ public partial class MainWindow : Window
 
         bool liquid = StepLiquid(dt) | StepLens(dt) | StepRings(dt);
         bool content = StepContent(dt);
-        if (_toastKeptWide && _w.IsSettled) LetToastGo();
+        if (_w.IsSettled) { LetToastGo(); LetPillGo(); }
         if (OpenViewKept && _mode == Mode.Expanded && _w.IsSettled && _h.IsSettled && !_content.ContainsKey(ExpandedView)) LetOpenViewGo();
         if (_garlandShown) FollowGlows();
 
@@ -3862,7 +3862,11 @@ public partial class MainWindow : Window
         GrowWindowFor(size);
         if (_mode == Mode.Expanded && (size.Height < _h.Value - 1 || size.Width < _w.Value - 1)) _shrankAt = Environment.TickCount64;
         if (_mode == Mode.Expanded && !double.IsNaN(ExpandedView.Width)) ExpandedView.Width = CurrentPage.Width;   // another page while the island is still opening
+        // (own) what is on the island is laid out for its goal, and at its place there, from the first frame on
+        if (_mode == Mode.Expanded && OpenViewKept) _openRest = LeftFor(size.Width);
         if (_mode == Mode.Toast && Math.Abs(size.Width - _w.Value) > 1) KeepToastWide(size.Width);
+        if (_mode == Mode.Compact && Services.Motion.Reduced && !_upright && Math.Abs(size.Width - _w.Value) > 1) KeepPill(size.Width);
+        StandKept();
         bool grow = size.Width * size.Height > _w.Target * _h.Target;
         MorphSprings(grow);
         // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
@@ -3933,6 +3937,7 @@ public partial class MainWindow : Window
             Edge.Right => new Rect(0, 0, w + r, h),
             _ => new Rect(0, 0, w, h),
         }, r, r);
+        StandKept();
         if (!_rendering) UpdateShape(false);
         PlaceCards();
         if (_sidesShown) PlaceSides();
@@ -3945,12 +3950,15 @@ public partial class MainWindow : Window
     {
         get
         {
+            bool kept = _pillKept;   // (own) measured as it is; and it stays at its place if that is asked while the island is on its way
+            LetPillGo();
             var vis = CompactView.Visibility;
             CompactView.Visibility = Visibility.Visible;
             // a column on a side: its length is its height
             CompactView.Measure(Vertical ? new Size(SidePillWidth, double.PositiveInfinity) : new Size(double.PositiveInfinity, CompactHeight));
             double need = Vertical ? CompactView.DesiredSize.Height : CompactView.DesiredSize.Width;
             CompactView.Visibility = vis;
+            if (kept) KeepPill(_pillFor);
             // what the content needs, plus what the user pulled the edge out (or in) by
             // (a sung line may be long: the island goes as wide as it needs, up to what fits beside the screen centre)
             double max = Karaoke.Visibility == Visibility.Visible ? 760 : _pillMinis.Count > 0 ? 560 : 440;

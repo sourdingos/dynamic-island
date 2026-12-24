@@ -255,6 +255,7 @@ public partial class MainWindow
     private void StandUpright(bool on)
     {
         if (on == _upright) return;
+        LetPillGo();
         _upright = on;
         var g = CompactView;
         if (on)
