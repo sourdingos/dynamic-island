@@ -214,62 +214,67 @@ public sealed partial class SeasonView
     private readonly record struct Spot(Color Color, double Strength, double X, double Y, double Rx, double Ry);
 
     // Light flowing into light is worked out in a picture many times smaller and stretched over the island: smooth by itself, and
-    // far less to draw than the same in ellipses as large as the island, one see-through over another.
-    // The folded look and the open one have one each, for as long as the scene is the same. What is written into it reaches the screen with
-    // the next frame sent there; a new one for every size on the way, laid aside before its frame was off, was seen empty: the scene went
-    // out for a moment. With the same one the picture before stands there at worst.
-    private readonly WriteableBitmap?[] _smalls = new WriteableBitmap?[2];
-    private readonly int[][] _smallsPoints = [[], []];
-    private WriteableBitmap? _small;
-    private int[] _smallPoints = [];
+    // far less to draw than the same in ellipses as large as the island, one see-through over another
 
     /// <summary>
-    /// How large the open island usually is: the small picture has points for that from the start, whatever size it is at the moment.
-    /// None (a preview, which never changes its size): only as many as it needs.
+    /// The small picture of one look, the folded or the open one. What is written into it reaches the screen a frame later than what is drawn
+    /// with it: a new one for each size on the island's way was seen empty every time, and the scene flickered. So it stays the same one
+    /// whatever size the island has, and the first two times after a while a copy that is there at once is drawn over it.
+    /// </summary>
+    private sealed class SmallPicture
+    {
+        public WriteableBitmap? Bits;
+        public int[] Points = [];
+        public int Drawn, InRow;   // in which picture of the scene last, and in how many before that without a break
+    }
+    private readonly SmallPicture[] _smalls = [new(), new()];
+    private SmallPicture _small = new();
+
+    /// <summary>
+    /// How large the open island usually is: the small picture has points for that, whatever size the island is at the moment.
+    /// None (a preview, which never changes its size): as many as it needs.
     /// </summary>
     public Size Usual { get; set; }
-
-#if DEBUG
-    internal static bool SmallAnew;   // a new one for every size, as it was: to compare
-#endif
 
     /// <summary>The small picture, empty, for an island of this size: so many points across and down.</summary>
     private (int W, int H) Small(double w, double h, double grain)
     {
-        int look = Compact ? 0 : 1;
-        var usual = Compact ? new Size(Math.Min(240, Usual.Width), Math.Min(40, Usual.Height)) : Usual;
-#if DEBUG
-        if (SmallAnew) (usual, look) = (default, 0);
-#endif
-        int pw = Math.Max(2, (int)Math.Ceiling(Math.Max(w, usual.Width) / grain) + 1), ph = Math.Max(2, (int)Math.Ceiling(Math.Max(h, usual.Height) / grain) + 1);
-        _small = _smalls[look];
-        if (_small != null && usual.Width > 0)
-        {
-            if (pw <= _small.PixelWidth && ph <= _small.PixelHeight) (pw, ph) = (_small.PixelWidth, _small.PixelHeight);   // it has enough
-            else (pw, ph) = (Math.Max(_small.PixelWidth, (pw + 15) / 16 * 16), Math.Max(_small.PixelHeight, (ph + 15) / 16 * 16));   // an island larger than usual: in steps
-        }
-        if (_small == null || _small.PixelWidth != pw || _small.PixelHeight != ph) _smalls[look] = _small = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32, null);
-        if (_smallsPoints[look].Length != pw * ph) _smallsPoints[look] = new int[pw * ph]; else Array.Clear(_smallsPoints[look]);
-        _smallPoints = _smallsPoints[look];
+        _small = _smalls[Compact ? 0 : 1];
+        var usual = Usual.Width == 0 ? default : !Compact ? Usual : h > w ? new Size(40, 260) : new Size(260, 40);
+        int Of(double size, double least) => size <= least ? (int)Math.Ceiling(least / grain) + 1 : least == 0 ? Math.Max(2, (int)Math.Ceiling(size / grain) + 1) : (int)Math.Ceiling(size / grain / 16) * 16 + 1;   // larger than usual: in steps
+        int pw = Of(w, usual.Width), ph = Of(h, usual.Height);
+        if (_small.Bits == null || _small.Bits.PixelWidth != pw || _small.Bits.PixelHeight != ph)
+            (_small.Bits, _small.Points, _small.InRow, _small.Drawn) = (new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32, null), new int[pw * ph], 0, 0);
+        else Array.Clear(_small.Points);
         return (pw, ph);
     }
 
     /// <summary>Light of this colour, so strong (0…1), over what the point has already.</summary>
     private void Add(int point, double r, double g, double b, double a)
     {
-        int was = _smallPoints[point];
+        int was = _small.Points[point];
         a = Math.Clamp(a, 0, 1);
         double left = 1 - a;
-        _smallPoints[point] = (int)(255 * a + (was >>> 24) * left + 0.5) << 24 | (int)(r * a + (was >> 16 & 255) * left + 0.5) << 16 | (int)(g * a + (was >> 8 & 255) * left + 0.5) << 8 | (int)(b * a + (was & 255) * left + 0.5);
+        _small.Points[point] = (int)(255 * a + (was >>> 24) * left + 0.5) << 24 | (int)(r * a + (was >> 16 & 255) * left + 0.5) << 16 | (int)(g * a + (was >> 8 & 255) * left + 0.5) << 8 | (int)(b * a + (was & 255) * left + 0.5);
     }
 
     private void DrawSmall(DrawingContext dc, double w, double h)
     {
-        int pw = _small!.PixelWidth, ph = _small.PixelHeight;
-        _small.WritePixels(new Int32Rect(0, 0, pw, ph), _smallPoints, pw * 4, 0);
+        var bits = _small.Bits!;
+        int pw = bits.PixelWidth, ph = bits.PixelHeight;
+        bits.WritePixels(new Int32Rect(0, 0, pw, ph), _small.Points, pw * 4, 0);
         // the middles of its outer points on the island's edges
         double dx = w / (pw - 1), dy = h / (ph - 1);
-        dc.DrawImage(_small, new Rect(-dx / 2, -dy / 2, w + dx, h + dy));
+        var at = new Rect(-dx / 2, -dy / 2, w + dx, h + dy);
+        _small.InRow = _small.Drawn == _pictures - 1 ? _small.InRow + 1 : 1;
+        _small.Drawn = _pictures;
+        if (_small.InRow > 2) { dc.DrawImage(bits, at); return; }
+        dc.PushOpacity(0.01);   // on its way to the screen
+        dc.DrawImage(bits, at);
+        dc.Pop();
+        var now = BitmapSource.Create(pw, ph, 96, 96, PixelFormats.Pbgra32, null, _small.Points, pw * 4);
+        now.Freeze();
+        dc.DrawImage(now, at);
     }
 
     private void DrawSpots(DrawingContext dc, double w, double h, double grain, params Spot[] spots)

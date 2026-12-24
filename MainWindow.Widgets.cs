@@ -896,14 +896,18 @@ public partial class MainWindow
 
         var compact = w.Host.Children[0];
         while (w.Host.Children.Count > 1) w.Host.Children.RemoveAt(1);   // a view left over from an interrupted close
-        compact.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
+        compact.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 120)));
         w.Host.Children.Add(view);
-        view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(90) });
-        var grow = new ScaleTransform(0.94, 0.94);
-        view.RenderTransformOrigin = new Point(fromRight ? 1 : 0, fromBottom ? 1 : 0);
-        view.RenderTransform = grow;
-        var settle = new DoubleAnimation(0.94, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } };
-        grow.BeginAnimation(ScaleTransform.ScaleXProperty, settle); grow.BeginAnimation(ScaleTransform.ScaleYProperty, settle);
+        if (Motion.Reduced) view.Opacity = 1;
+        else
+        {
+            view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(90) });
+            var grow = new ScaleTransform(0.94, 0.94);
+            view.RenderTransformOrigin = new Point(fromRight ? 1 : 0, fromBottom ? 1 : 0);
+            view.RenderTransform = grow;
+            var settle = new DoubleAnimation(0.94, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut } };
+            grow.BeginAnimation(ScaleTransform.ScaleXProperty, settle); grow.BeginAnimation(ScaleTransform.ScaleYProperty, settle);
+        }
 
         _openWidgets[id] = (view, update, home);
         if (Settings.ReadOnly) w.Front = true;   // demo pictures: never take the keyboard from whoever is at the computer
@@ -916,9 +920,9 @@ public partial class MainWindow
     {
         if (!_openWidgets.Remove(id, out var o) || !_widgets.TryGetValue(id, out var w)) return;
         o.View.IsHitTestVisible = false;
-        o.View.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(130)));
+        o.View.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 130)));
         var compact = w.Host.Children[0];
-        compact.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(240)) { BeginTime = TimeSpan.FromMilliseconds(120) });
+        compact.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 240)) { BeginTime = TimeSpan.FromMilliseconds(Motion.Reduced ? 0 : 120) });
         w.Spring.To(o.Home, () =>
         {
             if (_openWidgets.ContainsKey(id)) return;   // opened again meanwhile

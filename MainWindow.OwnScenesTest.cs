@@ -259,7 +259,7 @@ public partial class MainWindow
 
     /// <summary>
     /// "scenery": the island folds and opens again and again on the northern lights and the screen itself is photographed: does the scene go
-    /// out for a moment? With a new small picture for every size, as it was, and with the same one kept.
+    /// out for a moment? (With a new small picture for every size it did in 27 of 28 goes, for a tenth of the time.)
     /// </summary>
     private async Task OwnSceneryAsync(string folder, Action<string, bool> check)
     {
@@ -281,15 +281,6 @@ public partial class MainWindow
         TabHome.IsChecked = true;
         for (int i = 0; i < 90 && _warmIn > 0; i++) await Task.Delay(1000);
         await Task.Delay(5000);
-        // drawn at another moment than with the frame it belongs to: by whom
-        var outside = new Dictionary<string, int>();
-        SeasonView.Drawn = () =>
-        {
-            var lines = Environment.StackTrace.Split('\n');
-            if (lines.Any(l => l.Contains("RenderMessageHandler"))) return;
-            string who = string.Join(" < ", lines.Where(l => l.Contains("DynamicIsland")).Skip(2).Take(6).Select(l => l.Trim().Split('(')[0].Replace("at DynamicIsland.", "")));
-            outside[who] = outside.GetValueOrDefault(who) + 1;
-        };
         var pill = Island.PointToScreen(new Point(Island.ActualWidth / 2, Island.ActualHeight / 2));
         var piece = new System.Drawing.Rectangle((int)pill.X - 380, 0, 760, 640);
         // how much light there is on what the island covers
@@ -302,19 +293,18 @@ public partial class MainWindow
             {
                 if (Math.Abs(px[i] - wall.B) + Math.Abs(px[i + 1] - wall.G) + Math.Abs(px[i + 2] - wall.R) < 24) continue;
                 n++;
-                int green = px[i + 1] - Math.Max(px[i], px[i + 2]);
-                if (green > 6) sum += green;
+                int most = Math.Max(px[i + 1], px[i + 2]) - Math.Min(px[i], Math.Min(px[i + 1], px[i + 2]));   // colour: green lights, red lava
+                if (most > 10) sum += most;
             }
             return n == 0 ? 0 : (double)sum / n;
         }
-        foreach (bool anew in new[] { true, false })
+        foreach (var scene in new[] { "aurora", "lava" })
             foreach (var level in new[] { "off", "full" })
             {
-                SeasonView.SmallAnew = anew;
+                _settings.Backdrop = scene; ApplyScene();
                 _settings.MotionLevel = level; ApplyMotionLevel();
-                outside.Clear();
                 int dark = 0, times = 0, all = 0;
-                for (int round = 0; round < 7; round++)
+                for (int round = 0; round < 6; round++)
                     foreach (bool open in new[] { true, false })
                     {
                         await Task.Delay(700);
@@ -326,14 +316,72 @@ public partial class MainWindow
                         var lit = photos.Select(p => Lit(p.Px)).ToList();
                         all += lit.Count;
                         double Most(int from, int to) { double m = 0; for (int i = Math.Max(0, from); i <= Math.Min(lit.Count - 1, to); i++) m = Math.Max(m, lit[i]); return m; }
-                        var out_ = Enumerable.Range(1, Math.Max(0, lit.Count - 2)).Where(n => lit[n] < 0.35 * Math.Min(Most(n - 6, n - 1), Most(n + 1, n + 6))).ToList();
-                        if (out_.Count > 0) { times++; dark += out_.Count; }
-                        Log.Write($"own: scenery, {(anew ? "a new picture for every size" : "the same picture kept")}, {level}, {(open ? "opens" : "folds")}: {string.Join(" ", lit.Select(v => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture)))}{(out_.Count > 0 ? $" | it went out in {string.Join(", ", out_)}" : "")}");
+                        var gone = Enumerable.Range(1, Math.Max(0, lit.Count - 2)).Where(n => lit[n] < 0.35 * Math.Min(Most(n - 6, n - 1), Most(n + 1, n + 6))).ToList();
+                        if (gone.Count > 0) { times++; dark += gone.Count; }
+                        Log.Write($"own: scenery, {scene}, {level}, {(open ? "opens" : "folds")}: {string.Join(" ", lit.Select(v => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))}{(gone.Count > 0 ? $" | it went out in {string.Join(", ", gone)}" : "")}");
                     }
-                Log.Write($"own: scenery, {(anew ? "a new picture for every size" : "the same picture kept")}, {level}: it went out in {times} of 14 goes, in {dark} pictures of {all}; drawn outside a frame: {(outside.Count == 0 ? "never" : string.Join("; ", outside.OrderByDescending(o => o.Value).Take(4).Select(o => $"{o.Value} × {o.Key}")))}");
-                if (!anew) check($"{level}: the scene never goes out ({times} times)", times == 0);
+                check($"{scene}, {level}: the scene never goes out ({times} of 12 times, {dark} pictures of {all})", times == 0);
             }
-        SeasonView.Drawn = null;
+        // the glass, without motion: another colour behind the island every quarter of a second
+        _settings.Backdrop = ""; ApplyScene();
+        (_settings.Glass, _settings.GlassTint) = (true, 30);
+        _settings.MotionLevel = "off"; ApplyMotionLevel();
+        (byte B, byte G, byte R)[] three = [(40, 40, 230), (40, 220, 40), (240, 60, 40)];
+        int colour = 0;
+        byte[] Backdrop(int w, int h) { var px = new byte[w * h * 4]; for (int i = 0; i < px.Length; i += 4) (px[i], px[i + 1], px[i + 2], px[i + 3]) = (three[colour].B, three[colour].G, three[colour].R, 255); return px; }
+        _frostTestBackdrop = Backdrop;
+        ApplyGlass();
+        foreach (bool was in new[] { true, false })
+        {
+            FrostAsItWas = was;
+            string who = was ? "the glass as it was" : "the glass";
+            // which of the three each picture shows on the island: 0…2, or - for none of them
+            string Row(List<Photo> photos) => string.Concat(photos.Select(p =>
+            {
+                long[] sum = new long[3]; int n = 0;
+                var px = p.Px;
+                var wall = (B: px[^3], G: px[^2], R: px[^1]);
+                for (int i = 0; i < px.Length; i += 3) if (Math.Abs(px[i] - wall.B) + Math.Abs(px[i + 1] - wall.G) + Math.Abs(px[i + 2] - wall.R) >= 24) { sum[0] += px[i + 2]; sum[1] += px[i + 1]; sum[2] += px[i]; n++; }
+                if (n < 200) return "-";
+                int most = Array.IndexOf(sum, sum.Max());
+                return sum[most] > 1.6 * sum.Where((_, k) => k != most).Max() ? most.ToString() : "-";
+            }));
+            foreach (bool open in new[] { false, true })
+            {
+                _pinnedOpen = open;
+                if (open) Expand(); else SetMode(Mode.Compact);
+                await Task.Delay(1500);
+                var (_, photos, stop) = Photograph(piece);
+                for (int k = 0; k < 14; k++) { colour = (colour + 1) % 3; GrabFrost(Island.ActualWidth, Island.ActualHeight); await Task.Delay(250); }
+                await Task.Run(stop);
+                string row = Row(photos);
+                // each colour once, one after another: whatever comes between them is a flash
+                var runs = System.Text.RegularExpressions.Regex.Matches(row, @"(.)\1*").Select(m => m.Value[0]).ToList();
+                int flashes = runs.Zip(runs.Skip(1), (a, b) => a == '-' || b == '-' || (b - a + 3) % 3 != 1).Count(f => f);
+                Log.Write($"own: scenery, {who}, {(open ? "open" : "folded")}: {row} | {flashes} flashes in 14 changes");
+                if (!was) check($"{who}, {(open ? "open" : "folded")}: what is behind it changes without a flash ({flashes})", flashes == 0);
+            }
+            int goes = 0, out_ = 0;
+            for (int round = 0; round < 8; round++)
+            {
+                bool open = round % 2 == 1;   // it is open now
+                await Task.Delay(700);
+                var (_, photos, stop) = Photograph(piece);
+                _pinnedOpen = open;
+                if (open) Expand(); else SetMode(Mode.Compact);
+                await Task.Delay(900);
+                await Task.Run(stop);
+                string row = Row(photos);
+                int gone = row.Count(c => c != row[^1]);
+                if (gone > 0) goes++;
+                out_ += gone;
+                Log.Write($"own: scenery, {who}, {(open ? "opens" : "folds")}: {row}");
+            }
+            if (!was) check($"{who}: opening and folding what is behind it stays there ({goes} of 8 times without it, {out_} pictures)", goes == 0);
+        }
+        FrostAsItWas = false;
+        _frostTestBackdrop = null;
+        _settings.Glass = false; ApplyGlass();
         _fakeCursor = fake;
     }
 }

@@ -163,7 +163,7 @@ public partial class MainWindow
             double dx = placed && _layerAt[i] != default ? (_layerAt[i].X - now.X) / k : 0, dy = placed && _layerAt[i] != default ? (_layerAt[i].Y - now.Y) / k : 0;
             Canvas.SetLeft(layers[i], band + w / 2 - _layerHalf[i] + dx);
             Canvas.SetTop(layers[i], band - _layerAbove[i] + dy);
-            if (i != _frostFront || _frostBmps[i] == null || FrostHost.Opacity < 0.5) continue;
+            if (i != _frostFront || _frostBmp == null || FrostHost.Opacity < 0.5) continue;
             // the shown picture must still reach past every edge of the island (the drip aside)
             bool covers = dx - _layerHalf[i] <= -w / 2 + 0.5 && dx + _layerHalf[i] >= w / 2 - 0.5 && dy - _layerAbove[i] <= 0.5 && dy - _layerAbove[i] + layers[i].Height >= h - 0.5;
             if (!covers) { _frostShiftedOff = true; SetFrostCovers(false, fade: true); }

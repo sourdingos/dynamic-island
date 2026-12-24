@@ -215,6 +215,9 @@ public partial class MainWindow
     }
 
     /// <summary>Snapshot of the screen behind the island (our own window isn't in it), blurred by the Image's effect.</summary>
+#if DEBUG
+    private bool FrostAsItWas;
+#endif
     /// <summary>Test: a made-up backdrop instead of the real screen (see --run liquidtest).</summary>
     private Func<int, int, byte[]>? _frostTestBackdrop;
 
@@ -491,33 +494,6 @@ public partial class MainWindow
         // the new picture goes into the other layer, on top, and fades in over the one shown now
         FinishFrostFade();
         bool sameGeometry = _frostCovers && FrostHost.Opacity > 0.5 && Math.Abs(half - _frostHalf) < 0.5 && Math.Abs(height - _frostHeight) < 0.5 && above == _layerAbove[_frostFront];
-        int next = 1 - _frostFront;
-        var layers = FrostLayers;
-        var layer = layers[next];
-        if (_frostBmps[next] is not { } bmp || bmp.PixelWidth != w || bmp.PixelHeight != h)
-        {
-            bmp = _frostBmps[next] = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
-            layer.Source = bmp;
-        }
-        ApplyLiquidBlur();
-        var shown = px;
-        if (LiquidGlass && FrostLens.Effect == null)
-        {
-            double sb = w / (half * 2);   // DIP → grab pixels
-            shown = Refract(px, w, h, (half - islandW / 2) * sb, islandW * sb, islandH * sb, Radius(islandH) * sb);
-        }
-        bmp.WritePixels(new Int32Rect(0, 0, w, h), shown, w * 4, 0);
-        _frostFront = next;
-        _layerHalf[next] = half;
-        _layerAt[next] = at;
-        _layerAbove[next] = above;
-        _frostHalf = half;
-        _frostHeight = height;
-        layer.Width = half * 2;
-        layer.Height = height;
-        PlaceFrost(Island.ActualWidth, Island.ActualHeight);
-        Panel.SetZIndex(layer, 1);
-        Panel.SetZIndex(layers[1 - next], 0);
         // 120–180 ms when pictures come slowly, shorter when they come faster than that; at once for a new size
         // (the old picture may not cover it), with animations turned off in Windows, and folded (the pill is nearly
         // opaque: a fade there cost more than it showed)
@@ -525,7 +501,54 @@ public partial class MainWindow
         double since = (now - _frostShownAt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         _frostShownAt = now;
         double fade = sameGeometry && !Services.Motion.Reduced && _mode != Mode.Compact ? Math.Min(150, since * 0.8) : 0;
-        if (fade < 16) { layer.Opacity = 1; layers[1 - next].Opacity = 0; }
+        if (fade < 16) fade = 0;
+        // (own) what is written into a picture reaches the screen a frame later than all the rest: the other layer, switched on at once,
+        // showed for that frame what it had had the time before, or nothing at all if it was new, and the glass flickered. So with
+        // no fade the picture that is shown is written into; and a new size comes as a picture that is there at once, while the other
+        // layer, unseen, gets the same into one that can be written into the next time.
+        bool Fits(int i) => _frostBmps[i] is { } b && b.PixelWidth == w && b.PixelHeight == h;
+        int next = fade == 0 && Fits(_frostFront) ? _frostFront : 1 - _frostFront;
+        bool still = fade == 0 && !Fits(next);
+#if DEBUG
+        if (FrostAsItWas) (next, still) = (1 - _frostFront, false);
+#endif
+        var layers = FrostLayers;
+        var layer = layers[next];
+        ApplyLiquidBlur();
+        var shown = px;
+        if (LiquidGlass && FrostLens.Effect == null)
+        {
+            double sb = w / (half * 2);   // DIP → grab pixels
+            shown = Refract(px, w, h, (half - islandW / 2) * sb, islandW * sb, islandH * sb, Radius(islandH) * sb);
+        }
+        void Write(int i)
+        {
+            if (!Fits(i)) layers[i].Source = _frostBmps[i] = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
+            _frostBmps[i]!.WritePixels(new Int32Rect(0, 0, w, h), shown, w * 4, 0);
+        }
+        void Place(int i)
+        {
+            (_layerHalf[i], _layerAt[i], _layerAbove[i]) = (half, at, above);
+            (layers[i].Width, layers[i].Height) = (half * 2, height);
+        }
+        if (still)
+        {
+            var there = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, shown, w * 4);
+            there.Freeze();
+            layer.Source = there;
+            _frostBmps[next] = null;
+            Write(1 - next);
+            Place(1 - next);
+        }
+        else Write(next);
+        Place(next);
+        _frostFront = next;
+        _frostHalf = half;
+        _frostHeight = height;
+        PlaceFrost(Island.ActualWidth, Island.ActualHeight);
+        Panel.SetZIndex(layer, 1);
+        Panel.SetZIndex(layers[1 - next], 0);
+        if (fade == 0) { layer.Opacity = 1; layers[1 - next].Opacity = 0; }
         else
         {
             _frostFading = true;
@@ -552,7 +575,7 @@ public partial class MainWindow
     private int _frostFront, _frostFadeId;
     private bool _frostFading;
     private long _frostShownAt;
-    private WriteableBitmap? _frostBmp => _frostBmps[_frostFront];
+    private BitmapSource? _frostBmp => FrostLayers[_frostFront].Source as BitmapSource;
 
     /// <summary>A fade still running ends now: the newest picture fully shown, the one under it hidden.</summary>
     private void FinishFrostFade()
@@ -696,7 +719,7 @@ public partial class MainWindow
         {
             bool on = dot.Tag == current;
             dot.SetResourceReference(Border.BackgroundProperty, on ? "Fg" : "Fg3");
-            dot.BeginAnimation(WidthProperty, new DoubleAnimation(on ? 18 : 6, TimeSpan.FromMilliseconds(320)) { EasingFunction = new SpringEase { DampingRatio = 0.6 } });
+            dot.BeginAnimation(WidthProperty, new DoubleAnimation(on ? 18 : 6, TimeSpan.FromMilliseconds(Services.Motion.Reduced ? 0 : 320)) { EasingFunction = new SpringEase { DampingRatio = Services.Motion.Calm ? 1 : 0.6 } });
         }
         PageTitle.Text = current?.Content as string ?? (TabSettings.IsChecked == true ? L.T("Настройки") : "");
     }

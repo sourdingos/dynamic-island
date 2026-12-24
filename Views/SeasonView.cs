@@ -60,7 +60,7 @@ public sealed partial class SeasonView : FrameworkElement
     {
         _bits.Clear();
         _motes = [];
-        Array.Clear(_smalls);   // another scene, another grain
+        foreach (var s in _smalls) s.Drawn = -1;   // another scene is in them
         _t = 0;
         int n = _kind switch { "winter" => 46, "spring" => 18, "autumn" => 16, _ => 0 };
         for (int i = 0; i < n; i++) _bits.Add(NewBit(true));
@@ -137,18 +137,16 @@ public sealed partial class SeasonView : FrameworkElement
     private static SolidColorBrush B(byte a, byte r, byte g, byte b2) { var x = new SolidColorBrush(Color.FromArgb(a, r, g, b2)); x.Freeze(); return x; }
     private static Pen P(Brush b, double t) { var p = new Pen(b, t) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze(); return p; }
 
+    private int _pictures;   // how many times it has been drawn
 #if DEBUG
-    /// <summary>How many times it has been drawn: tests.</summary>
-    internal int Pictures;
+    internal int Pictures => _pictures;
     internal bool Hollow;   // nothing of it is drawn, but its place is made anew as if it were
-    internal static Action? Drawn;
 #endif
 
     protected override void OnRender(DrawingContext dc)
     {
+        _pictures++;
 #if DEBUG
-        Pictures++;
-        Drawn?.Invoke();
         if (Hollow) { dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); return; }
 #endif
         double w = ActualWidth, h = ActualHeight;
