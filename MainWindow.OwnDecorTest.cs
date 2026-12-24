@@ -143,10 +143,14 @@ public partial class MainWindow
             var frames = new List<System.Drawing.Bitmap>();
             Rect lit = Rect.Empty;
             _pinnedOpen = false;
+            long set = Environment.TickCount64, back0 = 0;
             SetMode(Mode.Compact);
-            for (long from = Environment.TickCount64; Environment.TickCount64 - from < 1100;)
+            // (a busy machine folds the island more slowly: it is waited for, and told how long it took)
+            for (long from = set; Environment.TickCount64 - from < (back0 == 0 ? 5000 : 1100);)
             {
-                lit.Union(Shining());
+                var now = Shining();
+                if (back0 == 0 && Environment.TickCount64 - set > 150 && !now.IsEmpty) back0 = Environment.TickCount64 - set;
+                lit.Union(now);
                 if (kind == "lights" && frames.Count < 12) frames.Add(Grab(420));
                 await Task.Delay(12);
             }
@@ -155,7 +159,7 @@ public partial class MainWindow
             var back = Shining();
             var room = folded;
             room.Inflate(12, 12);
-            check($"{kind}: folding, nothing shines further than round the capsule (folded {Of(folded)}, open {Of(open)}, on the way {Of(lit)}), and it is back", !folded.IsEmpty && open.IsEmpty && room.Contains(lit) && room.Contains(back) && Garland.Opacity > 0.9);
+            check($"{kind}: folding, nothing shines further than round the capsule (folded {Of(folded)}, open {Of(open)}, on the way {Of(lit)}), and it is back after {back0} ms", !folded.IsEmpty && open.IsEmpty && back0 > 0 && room.Contains(lit) && room.Contains(back) && Garland.Opacity > 0.9);
             check($"{kind}: opening and folding it was built {Garland.Builds - built} times", Garland.Builds - built <= 2);
         }
         _settings.Decor = "";
