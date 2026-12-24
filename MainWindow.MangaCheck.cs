@@ -217,7 +217,12 @@ public partial class MainWindow
             text = told.Count == 1 ? (chapters == 1 ? L.F("вышла глава {0}", MangaShelf.Number(one.Newest)) : L.F("новых глав: {0}, вышла {1}", chapters, MangaShelf.Number(one.Newest)))
                 : L.F("тайтлов: {0} · ", told.Count) + string.Join(", ", told.Take(2).Select(t => t.Title.Name)) + (told.Count > 2 ? " " + L.F("и ещё {0}", told.Count - 2) : "");
         void Seen() { if (_mangaKept is { } kept) HomeMissed.Forget(kept); _mangaKept = null; _mangaTold.Clear(); }
-        void Open() { Seen(); _funFilter["manga"] = told.Count == 1 ? _funFilter["manga"] : "fresh"; OpenFun("manga", told.Count == 1 ? one.Id : ""); }
+        void Open()
+        {
+            Seen();
+            if (told.Count > 1) { _funFilter["manga"] = "fresh"; _funSearch?.Clear(); }
+            OpenFun("manga", told.Count == 1 ? one.Id : "");
+        }
         var green = TintText("#30D158");
         _mangaKept = new("\uE736", green, title, text, DateTime.Now, Open);
         HomeMissed.Add(_mangaKept);

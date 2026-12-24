@@ -146,6 +146,7 @@ public partial class MainWindow
         // ================================================================ the time
         var play = _games.Games.First(g => g.Name == "Последний маяк");
         play.Folder = @"D:\Games\Lighthouse";
+        _gameExe = @"D:\Games\Lighthouse\bin\game.exe";   // (what is told apart by it: is its program still there)
         check("a program of its folder is the game, whatever shop it is from", _games.ByProgram(@"D:\Games\Lighthouse\bin\game.exe") == play);
         int before = _games.On(today);
         var now = DateTime.Now;
