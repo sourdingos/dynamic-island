@@ -71,7 +71,7 @@ public sealed partial class SeasonView
 
     // ---------------------------------------------------------------- an arena of magic and gold
 
-    private static readonly Color ArenaGold = C(0xE8, 0xBE, 0x62), ArenaBlue = C(0x54, 0xD8, 0xFF), ArenaNight = C(0x0C, 0x20, 0x3E);
+    private static readonly Color ArenaGold = C(0xE8, 0xBE, 0x62), ArenaBlue = C(0x54, 0xD8, 0xFF);
 
     private void DrawArena(DrawingContext dc, double w, double h)
     {

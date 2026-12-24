@@ -137,7 +137,7 @@ public sealed class RubberStack : StackPanel
         double from = Horizontal ? r.X : r.Y, to = from + Length(r);
         bool changed = Math.Abs(_a.T - from) > 0.5 || Math.Abs(_b.T - to) > 0.5 || _target != r;
         _target = r;
-        if (snap || !_placed)
+        if (snap || !_placed || changed && Motion.Reduced)   // (own) no motion: it is under the one chosen at once
         {
             _a.X = _a.T = from; _b.X = _b.T = to; _a.V = _b.V = 0;
             _placed = true;

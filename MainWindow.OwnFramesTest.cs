@@ -10,7 +10,7 @@ using DynamicIsland.Services;
 namespace DynamicIsland;
 
 /// <summary>
-/// "--run own &lt;folder&gt; frames[-pictures][:aurora-off,plain]": the island opens, turns its pages and folds while time stands between the frames
+/// "--run own &lt;folder&gt; frames[-pictures][-icons][:aurora-off,plain]": the island opens, turns its pages and folds while time stands between the frames
 /// (<see cref="FilmClock"/>), and each frame is looked at: does anything on it come and go (a flicker), is something there late, does the
 /// picture jump as the motion ends. In every level of motion, with and without the blur under the plates.
 /// </summary>
@@ -141,6 +141,7 @@ public partial class MainWindow
     {
         _framesCheck = check;
         bool pictures = how.Contains("-pictures");
+        if (how.Contains("-icons")) { _settings.TabIcons = "always"; ApplyTabIconsMode(); }   // as with the cursor on the header
         string[] wanted = how.Contains(':') ? how[(how.IndexOf(':') + 1)..].Split(',') : [""];
         _settings.LiteGraphics = false;
         Services.Motion.TestSystemReduced = Services.Motion.TestNoTransparency = false;

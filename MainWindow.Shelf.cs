@@ -181,7 +181,7 @@ public partial class MainWindow
 
     private FrameworkElement Drawn(OnShelf c, Rack rack)
     {
-        var view = rack.Id switch { "list" or "pairs" => ShelfRow(c, rack), "states" => ShelfCard(c, rack), _ => ShelfCover(c, rack) };
+        var view = rack.Id switch { "list" or "pairs" => ShelfRow(c, rack), "states" => ShelfCard(c), _ => ShelfCover(c, rack) };
         System.Windows.Automation.AutomationProperties.SetName(view, c.Name);
         view.Uid = c.Id;
         view.Cursor = Cursors.Hand;
@@ -385,7 +385,7 @@ public partial class MainWindow
     }
 
     /// <summary>One in a state's column: a small cover and beside it all that has room there.</summary>
-    private FrameworkElement ShelfCard(OnShelf c, Rack r)
+    private FrameworkElement ShelfCard(OnShelf c)
     {
         var cover = CoverOf(c, 38, 52, 6, signs: false);
         DockPanel.SetDock(cover, Dock.Left);

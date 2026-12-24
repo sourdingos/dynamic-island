@@ -167,7 +167,7 @@ public partial class MainWindow
                 : s.Seconds > before ? L.F("на {0} больше, чем за такое же время до этого", DayUsage.Spell(s.Seconds - before)) : L.F("на {0} меньше, чем за такое же время до этого", DayUsage.Spell(before - s.Seconds)));
         var words = new TextBlock { Style = (Style)FindResource("Muted"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Text = s.Seconds < 60 ? L.T("За это время ничего не сыграно") : string.Join(" · ", under), Margin = new Thickness(0, 0, 0, 10) };
 
-        var chart = new StackBars { Short = v => v < 3600 ? L.F("{0} м", (int)(v / 60)) : L.F("{0} ч", (int)(v / 3600)), Long = v => DayUsage.Spell((int)v), Columns = StatColumns(s, one) };
+        var chart = new StackBars { Short = v => v < 3600 ? L.F("{0} м", (int)(v / 60)) : L.F("{0} ч", (int)(v / 3600)), Long = v => DayUsage.Spell((int)v), Columns = StatColumns(s) };
         if (s.Step != "day") { chart.Cursor = Cursors.Hand; chart.Picked += pick; }
         System.Windows.Automation.AutomationProperties.SetName(chart, L.F("Время в играх, {0}: всего {1}", days.Text, total.Text));
         // whose colours these are (one game alone needs no telling)
@@ -183,7 +183,7 @@ public partial class MainWindow
         return new Border { Style = (Style)FindResource("Tile"), Child = all };
     }
 
-    private List<StackBars.Column> StatColumns(GameStats.Sum s, string one)
+    private List<StackBars.Column> StatColumns(GameStats.Sum s)
     {
         var today = DateTime.Today;
         string Under(GameStats.Column c) => s.Step switch
