@@ -119,9 +119,9 @@ dotnet test tests/DynamicIsland.Tests -c Release
 dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
 ```
 
-## Ролик о программе
+## Ролики о программе
 
-Его снимает сама программа: сцены в `MainWindow.OwnFilm.cs`, время в них стоит, пока рисуется кадр (`Services/FilmClock.cs`), кадры складывает `Services/FilmReel.cs`; всё это только в отладочной сборке. Actions → Film → Run workflow снимает сцены на настоящей Windows, номера готовых файлов в журнале запуска. Подписи, музыка и склейка: `.github/film/words.py`, `music.py` и `cut.py` (Python с numpy, scipy и OpenCV, ffmpeg, Chrome).
+Их два: про own.5 и про то, что появилось в own.6, own.7 и own.8. Снимает сама программа: сцены в `MainWindow.OwnFilm.cs` и `MainWindow.OwnFilmNews.cs`, время в них стоит, пока рисуется кадр (`Services/FilmClock.cs`), кадры складывает `Services/FilmReel.cs`; всё это только в отладочной сборке. Actions → Film → Run workflow снимает сцены на настоящей Windows, номера готовых файлов в журнале запуска. Слова, порядок сцен и мелодия каждого ролика в своём файле, `.github/film/own5.py` и `own8.py`; подписи, музыка и склейка: `words.py`, `music.py` и `cut.py` рядом (Python с numpy, scipy и OpenCV, ffmpeg, Chrome). Игры и тайтлы в кадре выдуманы, их обложки рисует `covers.py`.
 
 ## Как взять новую версию оригинала
 

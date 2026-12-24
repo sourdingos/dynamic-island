@@ -58,11 +58,17 @@ function Cpu($p, $what) {   # how much of one core it takes, folded and left alo
   "cpu, $($what): {0:0.0} % of a core, memory {1:0} MB" -f (($p.TotalProcessorTime.TotalSeconds - $was) / 20 * 100), ($p.WorkingSet64 / 1MB)
 }
 function Log($what) { Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match $what } }
+function Stuck($p) {   # what it is waiting for: the end of its log, and where its threads are
+  Get-Content $log -Tail 12 -ErrorAction SilentlyContinue
+  dotnet tool install --global dotnet-dump | Out-Null
+  & "$env:USERPROFILE\.dotnet\tools\dotnet-dump.exe" collect -p $p.Id -o "$env:TEMP\stuck.dmp" --type Heap | Out-Null
+  & "$env:USERPROFILE\.dotnet\tools\dotnet-dump.exe" analyze "$env:TEMP\stuck.dmp" -c 'clrstack -all' -c 'exit' | Select-Object -First 260
+}
 function Selftest($name, $seconds, $rest) {
   "=== --run $name"
   Remove-Item $log -ErrorAction SilentlyContinue
   $p = Start-Process $exe -ArgumentList (@('--run', $name) + $rest) -PassThru
-  if (-not $p.WaitForExit($seconds * 1000)) { "$name did not finish: FAIL" }
+  if (-not $p.WaitForExit($seconds * 1000)) { "$name did not finish: FAIL"; Stuck $p }
   Stop $p
   Log "$($name): "
 }

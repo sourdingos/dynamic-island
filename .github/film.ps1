@@ -8,7 +8,7 @@ $env:FILM_FFMPEG = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ff
 if (-not $scenes) { $scenes = 'fun stats share manga menu notice board power themes noted colour pace capture finish' }   # (the first film: home tabs sides like files timer reminder looks ghost end)
 $env:FILM_COVERS = "$PSScriptRoot\film\covers"
 foreach ($s in $scenes -split '[ ,]+') {
-  $took = Measure-Command { Selftest 'own' 1500 @("$pwd\film", "film-$s") | Out-Host }
+  $took = Measure-Command { Selftest 'own' 300 @("$pwd\film", "film-$s") | Out-Host }
   Log 'film: '
   "$($s): {0:0} s" -f $took.TotalSeconds
   Get-ChildItem "$pwd\film" -File | Where-Object { $_.Name -like "film-$s.mp4" -or $_.Extension -eq '.f32' } | ForEach-Object {
