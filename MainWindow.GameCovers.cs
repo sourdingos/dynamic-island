@@ -105,7 +105,7 @@ public partial class MainWindow
     {
         if (!last && DateTime.Now - _coversShown < TimeSpan.FromSeconds(1.5) || !FunPage.IsVisible || !GamesOpen || _mode != Mode.Expanded) return;
         _coversShown = DateTime.Now;
-        if (_funView.Length == 0) FillShelf(sameOrder: true);
+        if (_funView.Length == 0) { RefreshFunHead(); FillShelf(sameOrder: true); }
     }
 
     // ================================================================ chosen by the player

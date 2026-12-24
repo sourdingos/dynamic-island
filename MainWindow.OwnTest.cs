@@ -71,6 +71,7 @@ public partial class MainWindow
         if (only is "tabs" or "hand") await OwnTabsAsync(folder, Check);   // the mouse is taken for it: only when asked for
         if (only is "leaves" or "hand") await OwnLeavesAsync(folder, Check);
         if (only == "rooms") await OwnRoomsAsync(folder, Check);
+        if (only is "" or "covers") await OwnCoversAsync(folder, Check);
         if (only is "" or "share") await OwnShareAsync(folder, Check);
         if (only is "" or "shelves") await OwnShelvesAsync(folder, Check);
         if (only == "lookmoves") await OwnLookMovesAsync(folder, Check);   // the screen itself: only when asked for
