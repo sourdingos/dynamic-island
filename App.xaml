@@ -815,6 +815,23 @@
       </Setter>
     </Style>
 
+    <!-- (own) a row of small buttons in a menu: each lights up by itself, the row doesn't -->
+    <Style x:Key="MenuTools" TargetType="MenuItem">
+      <Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="StaysOpenOnClick" Value="True"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Border Padding="7,0,12,0" Height="34" Background="Transparent">
+              <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="SoftPasswordBox" TargetType="PasswordBox">
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="FontSize" Value="12.5"/>

@@ -30,6 +30,9 @@ public static partial class StartReminders
     public const int Most = 24 * 60;
     public static readonly int[] Ready = [5, 10, 15, 20, 30, 60];
 
+    /// <summary>Has it been switched on since that moment was noted? The first time here, or with a profile from another computer, nobody knows: no.</summary>
+    public static bool Anew(DateTime? seen, DateTime at) => seen is { } s && Math.Abs((at - s).TotalSeconds) >= 5;
+
     /// <summary>The computer was switched on, or (<paramref name="woke"/>) has woken, at this moment. Returns whether any was waiting for it.</summary>
     public static bool Begin(List<StartReminder> waiting, List<Reminder> reminders, bool woke, DateTime at)
     {

@@ -416,17 +416,19 @@ public partial class MainWindow
         key.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = key, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-30, 0, -8, 0) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var hex in NoteColors.Prepend(""))
             {
                 var dot = Dot(hex, 16);
                 if (hex.Length == 0) dot.Stroke = Brushes.White;
-                bool on = string.Equals(n.Color, hex, StringComparison.OrdinalIgnoreCase);
-                var one = new Border { Width = 30, Height = 28, CornerRadius = new CornerRadius(8), Child = dot, Cursor = Cursors.Hand, ToolTip = hex.Length == 0 ? L.T("Без цвета") : null, Background = on ? new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent, Uid = "color:" + hex };
+                Brush back = string.Equals(n.Color, hex, StringComparison.OrdinalIgnoreCase) ? new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent;
+                var one = new Border { Width = 30, Height = 28, CornerRadius = new CornerRadius(8), Child = dot, Cursor = Cursors.Hand, ToolTip = hex.Length == 0 ? L.T("Без цвета") : null, Background = back, Uid = "color:" + hex };
+                one.MouseEnter += (_, _) => one.Background = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF));
+                one.MouseLeave += (_, _) => one.Background = back;
                 one.MouseLeftButtonUp += (_, e) => { e.Handled = true; menu.IsOpen = false; n.Color = hex; KeepNoteLook(n); };
                 row.Children.Add(one);
             }
-            menu.Items.Add(new MenuItem { StaysOpenOnClick = true, Header = row, Focusable = false });
+            menu.Items.Add(new MenuItem { Style = (Style)FindResource("MenuTools"), Header = row });
             menu.IsOpen = true;
         };
         return key;

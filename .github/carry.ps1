@@ -40,6 +40,7 @@ foreach ($password in '', 'три слова подряд') {
   $s = Json "$roaming\settings.json"
   Check "its settings: place $($s.CenterX) (640 of 2560), $($s.DockApps)" ([math]::Abs($s.CenterX - [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 4) -lt 2 -and $s.DockApps[0] -like "$env:USERPROFILE\*" -and -not $s.NightDim)
   Check "the key: $(if ($s.GeminiVoiceApiKeySealed) { 'sealed for this Windows user' } else { 'none' })" ([bool]$s.GeminiVoiceApiKeySealed -eq [bool]$password -and -not ((Get-Content "$roaming\settings.json" -Raw) -match 'made-up-key'))
+  Check "«after switching on» isn't now: $(@($s.StartReminders).Count) waiting, $(@($s.Reminders).Count) begun" (@($s.StartReminders).Count -eq 1 -and @($s.Reminders).Count -eq 0)
   Check 'covers in place of those that were here' ((Test-Path "$local\covers\1.jpg") -and -not (Test-Path "$local\covers\here.jpg"))
   Check 'what was here is kept' ((Json "$local\before\roaming\notes.json").Text -eq 'Была здесь' -and (Test-Path "$local\before\covers\here.jpg"))
   Check 'starts with Windows, as there' (Autostart)

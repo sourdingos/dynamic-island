@@ -92,7 +92,7 @@ public partial class MainWindow
     /// <summary>A row of signs in a menu; it stays open: bold and italic are two clicks.</summary>
     private MenuItem FormatRow(FormatBox box, FormatTool[] tools)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-30, 0, -8, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
         var all = new List<Action>();
         foreach (var t in tools)
         {
@@ -107,7 +107,7 @@ public partial class MainWindow
             key.MouseLeftButtonUp += (_, e) => { e.Handled = true; t.Do(box); foreach (var a in all) a(); };
             row.Children.Add(key);
         }
-        return new MenuItem { StaysOpenOnClick = true, Header = row, Focusable = false };
+        return new MenuItem { Style = (Style)FindResource("MenuTools"), Header = row };
     }
 
     /// <summary>Something opened under a field: the same once more closes it, another thing takes its place. Null: closed.</summary>

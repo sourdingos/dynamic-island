@@ -75,6 +75,15 @@ public class OwnStartTests
     public void Other_words_are_left_alone(string text) => Assert.Null(StartReminders.Parse(text));
 
     [Fact]
+    public void Switched_on_anew_or_only_started_again()
+    {
+        var at = new DateTime(2026, 12, 26, 9, 0, 0);
+        Assert.False(StartReminders.Anew(null, at));   // the first time here, or a profile from another computer: it may have been on for hours
+        Assert.False(StartReminders.Anew(at.AddMilliseconds(300), at));
+        Assert.True(StartReminders.Anew(at.AddDays(-1), at));
+    }
+
+    [Fact]
     public void The_moment_of_signing_in_is_known()
     {
         var at = StartReminders.SignedInAt();

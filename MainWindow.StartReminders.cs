@@ -19,11 +19,12 @@ public partial class MainWindow
     private void SeeStart()
     {
         if (Settings.ReadOnly) return;
-        var at = StartReminders.SignedInAt();
-        if (_settings.SignedInSeen is { } seen && Math.Abs((at - seen).TotalSeconds) < 5) return;
+        var (seen, at) = (_settings.SignedInSeen, StartReminders.SignedInAt());
+        bool anew = StartReminders.Anew(seen, at);
+        if (seen != null && !anew) return;
         _settings.SignedInSeen = at;
-        Log.Write($"signed in at {at:HH:mm:ss}");
-        StartedOrWoke(woke: false, at);
+        Log.Write($"signed in at {at:HH:mm:ss}{(anew ? "" : ", seen for the first time")}");
+        if (anew) StartedOrWoke(woke: false, at);
         _settings.Save();
     }
 

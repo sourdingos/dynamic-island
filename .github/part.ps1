@@ -1,6 +1,6 @@
 # One part of our own checks on a real Windows, or a few of them ("covers,share"), and all their pictures: check.yml, "part". (check.ps1 has everything else)
 # "ahead:moves": the same on code optimised and compiled ahead, as in the installer.
-# "before:load", "before:moves", "before:screen": the same measurement of the build before, own.8, on the same machine: to compare.
+# "before:load", "before:moves", "before:screen": the same measurement of the build before, own.9, on the same machine: to compare.
 param([string]$part, [int]$width = 1300)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
@@ -27,12 +27,9 @@ if ($part -match 'sweepreal') {   # programs that stand in for others', to be cl
 $plain = $exe
 if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
 if ($part -match 'before:') {
-  $then = '3d1756d56be7a62e0ef2555279808b2418ed16b9'; $old = "$env:TEMP\before"
+  $then = '1372e7ea817ae7d39f622acd8f33364445e4211f'; $old = "$env:TEMP\before"
   git fetch -q --depth 1 origin $then
   git worktree add -q $old $then
-  foreach ($f in 'MainWindow.OwnLoadTest.cs', 'MainWindow.OwnMovesTest.cs', 'MainWindow.OwnScreenTest.cs') { Copy-Item $f $old }
-  $t = "$old\MainWindow.OwnTest.cs"; $line = 'if (only == "moves") await OwnMovesAsync(folder, Check);'
-  (Get-Content $t -Raw).Replace($line, $line + ' if (only.StartsWith("load")) await OwnLoadAsync(folder, Check, only); if (only == "screen") await OwnScreenAsync(folder, Check);') | Set-Content $t -Encoding utf8
   dotnet publish "$old\DynamicIsland.csproj" -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\before" -v q -nologo
 }
 foreach ($one in $part -split ',') {
