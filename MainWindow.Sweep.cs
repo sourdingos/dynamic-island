@@ -243,10 +243,10 @@ public partial class MainWindow
             await Task.WhenAll(chosen.Select(async p =>
             {
                 // each on a thread of its own: it waits for answers, and the pool's threads are needed elsewhere
-                var (how, end) = await Task.Factory.StartNew(() =>
+                var (how, end) = await Task.Factory.StartNew<(SweepCloser.Gone?, SweepCloser.End)>(() =>
                 {
 #if DEBUG
-                    if (_sweepTold != null) { Thread.Sleep(120); return ((SweepCloser.Gone?)null, p.Name.EndsWith('?') && !force ? SweepCloser.End.Asks : SweepCloser.End.Closed); }
+                    if (_sweepTold != null) { Thread.Sleep(120); return (null, p.Name.EndsWith('?') && !force ? SweepCloser.End.Asks : SweepCloser.End.Closed); }
 #endif
                     if (SweepPretends) { Thread.Sleep(400 + p.Procs.Count * 40); return (null, SweepCloser.End.Closed); }
                     var gone = SweepCloser.Remember(p);

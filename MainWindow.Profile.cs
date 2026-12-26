@@ -51,7 +51,7 @@ public partial class MainWindow
         _profileSays.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         _profileSays.Visibility = Visibility.Collapsed;
         ProfileHost.Children.Add(SettingsTile(L.T("ПРОФИЛЬ: ПЕРЕНОС НА ДРУГОЙ КОМПЬЮТЕР"),
-            SettingsHint(L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, время в программах, виджеты, темы, свои звуки и картинки.")),
+            SettingsHint(L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, время в программах, виджеты, темы, свои звуки и картинки, файлы с полки.")),
             password,
             SettingsHint(L.T("С паролем файл зашифрован, и в нём есть ключ Gemini. Без пароля ваши заметки прочтёт любой, у кого окажется файл. Забытый пароль не восстановить.")),
             _profileKeys, _profileSays, _profileInside, _profileLast));

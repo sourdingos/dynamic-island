@@ -44,7 +44,7 @@ public partial class App : Application
         }
 
         // (own) another profile waits to take its place: once the copy that was running has written its last, and before anything is read
-        if (!TestRun && GoneBefore(e.Args)) TakeProfile();
+        if (!TestRun && Profile.Waits && GoneBefore(e.Args)) TakeProfile();
 
         // test and picture runs are killed at will: they neither leave nor read the start markers
         if (!TestRun)

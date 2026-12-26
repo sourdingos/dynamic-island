@@ -68,7 +68,8 @@ public static partial class Profile
 
     // ================================================================ out
 
-    private static readonly Regex Left = new(@"\.tmp$|\.broken-|\.part$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    /// <summary>What isn't taken along: half-written files, broken ones put aside, a profile saved right there.</summary>
+    private static readonly Regex Left = new(@"\.tmp$|\.broken-|\.part$|\.atollprofile$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>Everything into this file. (What is in memory must have been saved before.)</summary>
     /// <param name="password">"": anybody can read it</param>
@@ -357,6 +358,9 @@ public static partial class Profile
     }
 
     // ================================================================ put in place, and back
+
+    /// <summary>Has anything been unpacked for the next start (or half unpacked)? Asked at every start.</summary>
+    public static bool Waits => Directory.Exists(Path.Combine(Uninstaller.LocalDataFolder, "incoming"));
 
     /// <summary>
     /// At the start, before anything is read: what waits takes its place; what was there goes to <see cref="Places.Before"/>. All of it or nothing:

@@ -45,7 +45,7 @@ public partial class MainWindow
         try
         {
             ((App)Application.Current).ReleaseSingleInstance();   // let the new copy start right away
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, $"--restart --after {Environment.ProcessId}") { UseShellExecute = false });
             Close();
         }
         catch (Exception ex) { ShowToast("", L.T("Не получилось"), ex.Message); }
