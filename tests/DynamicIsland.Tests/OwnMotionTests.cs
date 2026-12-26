@@ -67,7 +67,7 @@ public class OwnMotionTests
     {
         var s = new Settings { OwnVersion = 7, FastAnimations = true, ExpandOnHover = true };
         s.BringOwn();
-        Assert.Equal((130, 9, true), (s.AnimationSpeed, s.OwnVersion, s.ExpandOnHover));   // what was chosen in 6 and 7 stays
+        Assert.Equal((130, Settings.CurrentOwn, true), (s.AnimationSpeed, s.OwnVersion, s.ExpandOnHover));   // what was chosen in 6 and 7 stays
         s.AnimationSpeed = 100;
         s.BringOwn();
         Assert.Equal(100, s.AnimationSpeed);   // once only
