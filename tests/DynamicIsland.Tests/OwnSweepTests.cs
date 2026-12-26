@@ -50,6 +50,15 @@ public class OwnSweepTests
         Assert.Equal(4, One(all, "windowsterminal").Procs.Count);
         Assert.DoesNotContain(all, p => p.Exe is "node" or "pwsh");
         Assert.Equal(Stay.Open, WhyStays(One(all, "windowsterminal"), R("back")));
+
+        // a console started from the Start menu is shown by the terminal too, though it is no child of it: neither is its host
+        all = All([P(30, Explorer, term), P(34, Explorer, Win + @"\System32\cmd.exe", console: true), P(35, 34, @"C:\Program Files\nodejs\node.exe", console: true),
+            P(36, 3, @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.21_x64__8wekyb3d8bbwe\OpenConsole.exe")], W(30));
+        Assert.Equal(4, One(all, "windowsterminal").Procs.Count);
+        Assert.DoesNotContain(all, p => p.Exe is "node" or "cmd" or "openconsole");
+        // no terminal is open: a host alone isn't spoken of, its end would be the end of what runs in it
+        all = All([P(36, 3, @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.21_x64__8wekyb3d8bbwe\OpenConsole.exe")]);
+        Assert.Equal(Stay.Windows, WhyStays(One(all, "openconsole"), R()));
     }
 
     [Fact]
@@ -113,9 +122,19 @@ public class OwnSweepTests
         Assert.Equal(Stay.Goes, WhyStays(One(all, "notepad"), R()));
         Assert.Equal(Stay.Admin, WhyStays(One(all, "tool"), R()));
         Assert.DoesNotContain(all, p => p.Path.Length == 0);
-        Assert.False(Shown(Stay.Windows));
-        Assert.False(Shown(Stay.Own));
-        Assert.True(Shown(Stay.Admin));
+        Sweep.Program As(Stay why, double mb, bool open = false)
+        {
+            var p = new Sweep.Program { Key = "x", Root = P(1, 0, Telegram, mb), Why = why };
+            p.Procs.Add(p.Root);
+            if (open) p.Windows.Add(W(1));
+            return p;
+        }
+        Assert.False(Shown(As(Stay.Windows, 500)));
+        Assert.False(Shown(As(Stay.Own, 500)));
+        Assert.True(Shown(As(Stay.Admin, 500)));
+        Assert.True(Shown(As(Stay.Admin, 1, open: true)));
+        Assert.False(Shown(As(Stay.Admin, 1)));   // a trifle that can't be closed: not worth a row
+        Assert.True(Shown(As(Stay.Goes, 1)));
     }
 
     [Fact]

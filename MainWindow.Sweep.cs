@@ -101,7 +101,7 @@ public partial class MainWindow
     private static List<Sweep.Program> Judge(List<Sweep.Program> all, Sweep.Rules rules)
     {
         foreach (var p in all) p.Why = Sweep.WhyStays(p, rules);
-        return all.FindAll(p => Sweep.Shown(p.Why));
+        return all.FindAll(Sweep.Shown);
     }
 
     private void CountSweepLoad(List<Sweep.Program> found)

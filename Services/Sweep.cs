@@ -97,15 +97,20 @@ public static class Sweep
         var seen = windows.Where(w => !w.Folder).Select(w => w.Process).ToHashSet();
         var seenFiles = seen.Select(id => byId.GetValueOrDefault(id)?.Path ?? "").Where(p => p.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rootOf = new Dictionary<int, Proc>(all.Count);
+        // Windows Terminal, which can show the window of a console that somebody else has started: those aren't its children
+        var terminal = all.FirstOrDefault(p => seen.Contains(p.Id) && ForegroundApp.KeyOf(p.Path) == "windowsterminal");
 
         Proc Root(Proc p, int deep = 0)
         {
             if (rootOf.TryGetValue(p.Id, out var known)) return known;
-            var root = p;
+            var root = InTerminal(p) ? terminal! : p;
             // (a number is given again to another process: a parent younger than its child is none)
             if (deep < 40 && p.Parent != p.Id && byId.TryGetValue(p.Parent, out var parent) && parent.Started <= p.Started && Joins(p, parent)) root = Root(parent, deep + 1);
             return rootOf[p.Id] = root;
         }
+
+        bool InTerminal(Proc p) => terminal != null && !seen.Contains(p.Id) && (ForegroundApp.KeyOf(p.Path) == "openconsole"
+            || p.Console && InWindows(p.Path) && byId.TryGetValue(p.Parent, out var by) && ForegroundApp.KeyOf(by.Path) == "explorer");
 
         bool Joins(Proc p, Proc parent)
         {
@@ -116,7 +121,7 @@ public static class Sweep
             if (parent.Id == self) return InFolderOf(p.Path, parent.Path);
             if (Shell.Contains(ForegroundApp.KeyOf(parent.Path)) || seen.Contains(p.Id)) return false;
             // a program of Windows' own that nobody sees (a script's console) has no parts: what it runs is a program by itself
-            if (InWindows(parent.Path) && !seenFiles.Contains(parent.Path)) return false;
+            if (InWindows(parent.Path) && !seenFiles.Contains(parent.Path) && !InTerminal(parent)) return false;
             return InFolderOf(p.Path, parent.Path) || p.Console || InWindows(p.Path);
         }
 
@@ -202,7 +207,8 @@ public static class Sweep
         if (p.Procs.Any(x => x.Id == r.Self)) return Stay.Own;
         if (!p.Folders)
         {
-            if (Shell.Contains(p.Exe) && (InWindows(p.Path) || WindowsParts.IsMatch(p.Path)) || InWindows(p.Path) && !p.Open || WindowsParts.IsMatch(p.Path) || p.Procs.Any(x => x.Critical)) return Stay.Windows;
+            // (a console's host ended by itself would take along what runs in it)
+            if (p.Exe is "openconsole" || Shell.Contains(p.Exe) && (InWindows(p.Path) || WindowsParts.IsMatch(p.Path)) || InWindows(p.Path) && !p.Open || WindowsParts.IsMatch(p.Path) || p.Procs.Any(x => x.Critical)) return Stay.Windows;
             if (!p.Root.MayEnd || p.Procs.All(x => !x.MayEnd)) return Stay.Admin;
         }
         if (Listed(r.Never, p)) return Stay.Never;
@@ -220,6 +226,9 @@ public static class Sweep
         return Stay.Goes;
     }
 
-    /// <summary>What the user is shown: what goes, and what stays by a rule he can change. Windows' own parts and this program aren't talked of.</summary>
-    public static bool Shown(Stay why) => why is not (Stay.Own or Stay.Windows);
+    /// <summary>
+    /// What the user is shown: what goes, and what stays by a rule he can change. Windows' own parts and this program aren't talked of,
+    /// nor is a trifle that couldn't be closed anyway.
+    /// </summary>
+    public static bool Shown(Program p) => p.Why is not (Stay.Own or Stay.Windows) && (p.Why is not (Stay.Admin or Stay.Guard) || p.Open || p.Bytes >= 30L << 20);
 }

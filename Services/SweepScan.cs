@@ -27,7 +27,7 @@ public static class SweepScan
             (p.Name, p.Company) = p.Folders ? (L.T("Папки в Проводнике"), "") : Names.GetOrAdd(p.Path, NameOf);
             p.Why = Sweep.WhyStays(p, rules);
         }
-        return programs.FindAll(p => Sweep.Shown(p.Why));
+        return programs.FindAll(Sweep.Shown);
     }
 
     private static (string, string) NameOf(string path)
