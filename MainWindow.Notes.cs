@@ -33,6 +33,7 @@ public partial class MainWindow
         public RichText Kept = RichText.Empty, Before = RichText.Empty;
         /// <summary>The reminder chosen for a new one: made as it is saved.</summary>
         public Reminder? Remind;
+        public StartReminder? RemindStart;
         public Action ShowTools = () => { };
     }
 
@@ -69,7 +70,7 @@ public partial class MainWindow
             NoteSearchHost.Children.Add(AtelierPlaceholder(search, L.T("Поиск по заметкам")));
         }
         var w = _noteNew;
-        var shown = $"{w.Note.Pinned}|{w.Note.Color}|{_noteAsking == w.Note}|{w.Remind?.When.Ticks}|{w.Remind?.Repeat}";
+        var shown = $"{w.Note.Pinned}|{w.Note.Color}|{_noteAsking == w.Note}|{w.Remind?.When.Ticks}|{w.Remind?.Repeat}|{w.RemindStart?.Id}";
         if (shown == _noteNewShown) return;
         _noteNewShown = shown;
         bool typing = w.Box.IsKeyboardFocusWithin;
@@ -91,9 +92,15 @@ public partial class MainWindow
             _settings.Reminders.Add(r);
             _settings.Save();
         }
+        else if (w.RemindStart is { } s)
+        {
+            (s.Note, s.Title) = (n.Id, NoteTitle(n.Text));
+            _settings.StartReminders.Add(s);
+            _settings.Save();
+        }
         else OfferReminder(n);
         NotesStore.Save();
-        (w.Note, w.Remind, w.Kept) = (new Note(), null, RichText.Empty);
+        (w.Note, w.Remind, w.RemindStart, w.Kept) = (new Note(), null, null, RichText.Empty);
         w.Under.Children.Clear();
         w.Box.Value = RichText.Empty;
         w.ShowTools();
@@ -219,7 +226,7 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- deleted, and back
 
-    private (Note Note, int At, int Row, List<Reminder> Reminders)? _noteGone;
+    private (Note Note, int At, int Row, List<Reminder> Reminders, List<StartReminder> Starts)? _noteGone;
     private DispatcherTimer? _noteGoneTimer;
 
     private void DeleteNote(Note n)
@@ -229,11 +236,12 @@ public partial class MainWindow
         if (at < 0) return;
         int row = NotesList.Children.OfType<Border>().ToList().FindIndex(b => b.IsMouseOver);
         var reminders = _settings.Reminders.Where(r => r.Note == n.Id).ToList();
+        var starts = _settings.StartReminders.Where(s => s.Note == n.Id).ToList();
         NotesStore.Notes.RemoveAt(at);
         _openNotes.Remove(n);
         ForgetNoteReminder(n);
         NotesStore.Save();
-        _noteGone = (n, at, Math.Max(0, row), reminders);
+        _noteGone = (n, at, Math.Max(0, row), reminders, starts);
         _noteGoneTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(8), DispatcherPriority.Background, (_, _) => { _noteGoneTimer!.Stop(); if (_noteGone == null) return; _noteGone = null; if (NotesPage.IsVisible) RenderNotes(); }, Dispatcher);
         _noteGoneTimer.Stop();
         _noteGoneTimer.Start();
@@ -246,7 +254,7 @@ public partial class MainWindow
         _noteGone = null;
         NotesStore.Notes.Insert(Math.Min(gone.At, NotesStore.Notes.Count), gone.Note);
         NotesStore.Save();
-        if (gone.Reminders.Count > 0) { _settings.Reminders.AddRange(gone.Reminders); _settings.Save(); }
+        if (gone.Reminders.Count + gone.Starts.Count > 0) { _settings.Reminders.AddRange(gone.Reminders); _settings.StartReminders.AddRange(gone.Starts); _settings.Save(); }
         RenderNotes();
     }
 
@@ -360,7 +368,7 @@ public partial class MainWindow
         if (w.Kept.Same(w.Before)) return;
         n.Rich = NoteText.Trimmed(w.Kept);
         NotesStore.Save();
-        if (ReminderOf(n) == null) OfferReminder(n);
+        if (ReminderOf(n) == null && StartReminderOf(n) == null) OfferReminder(n);
     }
 
     /// <summary>Under the text: what its lines are, how its letters look, a link, a day, a colour; at the right the button that ends it.</summary>

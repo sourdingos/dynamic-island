@@ -1,0 +1,405 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace DynamicIsland.Services;
+
+/// <summary>
+/// Own: everything the user has here as one file, for another computer: all settings, notes, to-dos with their history and pictures, reminders,
+/// games, manga, covers, looks, his own sounds and pictures. A zip; with a password it is sealed (<see cref="SealedFile"/>) and then holds the
+/// Gemini key too. Not in it: sign-ins on sites (Windows encrypts them for this computer alone).
+/// Loading: it is unpacked beside, looked through, paths of the old computer's folders are turned into this one's; the program starts anew and,
+/// before it reads anything, puts it in place of what was there. That is kept, for the way back.
+/// </summary>
+public static partial class Profile
+{
+    public const string Extension = ".atollprofile";
+    private const int FormatNow = 1;
+    private const long MostBytes = 4L << 30;
+
+    /// <summary>What the user is told.</summary>
+    public sealed class Trouble(string say) : Exception(say);
+
+    /// <summary>What a profile says of itself.</summary>
+    public sealed class About
+    {
+        public int Format { get; set; } = FormatNow;
+        public string Version { get; set; } = "";
+        public int Own { get; set; }
+        public DateTime Made { get; set; }
+        public string Computer { get; set; } = "";
+        public bool Autostart { get; set; }
+        /// <summary>Where the old computer had its folders: "user" → C:\Users\Аня.</summary>
+        public Dictionary<string, string> Folders { get; set; } = [];
+        /// <summary>The user's own sounds and pictures, which lay anywhere: their path there → their name in the profile.</summary>
+        public Dictionary<string, string> Brought { get; set; } = [];
+        public bool Key { get; set; }
+        public Dictionary<string, int> Counts { get; set; } = [];
+    }
+
+    /// <summary>Where things lie on a computer.</summary>
+    public sealed record Places(string Roaming, string Local, IReadOnlyDictionary<string, string> Folders)
+    {
+        public string Incoming => Path.Combine(Local, "incoming");
+        public string Before => Path.Combine(Local, "before");
+        public string Note => Path.Combine(Local, "swapped.json");
+
+        public static Places Here()
+        {
+            var folders = new Dictionary<string, string>();
+            void Add(string name, string path) { if (path.Length > 3) folders[name] = path.TrimEnd('\\'); }
+            foreach (var (name, f) in new[]
+            {
+                ("user", Environment.SpecialFolder.UserProfile), ("roaming", Environment.SpecialFolder.ApplicationData), ("local", Environment.SpecialFolder.LocalApplicationData), ("desktop", Environment.SpecialFolder.DesktopDirectory),
+                ("documents", Environment.SpecialFolder.MyDocuments), ("pictures", Environment.SpecialFolder.MyPictures), ("music", Environment.SpecialFolder.MyMusic), ("videos", Environment.SpecialFolder.MyVideos),
+                ("programs", Environment.SpecialFolder.ProgramFiles), ("programs86", Environment.SpecialFolder.ProgramFilesX86), ("programdata", Environment.SpecialFolder.CommonApplicationData), ("windows", Environment.SpecialFolder.Windows),
+            }) Add(name, Environment.GetFolderPath(f));
+            Add("downloads", DownloadWatcher.DownloadsFolder());
+            return new(Uninstaller.AppDataFolder, Uninstaller.LocalDataFolder, folders);
+        }
+    }
+
+    // ================================================================ out
+
+    private static readonly Regex Left = new(@"\.tmp$|\.broken-|\.part$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Everything into this file. (What is in memory must have been saved before.)</summary>
+    /// <param name="password">"": anybody can read it</param>
+    /// <param name="key">the Gemini key: only behind a password</param>
+    public static About Save(string file, string password, string key, bool autostart, string version, Places from, Action<long>? done = null)
+    {
+        var settingsFile = Path.Combine(from.Roaming, "settings.json");
+        var settings = JsonNode.Parse(File.ReadAllText(settingsFile)) as JsonObject ?? throw new Trouble(L.T("Файл настроек не прочитать"));
+        settings.Remove("GeminiVoiceApiKeySealed");   // sealed for this Windows user: nobody else can open it
+        var about = new About
+        {
+            Version = version, Own = settings["OwnVersion"]?.GetValue<int>() ?? 0, Made = DateTime.Now, Computer = Environment.MachineName, Autostart = autostart, Folders = new(from.Folders), Key = password.Length > 0 && key.Length > 0,
+        };
+        long bytes = 0;
+        var part = file + ".part";
+        try
+        {
+            using (var disk = File.Create(part))
+            using (var closed = password.Length > 0 ? SealedFile.Write(disk, password) : null)
+            using (var zip = new ZipArchive(closed ?? (Stream)disk, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                void Text(string name, string text) { using var w = new StreamWriter(zip.CreateEntry(name).Open()); w.Write(text); }
+                void Copy(string path, string name)
+                {
+                    try
+                    {
+                        using var read = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        // pictures are packed already
+                        var entry = zip.CreateEntry(name, Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp" or ".mp3" ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
+                        entry.LastWriteTime = File.GetLastWriteTime(path) is { Year: >= 1980 and < 2107 } t ? t : DateTime.Now;
+                        using var write = entry.Open();
+                        read.CopyTo(write);
+                        done?.Invoke(bytes += read.Length);
+                    }
+                    catch (FileNotFoundException) { /* gone this very moment */ }
+                }
+                foreach (var path in Files(from.Roaming))
+                {
+                    var name = Path.GetRelativePath(from.Roaming, path);
+                    if (Left.IsMatch(name) || name.Equals("settings.json", StringComparison.OrdinalIgnoreCase)) continue;
+                    Copy(path, "roaming/" + name.Replace('\\', '/'));
+                }
+                var covers = Path.Combine(from.Local, "covers");
+                foreach (var path in Files(covers)) if (!Left.IsMatch(path)) Copy(path, "covers/" + Path.GetRelativePath(covers, path).Replace('\\', '/'));
+                // sounds and pictures of his own that lie elsewhere
+                foreach (var path in OwnFiles(settings).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (path.StartsWith(from.Roaming + "\\", StringComparison.OrdinalIgnoreCase) || !File.Exists(path) || new FileInfo(path).Length > 200 << 20) continue;
+                    var name = $"{about.Brought.Count + 1:00}-{Path.GetFileName(path)}";
+                    Copy(path, "brought/" + name);
+                    about.Brought[path] = name;
+                }
+                Text("settings.json", settings.ToJsonString());
+                if (about.Key) Text("key.txt", key);
+                about.Counts = Count(settings, from);
+                Text("profile.json", JsonSerializer.Serialize(about));
+            }
+            File.Move(part, file, overwrite: true);
+            return about;
+        }
+        catch { try { File.Delete(part); } catch (IOException) { } throw; }
+    }
+
+    private static IEnumerable<string> Files(string folder) => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
+
+    /// <summary>Files the settings speak of that are the user's own and small: sounds, widgets' pictures, the photo widget's one photo.</summary>
+    private static IEnumerable<string> OwnFiles(JsonObject settings)
+    {
+        foreach (var name in new[] { "SoundOf", "WidgetPictureOf" })
+            if (settings[name] is JsonObject all) foreach (var (_, v) in all) if (Said(v) is { } s && IsPath(s)) yield return s;
+        if (Said(settings["PhotoFile"]) is { } photo && IsPath(photo)) yield return photo;
+    }
+
+    private static string? Said(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+    private static bool IsPath(string s) => s.Length > 3 && char.IsAsciiLetter(s[0]) && s[1] == ':' && s[2] is '\\' or '/';
+
+    private static Dictionary<string, int> Count(JsonObject settings, Places from)
+    {
+        int In(string file) { try { return JsonNode.Parse(File.ReadAllText(Path.Combine(from.Roaming, file))) is JsonArray a ? a.Count : 0; } catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return 0; } }
+        int Of(string name) => settings[name] is JsonArray a ? a.Count : 0;
+        return new()
+        {
+            ["notes"] = In("notes.json"), ["todos"] = Of("WidgetTodos"), ["done"] = In("todo-history.json"), ["reminders"] = Of("Reminders") + Of("StartReminders"), ["games"] = In("games.json"), ["manga"] = In("manga.json"),
+            ["pictures"] = Files(Path.Combine(from.Roaming, "pictures")).Count(), ["covers"] = Files(Path.Combine(from.Local, "covers")).Count(),
+        };
+    }
+
+    /// <summary>"12 заметок, 40 дел в истории…": what there is of it.</summary>
+    public static string Words(About a)
+    {
+        string[] all =
+        [
+            .. new (string Key, string Say)[] { ("notes", L.T("заметок: {0}")), ("todos", L.T("дел: {0}")), ("done", L.T("дел в истории: {0}")), ("reminders", L.T("напоминаний: {0}")), ("games", L.T("игр: {0}")), ("manga", L.T("тайтлов: {0}")), ("pictures", L.T("снимков: {0}")), ("covers", L.T("обложек: {0}")) }
+                .Where(c => a.Counts.GetValueOrDefault(c.Key) > 0).Select(c => string.Format(c.Say, a.Counts[c.Key])),
+        ];
+        return L.T("все настройки") + (all.Length > 0 ? ", " + string.Join(", ", all) : "");
+    }
+
+    // ================================================================ in: looked at
+
+    /// <summary>A profile opened to be looked at, and taken in from.</summary>
+    public sealed class Opened(About about, ZipArchive zip, string? temp) : IDisposable
+    {
+        public About About { get; } = about;
+        internal ZipArchive Zip { get; } = zip;
+        public void Dispose()
+        {
+            Zip.Dispose();
+            if (temp != null) try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("profile: " + ex.Message); }
+        }
+    }
+
+    public static Opened Open(string file, string password, Places here)
+    {
+        string? temp = null;
+        try
+        {
+            if (SealedFile.IsSealed(file))
+            {
+                if (password.Length == 0) throw new Trouble(L.T("Файл закрыт паролем: введите его"));
+                Directory.CreateDirectory(here.Local);
+                temp = Path.Combine(here.Local, "profile-" + Guid.NewGuid().ToString("N") + ".tmp");
+                using var from = File.OpenRead(file);
+                using var into = File.Create(temp);
+                SealedFile.Open(from, password, into);
+            }
+            var zip = ZipFile.OpenRead(temp ?? file);
+            try
+            {
+                var about = zip.GetEntry("profile.json") is { Length: < 10 << 20 } e && zip.GetEntry("settings.json") != null ? JsonSerializer.Deserialize<About>(Text(e)) : null;
+                if (about == null) throw new Trouble(L.T("Это не профиль острова"));
+                if (about.Format > FormatNow || about.Own > Settings.CurrentOwn) throw new Trouble(L.F("Профиль сделан более новой версией острова ({0}): сначала обновите программу здесь", about.Version));
+                if (zip.Entries.Sum(x => x.Length) > MostBytes) throw new Trouble(L.T("Файл слишком большой"));
+                return new(about, zip, temp);
+            }
+            catch { zip.Dispose(); throw; }
+        }
+        catch (Exception ex)
+        {
+            if (temp != null) try { File.Delete(temp); } catch (IOException) { }
+            throw ex switch
+            {
+                Trouble => ex,
+                SealedFile.WrongPassword => new Trouble(L.T("Пароль не подходит")),
+                SealedFile.Damaged or InvalidDataException or JsonException => new Trouble(L.T("Файл повреждён или это не профиль острова")),
+                IOException or UnauthorizedAccessException => new Trouble(L.T("Файл не прочитать") + ": " + ex.Message),
+                _ => ex,
+            };
+        }
+    }
+
+    private static string Text(ZipArchiveEntry e) { using var r = new StreamReader(e.Open()); return r.ReadToEnd(); }
+
+    // ================================================================ in: unpacked
+
+    /// <summary>What was put in place of what, and what of it isn't on this computer.</summary>
+    public sealed class Swapped
+    {
+        /// <summary>"loaded", or "back".</summary>
+        public string Kind { get; set; } = "loaded";
+        public DateTime When { get; set; }
+        public About About { get; set; } = new();
+        public List<string> Missing { get; set; } = [];
+        /// <summary>Was it started with Windows before? (for the way back)</summary>
+        public bool AutostartWas { get; set; }
+        /// <summary>The user has been told.</summary>
+        public bool Told { get; set; }
+    }
+
+    /// <summary>Unpacked beside what is there, for this computer. It takes its place at the next start (<see cref="SwapIfWaiting"/>).</summary>
+    /// <param name="seal">makes of the Gemini key what this computer keeps of it</param>
+    public static Swapped Prepare(Opened profile, Places here, Func<string, string> seal, bool autostartHere)
+    {
+        var (about, zip) = (profile.About, profile.Zip);
+        Drop(here.Incoming);
+        Directory.CreateDirectory(Path.Combine(here.Incoming, "roaming"));
+        Directory.CreateDirectory(Path.Combine(here.Incoming, "covers"));
+        var turn = Turn(about.Folders, here.Folders);
+        foreach (var e in zip.Entries)
+        {
+            var name = e.FullName.Replace('\\', '/');
+            string? to = name.StartsWith("roaming/", StringComparison.Ordinal) ? Inside(Path.Combine(here.Incoming, "roaming"), name["roaming/".Length..])
+                : name.StartsWith("covers/", StringComparison.Ordinal) ? Inside(Path.Combine(here.Incoming, "covers"), name["covers/".Length..])
+                : name.StartsWith("brought/", StringComparison.Ordinal) ? Inside(Path.Combine(here.Incoming, "roaming", "brought"), name["brought/".Length..]) : null;
+            if (to == null || name.EndsWith('/')) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            e.ExtractToFile(to, overwrite: true);
+        }
+
+        var missing = new List<string>();
+        // the user's own files lie among ours now
+        var own = about.Brought.ToDictionary(b => b.Key, b => Path.Combine(here.Roaming, "brought", b.Value), StringComparer.OrdinalIgnoreCase);
+        var settings = JsonNode.Parse(Text(zip.GetEntry("settings.json")!)) as JsonObject ?? throw new Trouble(L.T("Файл повреждён или это не профиль острова"));
+        settings = (JsonObject)Turned(settings, s => own.TryGetValue(s, out var here_) ? here_ : turn(s))!;
+        settings["SignedInSeen"] = null;    // this computer has been switched on some time ago: that is no new start
+        if (about.Key && zip.GetEntry("key.txt") is { } key) settings["GeminiVoiceApiKeySealed"] = seal(Text(key));
+        var text = settings.ToJsonString();
+        var read = JsonSerializer.Deserialize<Settings>(text) ?? throw new Trouble(L.T("Файл повреждён или это не профиль острова"));   // it can be read, or nothing is changed
+        File.WriteAllText(Path.Combine(here.Incoming, "roaming", "settings.json"), text);
+        foreach (var path in read.DockApps.Concat(read.FolderApps).Concat(read.Parts.All.Where(p => p.Id.StartsWith("open:", StringComparison.Ordinal)).Select(p => p.Id[5..])).Append(read.MusicFolder).Append(read.PhotoFolder)) Miss(path);
+
+        foreach (var file in new[] { "games.json", "manga.json" })
+        {
+            var at = Path.Combine(here.Incoming, "roaming", file);
+            if (!File.Exists(at) || JsonNode.Parse(File.ReadAllText(at)) is not { } all) continue;
+            all = Turned(all, turn)!;
+            File.WriteAllText(at, all.ToJsonString());
+            if (file == "games.json" && all is JsonArray games)
+                foreach (var g in games.OfType<JsonObject>())
+                    if (Said(g["Folder"]) is { Length: > 0 } folder ? !Directory.Exists(folder) : Said(g["Exe"]) is { Length: > 0 } exe && !File.Exists(exe)) missing.Add(Said(g["Name"]) ?? "");
+        }
+
+        var made = new Swapped { Kind = "loaded", When = DateTime.Now, About = about, Missing = [.. missing.Where(m => m.Length > 0).Distinct()], AutostartWas = autostartHere };
+        File.WriteAllText(Path.Combine(here.Incoming, "ready.json"), JsonSerializer.Serialize(made));   // the last thing: without it nothing is swapped
+        return made;
+
+        void Miss(string path) { if (IsPath(path) && !File.Exists(path) && !Directory.Exists(path)) missing.Add(Path.GetFileNameWithoutExtension(path.TrimEnd('\\'))); }
+    }
+
+    /// <summary>A name out of the file as a place inside this folder; null: it would lead out of it.</summary>
+    private static string? Inside(string folder, string name)
+    {
+        if (name.Length == 0 || name.Contains(':') || name.StartsWith('/') || name.Split('/').Any(p => p is ".." or "." || p.Trim().Length == 0 && p.Length > 0)) return null;
+        var full = Path.GetFullPath(Path.Combine(folder, name.Replace('/', '\\')));
+        return full.StartsWith(Path.GetFullPath(folder) + "\\", StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+
+    /// <summary>Paths in the old computer's folders → in this one's, the deepest folder first (Documents may lie outside the user's own).</summary>
+    private static Func<string, string> Turn(Dictionary<string, string> then, IReadOnlyDictionary<string, string> now)
+    {
+        var pairs = then.Where(t => t.Value.Length > 3 && now.ContainsKey(t.Key)).Select(t => (From: t.Value.TrimEnd('\\'), To: now[t.Key])).OrderByDescending(p => p.From.Length).ToList();
+        return s =>
+        {
+            int at = s.StartsWith("open:", StringComparison.Ordinal) ? 5 : 0;
+            if (!IsPath(s[at..])) return s;
+            foreach (var (from, to) in pairs)
+                if (s.AsSpan(at).StartsWith(from, StringComparison.OrdinalIgnoreCase) && (s.Length == at + from.Length || s[at + from.Length] is '\\' or '/')) return s[..at] + to + s[(at + from.Length)..];
+            return s;
+        };
+    }
+
+    /// <summary>What the user has written himself is left alone.</summary>
+    private static readonly HashSet<string> Words_ = ["Text", "Title", "Note", "Name"];
+
+    private static JsonNode? Turned(JsonNode? n, Func<string, string> turn)
+    {
+        switch (n)
+        {
+            case JsonObject o:
+            {
+                var made = new JsonObject();
+                foreach (var (key, v) in o) made[turn(key)] = Words_.Contains(key) ? v?.DeepClone() : Turned(v, turn);
+                return made;
+            }
+            case JsonArray a: return new JsonArray([.. a.Select(x => Turned(x, turn))]);
+            case JsonValue v when v.TryGetValue(out string? s): return JsonValue.Create(turn(s));
+            default: return n?.DeepClone();
+        }
+    }
+
+    // ================================================================ put in place, and back
+
+    /// <summary>
+    /// At the start, before anything is read: what waits takes its place; what was there goes to <see cref="Places.Before"/>. All of it or nothing:
+    /// if one step fails, those done are undone. Returns what was done (null: nothing waited).
+    /// </summary>
+    public static Swapped? SwapIfWaiting(Places here)
+    {
+        var ready = Path.Combine(here.Incoming, "ready.json");
+        if (!File.Exists(ready)) { if (Directory.Exists(here.Incoming)) Drop(here.Incoming); return null; }   // half unpacked: the program was closed meanwhile
+        var done = new Stack<(string From, string To)>();
+        void Move(string from, string to) { if (!Directory.Exists(from)) return; MoveFolder(from, to); done.Push((from, to)); }
+        try
+        {
+            var what = JsonSerializer.Deserialize<Swapped>(File.ReadAllText(ready)) ?? throw new JsonException();
+            Drop(here.Before);
+            Directory.CreateDirectory(here.Before);
+            Move(here.Roaming, Path.Combine(here.Before, "roaming"));
+            Move(Path.Combine(here.Local, "covers"), Path.Combine(here.Before, "covers"));
+            Move(Path.Combine(here.Incoming, "roaming"), here.Roaming);
+            Move(Path.Combine(here.Incoming, "covers"), Path.Combine(here.Local, "covers"));
+            File.WriteAllText(here.Note, JsonSerializer.Serialize(what));
+            Drop(here.Incoming);
+            Log.Write("profile: " + what.Kind);
+            return what;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Log.Write("profile: not put in place, all as it was: " + ex.GetType().Name + ": " + ex.Message);
+            while (done.TryPop(out var m))
+                try { MoveFolder(m.To, m.From); } catch (Exception back) when (back is IOException or UnauthorizedAccessException) { Log.Write("profile: back: " + back.Message); }
+            try { File.Move(ready, Path.Combine(here.Incoming, "failed.json"), overwrite: true); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { Log.Write("profile: " + again.Message); }
+            return null;
+        }
+    }
+
+    /// <summary>What was swapped last, if the way back is there.</summary>
+    public static Swapped? Last(Places here)
+    {
+        try { return File.Exists(here.Note) && Directory.Exists(Path.Combine(here.Before, "roaming")) ? JsonSerializer.Deserialize<Swapped>(File.ReadAllText(here.Note)) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    public static void Told(Places here, Swapped what)
+    {
+        what.Told = true;
+        try { File.WriteAllText(here.Note, JsonSerializer.Serialize(what)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("profile: " + ex.Message); }
+    }
+
+    /// <summary>What was there before is made ready to come back at the next start (and what is there now to be had back then).</summary>
+    public static void PrepareBack(Places here, Swapped last, bool autostartHere)
+    {
+        Drop(here.Incoming);
+        MoveFolder(here.Before, here.Incoming);
+        var back = new Swapped { Kind = last.Kind == "back" ? "loaded" : "back", When = DateTime.Now, About = new() { Autostart = last.AutostartWas, Computer = last.About.Computer, Made = last.About.Made, Version = last.About.Version, Counts = last.About.Counts }, AutostartWas = autostartHere };
+        File.WriteAllText(Path.Combine(here.Incoming, "ready.json"), JsonSerializer.Serialize(back));
+    }
+
+    private static void Drop(string folder)
+    {
+        if (!Directory.Exists(folder)) return;
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>On one disk it is one stroke; onto another, a copy and then the end of the first.</summary>
+    private static void MoveFolder(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        if (string.Equals(Path.GetPathRoot(from), Path.GetPathRoot(to), StringComparison.OrdinalIgnoreCase)) { Directory.Move(from, to); return; }
+        foreach (var file in Files(from))
+        {
+            var there = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(there)!);
+            File.Copy(file, there, overwrite: true);
+        }
+        Directory.CreateDirectory(to);
+        Directory.Delete(from, recursive: true);
+    }
+}

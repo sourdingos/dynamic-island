@@ -1514,6 +1514,8 @@
                     </StackPanel>
                   </DockPanel>
                 </Border>
+                <!-- own: MainWindow.Profile.cs -->
+                <StackPanel x:Name="ProfileHost"/>
                 <!-- own: here, not among the actions, and by what it does rather than by what it hides -->
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>

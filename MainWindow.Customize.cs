@@ -527,6 +527,7 @@ public partial class MainWindow
         OpenHotkeyHost.Children.Add(SettingsHint(L.T("Работает, пока курсор на открытом острове или в нём печатают. В поле ввода Tab ведёт к следующему полю, Ctrl+Tab листает и оттуда.")));
         BuildQuietKeys();
         SweepHost.Children.Add(SweepTile());
+        BuildProfileTile();
         HoverDelayHost.Children.Add(SettingsSlider(L.T("Задержка раскрытия при наведении"), 0, 800, 50, () => _settings.HoverDelay, v => _settings.HoverDelay = v, v => L.F("{0} мс", v)));
 
         // Notifications: the sound

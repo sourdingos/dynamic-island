@@ -22,6 +22,7 @@ public partial class MainWindow
         if (_pauseWatching || _hwnd == IntPtr.Zero) return;
         _pauseWatching = true;
         WidgetPause.WatchDisplay(_hwnd);
+        StartReminders.HearOfSleep(_hwnd);
         Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
         {
             _sessionLocked = e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect

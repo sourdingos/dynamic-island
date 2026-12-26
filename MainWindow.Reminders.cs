@@ -82,6 +82,11 @@ public partial class MainWindow
     private Button? _remindSave, _remindCancel, _remindDelete;
     /// <summary>The reminder being changed; null: a new one is written.</summary>
     private Reminder? _remindEditing;
+    /// <summary>Counted from the computer's start instead of at a time (MainWindow.StartReminders.cs): how, the one being changed, chosen by hand.</summary>
+    private StartEditor? _remindStart;
+    private StartReminder? _startEditing;
+    private bool _remindAtStart, _remindModeByHand;
+    private readonly List<Action> _remindModes = [];
     private readonly HashSet<DateTime> _busyDays = [];
 
     private void InitReminders()
@@ -94,6 +99,13 @@ public partial class MainWindow
         _remindTitle.TextChanged += (_, _) =>
         {
             _remindEmpty.Visibility = _remindTitle.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            // "проверить почту через 10 минут после включения": the other kind, as long as nothing was chosen by hand
+            if (!_remindModeByHand && _remindEditing == null && _startEditing == null)
+            {
+                var said = StartReminders.Parse(_remindTitle.Text);
+                if (said != null) { _remindStart!.Set(said); RemindMode(true); return; }
+                if (_remindAtStart) RemindMode(false);
+            }
             // a time in the words: the picker goes there by itself, until it is touched
             if (_remindWhen.ByHand || CalendarService.ParseWhen(_remindTitle.Text) is not { } when || when <= DateTime.Now) return;
             if (CalendarService.WithoutWhen(_remindTitle.Text) == _remindTitle.Text.Trim()) return;   // "купить 2 хлеба": a number, no time
@@ -111,14 +123,24 @@ public partial class MainWindow
         }
         _remindSave = Do("AccentPill", L.T("Напомнить"), SaveReminder);
         _remindCancel = Do("GhostPill", L.T("Отмена"), () => EditReminder(null));
-        _remindDelete = Do("DangerPill", L.T("Удалить"), () => { if (_remindEditing is { } r) DeleteReminder(r); EditReminder(null); });
+        _remindDelete = Do("DangerPill", L.T("Удалить"), () => { if (_remindEditing is { } r) DeleteReminder(r); if (_startEditing is { } s) DeleteStartReminder(s); EditReminder(null); });
+        _remindStart = MakeStartEditor(null);
+        var modes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var (text, start) in new[] { (L.T("В выбранное время"), false), (L.T("После включения или сна"), true) })
+        {
+            var (chip, light) = OnOffChip(text, () => { _remindModeByHand = true; RemindMode(start); });
+            _remindModes.Add(() => light(_remindAtStart == start));
+            modes.Children.Add(chip);
+        }
         var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var b in new[] { _remindSave, _remindDelete, _remindCancel }) { DockPanel.SetDock(b, Dock.Right); bottom.Children.Add(b); }
         bottom.Children.Add(_remindWhen.Says);
-        _remindWhen.Pick.Margin = new Thickness(0, 12, 0, 0);
+        _remindWhen.Pick.Margin = _remindStart.View.Margin = new Thickness(0, 12, 0, 0);
         ReminderHost.Children.Add(_remindHead);
         ReminderHost.Children.Add(new Grid { Margin = new Thickness(0, 9, 0, 0), Children = { _remindTitle, _remindEmpty } });
+        ReminderHost.Children.Add(modes);
         ReminderHost.Children.Add(_remindWhen.Pick);
+        ReminderHost.Children.Add(_remindStart.View);
         ReminderHost.Children.Add(bottom);
         IcsToggle.Click += (_, _) => { IcsRow.Visibility = IcsRow.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; Remeasure(); };
         EditReminder(null);
@@ -129,6 +151,10 @@ public partial class MainWindow
     {
         if (_remindWhen == null) return;
         _remindEditing = r;
+        _startEditing = null;
+        _remindModeByHand = false;
+        _remindStart!.Set(null);
+        RemindMode(false);
         _remindHead.Text = r == null ? L.T("Новое напоминание") : L.T("Изменить напоминание");
         _remindWhen.ByHand = true;   // the words set below don't move it
         _remindTitle.Text = r?.Title ?? "";
@@ -141,9 +167,55 @@ public partial class MainWindow
         if (r != null) { CalendarScroll.ScrollTo(0); _remindTitle.Focus(); _remindTitle.CaretIndex = _remindTitle.Text.Length; }
     }
 
+    /// <summary>The form asks for a time, or for how long after the computer's start.</summary>
+    private void RemindMode(bool start)
+    {
+        _remindAtStart = start;
+        _remindStart!.View.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
+        _remindWhen!.Pick.Visibility = start ? Visibility.Collapsed : Visibility.Visible;
+        _remindStart.Says = start ? _remindWhen.Says : null;
+        foreach (var show in _remindModes) show();
+        if (start) _remindStart.Show(); else _remindWhen.Show();
+        Remeasure();
+    }
+
+    /// <summary>The form for one that waits for the computer's start.</summary>
+    private void EditStartReminder(StartReminder s)
+    {
+        EditReminder(null);
+        _startEditing = s;
+        _remindModeByHand = true;
+        _remindHead.Text = L.T("Изменить напоминание");
+        _remindTitle.Text = s.Title;
+        _remindStart!.Set(s);
+        RemindMode(true);
+        _remindSave!.Content = L.T("Сохранить");
+        _remindCancel!.Visibility = _remindDelete!.Visibility = Visibility.Visible;
+        CalendarScroll.ScrollTo(0);
+        _remindTitle.Focus();
+        _remindTitle.CaretIndex = _remindTitle.Text.Length;
+    }
+
+    private void SaveStartReminder()
+    {
+        var title = _remindTitle.Text.Trim();
+        if (!_remindModeByHand && StartReminders.Parse(title) is { } said) title = said.Title;   // what was said about the time is said by the line below
+        if (title.Length == 0) title = L.T("Напоминание");
+        var s = _remindStart!.Made(title, _startEditing?.Note ?? "");
+        if (_startEditing is { } was && _settings.StartReminders.IndexOf(was) is >= 0 and var at) { s.Id = was.Id; _settings.StartReminders[at] = s; }
+        else _settings.StartReminders.Add(s);
+        _settings.Save();
+        Keyboard.ClearFocus();
+        EditReminder(null);
+        RenderCalendar();
+        _remindWhen!.Says.Text = L.F("Напомню: {0}", char.ToLower(StartReminders.Words(s)[0], Loc.Culture) + StartReminders.Words(s)[1..]);
+        _remindWhen.Says.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+    }
+
     private void SaveReminder()
     {
         if (_remindWhen == null) return;
+        if (_remindAtStart) { SaveStartReminder(); return; }
         var when = _remindWhen.Pick.When;
         // the time that stood in the words is said anyway: "позвонить завтра в 9" → "позвонить"
         var title = _remindTitle.Text.Trim();
@@ -265,7 +337,13 @@ public partial class MainWindow
 
         EventsList.Children.Clear();
         foreach (var e in events.Take(40)) EventsList.Children.Add(EventRow(e.Start, e.AllDay, e.Title, e.Link, e.Mine));
-        if (events.Count == 0)
+        if (_settings.StartReminders.Count > 0)
+        {
+            var called = new TextBlock { Style = (Style)FindResource("Caption"), Text = L.T("После включения и сна"), Margin = new Thickness(0, events.Count > 0 ? 9 : 0, 0, 5) };
+            EventsList.Children.Add(called);
+            foreach (var s in _settings.StartReminders) EventsList.Children.Add(StartRow(s));
+        }
+        else if (events.Count == 0)
             EventsList.Children.Add(new TextBlock { Text = L.T("Пока ничего. Напишите выше, о чём напомнить, и выберите время"), Style = (Style)FindResource("Muted"), TextWrapping = TextWrapping.Wrap });
         IcsStatus.Text = _calendar.Error != null
             ? L.T("Не удалось загрузить календарь: ") + _calendar.Error
@@ -324,7 +402,7 @@ public partial class MainWindow
         }
         var due = _settings.Reminders.Where(r => !r.Notified && r.When <= now).OrderBy(r => r.When).ToList();
         if (due.Count == 0) return;
-        var rung = due.Select(r => new Rung(r, r.Title, r.When, r.Note, r.Repeat.Length == 0)).ToList();
+        var rung = due.Select(r => new Rung(r, r.Title, r.When, r.Note, r.Repeat.Length == 0, r.Since)).ToList();
         foreach (var r in due)
         {
             if (Repeats.Next(r.First ?? r.When, r.Repeat, now) is { } next) { r.First ??= r.When; r.When = next; }
@@ -342,11 +420,11 @@ public partial class MainWindow
     }
 
     /// <summary>A reminder that has rung: what it said and when it was for (one that repeats has gone on to its next time).</summary>
-    private sealed record Rung(Reminder Of, string Title, DateTime When, string Note, bool Once)
+    private sealed record Rung(Reminder Of, string Title, DateTime When, string Note, bool Once, string Since = "")
     {
         /// <summary>Its time passed while the PC slept or Atoll was closed.</summary>
         public bool Late(DateTime now) => now - When > TimeSpan.FromMinutes(2);
-        public string Says(DateTime now) => !Late(now) ? L.F("Напоминание · {0:HH:mm}", When) : L.F("Пропущено · {0}", When.Date == now.Date ? When.ToString("HH:mm") : When.ToString("d MMM, HH:mm", Loc.Culture));
+        public string Says(DateTime now) => !Late(now) ? StartReminders.Said(Since) is { Length: > 0 } since ? L.F("Напоминание · {0}", since) : L.F("Напоминание · {0:HH:mm}", When) : L.F("Пропущено · {0}", When.Date == now.Date ? When.ToString("HH:mm") : When.ToString("d MMM, HH:mm", Loc.Culture));
     }
 
     private void AskAboutReminders(List<Rung> rung, DateTime now, bool sounds)

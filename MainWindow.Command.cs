@@ -231,7 +231,18 @@ public partial class MainWindow
         if (rm.Success)
         {
             var rest = rm.Groups[1].Value;
-            var when = CalendarService.ParseWhen(rest);
+            var start = StartReminders.Parse(rest);
+            if (start != null)
+            {
+                if (start.Title.Length == 0) start.Title = L.T("Напоминание");
+                list.Add(new CommandItem(L.F("Напомнить: {0}", start.Title), StartReminders.Words(start), "\uE7E8", () =>
+                {
+                    _settings.StartReminders.Add(start);
+                    _settings.Save();
+                    ShowToast("\uE7E8", start.Title, StartReminders.Words(start));
+                }));
+            }
+            var when = start != null ? null : CalendarService.ParseWhen(rest);
             if (when != null && when.Value > DateTime.Now.AddSeconds(-30))   // a time already past isn't offered
             {
                 var title = CalendarService.WithoutWhen(rest);

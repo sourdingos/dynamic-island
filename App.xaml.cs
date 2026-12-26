@@ -43,6 +43,9 @@ public partial class App : Application
             return;
         }
 
+        // (own) another profile waits to take its place: once the copy that was running has written its last, and before anything is read
+        if (!TestRun && GoneBefore(e.Args)) TakeProfile();
+
         // test and picture runs are killed at will: they neither leave nor read the start markers
         if (!TestRun)
             StartupGuard.Begin();
@@ -61,6 +64,25 @@ public partial class App : Application
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
         window.Show();
+    }
+
+    /// <summary>"--after &lt;number&gt;": is that process gone (waited for a little)?</summary>
+    private static bool GoneBefore(string[] args)
+    {
+        int at = Array.IndexOf(args, "--after");
+        if (at < 0 || !int.TryParse(args.ElementAtOrDefault(at + 1), out int id)) return true;
+        try { using var old = System.Diagnostics.Process.GetProcessById(id); return old.WaitForExit(20_000); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return true; }   // it is
+    }
+
+    private static void TakeProfile()
+    {
+        try
+        {
+            if (Profile.SwapIfWaiting(Profile.Places.Here()) is not { } what) return;
+            Autostart.Set(what.About.Autostart);
+        }
+        catch (Exception ex) { Log.Error("profile", ex); }   // whatever it is, the island starts
     }
 
     /// <summary>A test, picture or demo run (--run, --cover, --snapshot…): it must not touch the user's state.</summary>

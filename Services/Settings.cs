@@ -139,6 +139,9 @@ public sealed class Reminder
     /// <summary>How it comes again (<see cref="Repeats"/>), and the time it was first set for: the repeats are counted from it.</summary>
     public string Repeat { get; set; } = "";
     public DateTime? First { get; set; }
+    /// <summary>(own) The one it was made of as the computer was switched on or woke (<see cref="StartReminder"/>), and what it was counted from: "on+10", "wake+5".</summary>
+    public string Of { get; set; } = "";
+    public string Since { get; set; } = "";
 }
 
 public sealed class CustomTheme
@@ -453,6 +456,9 @@ public sealed class Settings
     /// <summary>Files parked on the shelf (paths only, the files stay where they are).</summary>
     public List<string> Shelf { get; set; } = [];
     public List<Reminder> Reminders { get; set; } = [];
+    /// <summary>(own) Those that wait for the computer to be switched on or to wake; and the sign-in seen last, to know a new one.</summary>
+    public List<StartReminder> StartReminders { get; set; } = [];
+    public DateTime? SignedInSeen { get; set; }
     /// <summary>Reminders keep whether they rang (Notified): a missed one rings late. False only before 2.3.0 beta 3.</summary>
     public bool RemindersRingOnce { get; set; }
     /// <summary>The timer's time picked last, seconds.</summary>
@@ -639,7 +645,7 @@ public sealed class Settings
         }
     }
 
-    private static string Seal(string text) => text.Length == 0 ? ""
+    internal static string Seal(string text) => text.Length == 0 ? ""
         : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
 
     private static string Unseal(string sealedText)
@@ -712,7 +718,8 @@ public sealed class Settings
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DynamicIsland", "settings.json");
 
-    private const int CurrentVersion = 3, CurrentOwn = 9;
+    private const int CurrentVersion = 3;
+    internal const int CurrentOwn = 10;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
@@ -788,7 +795,7 @@ public sealed class Settings
         AnimationSpeed = Math.Clamp(AnimationSpeed, 50, 250);
         AnimationBounce = Math.Clamp(AnimationBounce, 0, 100);
         MangaOff ??= []; MangaLanguages ??= ["ru", "en"]; ShelfLook ??= []; ShelfOrder ??= [];
-        SweepNever ??= []; SweepOnly ??= []; KeysOffIn ??= [];
+        SweepNever ??= []; SweepOnly ??= []; KeysOffIn ??= []; StartReminders ??= []; WidgetTodos ??= [];
         if (SweepMode is not ("all" or "back" or "only")) SweepMode = "all";
         if (GameSpan != "own" && !DynamicIsland.Services.GameStats.Spans.Contains(GameSpan)) GameSpan = "week";
     }

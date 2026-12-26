@@ -68,6 +68,9 @@ public partial class MainWindow
 
         Safely("timer page", InitTimerPage);
         Safely("reminders", InitReminders);
+        Safely("switched on", SeeStart);
+        Safely("profile", () => _ = Later(TellOfProfile));
+        async Task Later(Action act) { await Task.Delay(2500); Safely("profile", act); }
         IcsBox.Text = _settings.CalendarIcs;
         PomodoroFocusSwitch.IsChecked = _settings.PomodoroFocus;
         _ = _calendar.RefreshAsync(force: true);
@@ -284,6 +287,7 @@ public partial class MainWindow
         UiStep("slow tick");
         WatchUsage();
         WatchFront();
+        WatchSleep();
         WatchGames();
         WatchManga();
         // the Downloads folder can sit on a sleeping or network drive: never wait for it on the UI thread

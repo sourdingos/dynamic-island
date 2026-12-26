@@ -152,6 +152,11 @@ public partial class MainWindow
                     cards.Children.Add(card);
                 }
                 body.Children.Add(cards);
+                // own: everything as it was on the old computer
+                var bring = CardButton(L.T("Загрузить профиль с другого компьютера…"), "GhostPill", () => { win.Close(); OpenSettingsAt(ProfileHost); });
+                bring.Margin = new Thickness(-8, 8, 0, 0);
+                bring.HorizontalAlignment = HorizontalAlignment.Left;
+                body.Children.Add(bring);
             }
             else if (step == 1)
             {

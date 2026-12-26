@@ -3470,6 +3470,7 @@ public partial class MainWindow : Window
     {
         if (WindowMessage(msg, wParam, lParam)) { handled = true; return IntPtr.Zero; }
         if (msg == WidgetPause.WM_POWERBROADCAST && wParam.ToInt32() == WidgetPause.PBT_POWERSETTINGCHANGE) { OnPowerSetting(lParam); return IntPtr.Zero; }
+        if (msg == WidgetPause.WM_POWERBROADCAST) { OnPowerBroadcast(wParam.ToInt32()); return IntPtr.Zero; }
         if (msg == Native.WM_CLIPBOARDUPDATE)
         {
             Dispatcher.BeginInvoke(OnClipboardChanged, DispatcherPriority.Background);

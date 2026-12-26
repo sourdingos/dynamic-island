@@ -73,6 +73,7 @@ public partial class MainWindow
         CheckSystemSettings();
         WatchBattery();
         OnScreensChanged();
+        Woke("the system");
     }
 
     private void OnEnergySaverChanged(object? sender, object e) => Dispatcher.BeginInvoke(WatchBattery);
