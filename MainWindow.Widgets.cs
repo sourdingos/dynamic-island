@@ -827,7 +827,8 @@ public partial class MainWindow
         "music" => (380, 400),
         "weather" => (400, 640),
         "calendar" or "month" => (380, 420),
-        "notes" or "todo" => (380, 450),
+        "notes" => (380, 450),
+        "todo" => (460, 500),   // own: with pictures, week after week
         "clipboard" or "reminders" => (380, 420),
         "system" or "top" => (400, 430),
         "control" => (380, 340),

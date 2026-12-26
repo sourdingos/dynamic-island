@@ -12,7 +12,9 @@ namespace DynamicIsland;
 /// <summary>
 /// Own: the to-do list. Every thing keeps the day it was written down; what is ticked is struck out till the day is over and
 /// then goes into the history by itself, with the time it was done. A new one is typed right on the widget ("+"); opened, it
-/// has the list and the history, a day after a day, and anything can be brought back from there.
+/// has the list and the history, week after week or day after day, and anything can be brought back from there. Pressed in its words, a
+/// thing is written in on the spot, there and in the history, with the looks of a messenger (the right button); it can have pictures:
+/// from the clipboard, a part of the screen, a file.
 /// </summary>
 public partial class MainWindow
 {
@@ -33,6 +35,8 @@ public partial class MainWindow
         if (_todoDay == now.Date) return;
         _todoDay = now.Date;
         if (!Settings.ReadOnly && TodoStore.Tidy(_settings.WidgetTodos, now)) _settings.Save();
+        _ = Later();
+        async Task Later() { await Task.Delay(TimeSpan.FromMinutes(2)); if (!_shutDown) TidyPictures(); }   // not in the way of the start
     }
 
     /// <summary>What shows the list shows it as it is now.</summary>
@@ -43,11 +47,24 @@ public partial class MainWindow
         if (HomePage.IsVisible) TickHome();
     }
 
-    private void AddTodo(string text)
+    private void AddTodo(string text) => AddTodo(RichText.Of(text), []);
+
+    private void AddTodo(RichText text, List<string> pictures)
     {
-        if (text.Trim().Length == 0) return;
-        _settings.WidgetTodos.Insert(0, TodoStore.New(text, DateTime.Now));
+        if (text.Text.Trim().Length == 0 && pictures.Count == 0) return;
+        _settings.WidgetTodos.Insert(0, TodoStore.New(text, pictures, DateTime.Now));
         TodosChanged();
+    }
+
+    /// <summary>The next one as far as it is written: the list can be closed meanwhile (a part of the screen is taken, say).</summary>
+    private (RichText Text, List<string> Pictures) _todoNew = (RichText.Empty, []);
+
+    /// <summary>Pictures no thing speaks of any more go. (A while after the start, aside.)</summary>
+    private void TidyPictures()
+    {
+        if (Settings.ReadOnly) return;
+        var spoken = _settings.WidgetTodos.SelectMany(t => t.Pictures).Concat(TodoStore.History.SelectMany(h => h.Pictures)).Concat(_todoNew.Pictures).ToList();
+        _ = Task.Run(() => { if (PictureStore.Tidy(spoken, DateTime.Now) is > 0 and var n) Log.Write($"pictures: {n} nobody needs, gone"); });
     }
 
     /// <summary>
@@ -141,7 +158,19 @@ public partial class MainWindow
         t.Done ? t.DoneAt?.ToString("HH:mm") ?? "" : t.Created is { } c ? TodoStore.Day(c, now) : "";
 
     private static string? TodoTip(WidgetTodo t) =>
-        t.Created is { } c ? t.Text + "\n" + L.F("Записано {0}", c.ToString("d MMMM, HH:mm", Loc.Culture)) + (t.DoneAt is { } d ? "\n" + L.F("Сделано {0}", d.ToString("d MMMM, HH:mm", Loc.Culture)) : "") : t.Text;
+        t.Created is { } c ? RichText.Of(t.Text).Bare() + "\n" + L.F("Записано {0}", c.ToString("d MMMM, HH:mm", Loc.Culture)) + (t.DoneAt is { } d ? "\n" + L.F("Сделано {0}", d.ToString("d MMMM, HH:mm", Loc.Culture)) : "") : RichText.Of(t.Text).Bare();
+
+    /// <summary>The words of one thing, with their looks.</summary>
+    private static TextBlock TodoWords(string text, string format, double size, bool done, string accent = "AccentBlue")
+    {
+        var t = W("", size);
+        RichInlines.Fill(t, RichText.Of(text, format), accent: accent, cover: "WDim");
+        if (text.Trim().Length == 0) { t.Text = L.T("Картинка"); t.Opacity = 0.6; }
+        Strike(t, done);
+        return t;
+    }
+
+    private static string PicturesKey(List<string> p) => p.Count == 0 ? "" : string.Join(",", p);
 
     // ---------------------------------------------------------------- the widget
 
@@ -151,12 +180,22 @@ public partial class MainWindow
         bool small = _buildSize == WidgetSize.Small, many = _buildBig || _buildShape == WidgetSize.Tall, narrow = small || _buildShape == WidgetSize.Tall;
         int room = MoreRows(many ? 9 : small ? 3 : 4, 23);
 
-        var (box, input) = Field(L.T("Новое дело"), 13);
-        box.Padding = new Thickness(10, 4, 10, 4);
+        var (box, input, under) = RichField(L.T("Новое дело"), 13);
+        ((Border)box.Children[0]).Padding = new Thickness(10, 4, 10, 4);
         box.Margin = new Thickness(0, 6, 0, 0);
         box.Visibility = Visibility.Collapsed;
-        var type = TypingOn(body, input, ended: () => { if (input.Text.Trim().Length > 0) AddTodo(input.Text); input.Text = ""; box.Visibility = Visibility.Collapsed; TickWidgets(); });
-        input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddTodo(input.Text); input.Text = ""; } };   // and the next one
+        void Add() { AddTodo(input.Value, []); input.Value = RichText.Empty; }
+        var type = TypingOn(body, input, ended: () => { Add(); box.Visibility = Visibility.Collapsed; TickWidgets(); }, under);
+        input.Entered = Add;   // and the next one
+        input.Pasting = () =>
+        {
+            // a picture: there is room for it where the list is open
+            if (PictureOnClipboard() is not { } picture) return false;
+            _todoNew = (input.Value, [.. _todoNew.Pictures, picture]);
+            input.Value = RichText.Empty;
+            OpenHomePart("todo");
+            return true;
+        };
 
         var head = new DockPanel();
         var add = WKey(Glyph("\uE710", 10, accent), null, null, () => { box.Visibility = Visibility.Visible; type(); }, 24, 24, 12, name: L.T("Новое дело"));
@@ -174,7 +213,7 @@ public partial class MainWindow
             var now = DateTime.Now;
             var items = Todos;
             bool typing = box.Visibility == Visibility.Visible;
-            var key = now.Date.Ticks + "|" + typing + "|" + string.Join("|", items.Select(t => t.Text + t.Done));
+            var key = now.Date.Ticks + "|" + typing + "|" + string.Join("|", items.Select(t => t.Text + t.Format + t.Done + t.Pictures.Count));
             if (key == last) return;
             last = key;
             left.Text = items.Count(t => !t.Done).ToString();
@@ -183,10 +222,15 @@ public partial class MainWindow
             foreach (var item in items.OrderBy(t => t.Done).Take(room - (typing ? 1 : 0)).ToList())
             {
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5), Background = Brushes.Transparent, ToolTip = TodoTip(item) };
-                var text = W(item.Text, 13); text.VerticalAlignment = VerticalAlignment.Center;
-                Strike(text, item.Done);
+                var text = TodoWords(item.Text, item.Format, 13, item.Done); text.VerticalAlignment = VerticalAlignment.Center;
                 var dot = TodoDot(item, accent, 18, done => Strike(text, done));
                 row.Children.Add(dot);
+                if (item.Pictures.Count > 0)
+                {
+                    var clip = Glyph("\uE723", 10.5, Dim); clip.Margin = new Thickness(6, 1, 0, 0);
+                    DockPanel.SetDock(clip, Dock.Right);
+                    row.Children.Add(clip);
+                }
                 if (!narrow)
                 {
                     var when = W(TodoDate(item, now), 11, null, Dim); when.Margin = new Thickness(8, 0, 0, 0); when.VerticalAlignment = VerticalAlignment.Center;
@@ -197,124 +241,5 @@ public partial class MainWindow
                 list.Children.Add(row);
             }
         };
-    }
-
-    // ---------------------------------------------------------------- opened: the list and the history
-
-    private Action TodoOpened(Grid body)
-    {
-        var accent = Acc(0x30, 0xD1, 0x58);
-        bool history = false;
-        var chips = new StackPanel { Orientation = Orientation.Horizontal };
-        var (box, input) = Field(L.T("Новое дело — Enter, чтобы добавить"));
-        box.Margin = new Thickness(0, 12, 0, 0);
-        TypingOn(body, input);
-        input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddTodo(input.Text); input.Text = ""; } };
-        var list = new StackPanel();
-        var scroll = new ClipScroll { Child = list, Margin = new Thickness(-6, 12, -6, 0), VerticalAlignment = VerticalAlignment.Top };
-        var foot = new Grid { Height = 30, Margin = new Thickness(0, 10, 0, 0) };
-        var root = new Grid();
-        foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) root.RowDefinitions.Add(new RowDefinition { Height = h });
-        Grid.SetRow(box, 1); Grid.SetRow(scroll, 2); Grid.SetRow(foot, 3);
-        root.Children.Add(chips); root.Children.Add(box); root.Children.Add(scroll); root.Children.Add(foot);
-        body.Children.Add(root);
-
-        string last = "-";
-        bool sure = false;
-        Action refresh = () => { };
-
-        TextBlock Quiet(string text) { var t = W(text, 11.5, null, Dim); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(10, 0, 0, 0); return t; }
-
-        Border Line(UIElement first, TextBlock text, string when, string? tip, params (string Glyph, string Name, Action Do)[] ways)
-        {
-            var row = new DockPanel();
-            row.Children.Add(first);
-            var keys = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-            foreach (var (glyph, name, act) in ways) keys.Children.Add(WKey(Glyph(glyph, 10, Dim), Brushes.Transparent, null, act, 26, 24, name: name));
-            var said = Quiet(when);
-            var right = new Grid { Children = { said, keys } };
-            DockPanel.SetDock(right, Dock.Right);
-            row.Children.Add(right);
-            text.TextWrapping = TextWrapping.Wrap; text.TextTrimming = TextTrimming.CharacterEllipsis; text.MaxHeight = 38; text.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(text);
-            var line = new Border { Child = row, Background = Brushes.Transparent, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 5, 4, 5), MinHeight = 34, ToolTip = tip };
-            line.MouseEnter += (_, _) => { line.SetResourceReference(Border.BackgroundProperty, "WFill"); keys.Visibility = Visibility.Visible; said.Visibility = Visibility.Hidden; };
-            line.MouseLeave += (_, _) => { line.Background = Brushes.Transparent; keys.Visibility = Visibility.Collapsed; said.Visibility = Visibility.Visible; };
-            return line;
-        }
-
-        void Chips()
-        {
-            chips.Children.Clear();
-            foreach (var (label, on) in new[] { (L.T("Дела"), !history), (L.T("История"), history) })
-            {
-                bool to = label == L.T("История");
-                var word = new TextBlock { Text = label, FontSize = 12.5, FontWeight = FontWeights.SemiBold };
-                if (on) word.Foreground = Brushes.White; else word.SetResourceReference(TextBlock.ForegroundProperty, "WFg");
-                var chip = new Border { CornerRadius = new CornerRadius(13), Padding = new Thickness(13, 5, 13, 6), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Child = word };
-                if (on) chip.Background = accent; else chip.SetResourceReference(Border.BackgroundProperty, "WFill");
-                System.Windows.Automation.AutomationProperties.SetName(chip, label);
-                chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (history == to) return; history = to; sure = false; last = "-"; scroll.ScrollTo(0, now: true); refresh(); };
-                chips.Children.Add(chip);
-            }
-        }
-
-        void Foot(string text, Action act)
-        {
-            var p = Pill(text, act, null, double.NaN, 30);
-            p.Padding = new Thickness(14, 0, 14, 0); p.HorizontalAlignment = HorizontalAlignment.Left;
-            foot.Children.Add(p);
-        }
-
-        refresh = () =>
-        {
-            var now = DateTime.Now;
-            var key = now.Date.Ticks + "|" + history + sure + "|" + (history ? TodoStore.History.Count + "|" + TodoStore.History.FirstOrDefault()?.Done.Ticks : string.Join("|", Todos.Select(t => t.Text + t.Done)));
-            if (key == last) return;
-            last = key;
-            Chips();
-            box.Visibility = history ? Visibility.Collapsed : Visibility.Visible;
-            list.Children.Clear();
-            foot.Children.Clear();
-            if (history) ShowHistory(now); else ShowList(now);
-        };
-
-        void ShowList(DateTime now)
-        {
-            var items = Todos;
-            if (items.Count == 0) { var none = W(L.T("Пока пусто"), 13, null, Dim); none.Margin = new Thickness(6, 0, 0, 0); list.Children.Add(none); }
-            foreach (var item in items.OrderBy(t => t.Done).ToList())
-            {
-                var text = W(item.Text, 14);
-                Strike(text, item.Done);
-                list.Children.Add(Line(TodoDot(item, accent, 18, done => Strike(text, done)), text, TodoDate(item, now), TodoTip(item),
-                    ("\uE711", L.T("Удалить"), () => { _settings.WidgetTodos.Remove(item); TodosChanged(); })));
-            }
-            if (items.Any(t => t.Done)) Foot(L.T("Убрать сделанные"), () => { _settings.WidgetTodos.RemoveAll(t => t.Done); TodosChanged(); });
-        }
-
-        void ShowHistory(DateTime now)
-        {
-            var done = TodoStore.History;
-            if (done.Count == 0) { var none = W(L.T("Здесь появится то, что вы отметите сделанным"), 13, null, Dim); none.TextWrapping = TextWrapping.Wrap; none.Margin = new Thickness(6, 0, 6, 0); list.Children.Add(none); }
-            foreach (var day in done.Take(300).GroupBy(d => d.Done.Date))
-            {
-                var name = day.Key == now.Date ? L.T("Сегодня") : day.Key == now.Date.AddDays(-1) ? L.T("Вчера") : day.Key.ToString(day.Key.Year == now.Year ? "d MMMM, dddd" : "d MMMM yyyy", Loc.Culture);
-                var said = W(name, 11.5, FontWeights.SemiBold, accent);
-                said.Margin = new Thickness(6, list.Children.Count > 0 ? 10 : 0, 0, 3);
-                list.Children.Add(said);
-                foreach (var one in day)
-                {
-                    var item = one;
-                    var tick = Glyph("\uE73E", 11, accent); tick.Margin = new Thickness(3, 0, 12, 0);
-                    list.Children.Add(Line(tick, W(item.Text, 14), item.Done.ToString("HH:mm"),
-                        item.Text + (item.Created is { } c ? "\n" + L.F("Записано {0}", c.ToString("d MMMM, HH:mm", Loc.Culture)) : ""),
-                        ("\uE7A7", L.T("Вернуть в дела"), () => { TodoStore.Return(item, _settings.WidgetTodos); TodosChanged(); }),
-                        ("\uE711", L.T("Удалить из истории"), () => { TodoStore.Remove(item); TodosChanged(save: false); })));
-                }
-            }
-            if (done.Count > 0) Foot(sure ? L.F("Точно удалить всё ({0})?", done.Count) : L.T("Очистить историю"), () => { if (sure) TodoStore.Clear(); sure = !sure; last = "-"; refresh(); });
-        }
-        return refresh;
     }
 }

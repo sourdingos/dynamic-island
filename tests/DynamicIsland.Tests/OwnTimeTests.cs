@@ -6,6 +6,7 @@ using Xunit;
 namespace DynamicIsland.Tests;
 
 /// <summary>Repeats of reminders, the to-do list's history, the timer, the drums, the sounds, the charge of Bluetooth devices.</summary>
+[Collection("todo files")]
 public class OwnTimeTests
 {
     private static DateTime D(string s) => DateTime.Parse(s, System.Globalization.CultureInfo.InvariantCulture);

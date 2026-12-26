@@ -9,7 +9,13 @@ namespace DynamicIsland.Services;
 
 public sealed class WidgetTodo
 {
+    /// <summary>(own) What its entry in the history knows it by ("": from before there were any, known by its words and time).</summary>
+    public string Id { get; set; } = "";
     public string Text { get; set; } = "";
+    /// <summary>(own) How its letters look: bold, a link… (<see cref="RichText"/>).</summary>
+    public string Format { get; set; } = "";
+    /// <summary>(own) Its pictures: names of files (<see cref="PictureStore"/>).</summary>
+    public List<string> Pictures { get; set; } = [];
     public bool Done { get; set; }
     /// <summary>When it was written down (null: before dates were kept).</summary>
     public DateTime? Created { get; set; }
@@ -656,6 +662,8 @@ public sealed class Settings
     public bool WidgetLiveGlass { get; set; } = true;
     public bool WidgetsHidden { get; set; }
     public List<WidgetTodo> WidgetTodos { get; set; } = [];
+    /// <summary>(own) The history of what was done by days, else week after week.</summary>
+    public bool TodoByDays { get; set; }
     public string WaterDay { get; set; } = "";
     public int WaterCount { get; set; }
     public int WaterGoal { get; set; } = 8;

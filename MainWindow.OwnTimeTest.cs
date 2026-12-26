@@ -317,49 +317,6 @@ public partial class MainWindow
         PickKey(GhostKey, "");
     }
 
-    /// <summary>"--run own &lt;folder&gt; todo": dates by themselves, what is done goes into the history.</summary>
-    private async Task OwnTodoAsync(string folder, Action<string, bool> check)
-    {
-        TodoStore.FilePath = System.IO.Path.Combine(folder, "todo-history-demo.json");
-        try { System.IO.File.Delete(TodoStore.FilePath); } catch (System.IO.IOException) { }
-        TodoStore.Forget();
-        var now = DateTime.Now;
-        var list = _settings.WidgetTodos;
-        list.Clear();
-        AddTodo("Полить цветы"); AddTodo("Записаться к врачу"); AddTodo("Купить подарок Ане"); AddTodo("  Отправить отчёт ");
-        check("dated by themselves, trimmed", list.Count == 4 && list.All(t => t.Created is { } c && (DateTime.Now - c).TotalSeconds < 5) && list[0].Text == "Отправить отчёт");
-        list[1].Created = now.AddDays(-1); list[2].Created = now.AddDays(-3);
-        TodoStore.Tick(list[2], true, now);
-        check("ticked: in the history at once, still on the list", TodoStore.History is [{ Text: "Записаться к врачу" }] && list.Count == 4 && list[2].DoneAt != null);
-        foreach (var (text, back) in new[] { ("Забрать посылку", 1), ("Оплатить интернет", 1), ("Продлить домен likevps.net", 1), ("Поменять резину", 4), ("Заказать билеты", 4), ("Сделать резервную копию", 9) })
-            TodoStore.History.Add(new DoneTodo { Text = text, Created = now.AddDays(-back - 2), Done = now.Date.AddDays(-back).AddHours(11 + text.Length % 7) });
-
-        TabHome.IsChecked = true;
-        _settings.HomeWidgets.Clear();
-        _settings.HomeWidgets["todo"] = "M"; _settings.HomeWidgets["timer"] = "S"; _settings.HomeWidgets["reminders"] = "M";
-        BuildHome();
-        _pinnedOpen = true;
-        Expand();
-        await Task.Delay(1200);
-        Snap(folder, "todo-home");
-        OpenHomeWidget("todo");
-        await Task.Delay(700);
-        Snap(folder, "todo-open");
-        var chip = Within(HomeBig).OfType<TextBlock>().First(t => t.Text == L.T("История"));
-        ((UIElement)VisualTreeHelper.GetParent(chip)).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
-        await Task.Delay(600);
-        Snap(folder, "todo-history");
-        check("the history by days", Within(HomeBig).OfType<TextBlock>().Any(t => t.Text == L.T("Вчера")) && Within(HomeBig).OfType<TextBlock>().Any(t => t.Text == "Продлить домен likevps.net"));
-        TodoStore.Return(TodoStore.History[1], list); TodosChanged();
-        check("brought back from it", list.Count == 5 && list[0] is { Text: "Забрать посылку", Done: false } && TodoStore.History.All(h => h.Text != "Забрать посылку"));
-        CloseHomeWidget();
-        _todoDay = default;
-        list[3].DoneAt = now.AddDays(-1);
-        if (TodoStore.Tidy(list, now)) TodosChanged();
-        check("a new day: what was done has left the list, not the history", list.Count == 4 && list.All(t => !t.Done) && TodoStore.History.Any(h => h.Text == "Записаться к врачу"));
-        _settings.HomeWidgets.Clear(); BuildHome();
-    }
-
     /// <summary>A picture of the whole screen as it stands (the cards are windows of their own).</summary>
     private static void Desk(string folder, string name)
     {

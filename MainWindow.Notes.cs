@@ -61,6 +61,7 @@ public partial class MainWindow
         if (_noteNew == null)
         {
             _noteNew = Writing(NotesStore.Draft(), fresh: true);
+            NoteNewHost.SizeChanged += (_, _) => { if (NotesPage.IsVisible) { FitNotes(); Remeasure(); } };
             _noteNew.Box.Entered = SaveNewNote;
             var search = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, MaxLength = 60 };
             search.TextChanged += (_, _) => { _noteSearch = search.Text.Trim(); RenderNotes(); };
