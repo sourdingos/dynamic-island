@@ -17,7 +17,7 @@ public static partial class Profile
 {
     public const string Extension = ".atollprofile";
     private const int FormatNow = 1;
-    private const long MostBytes = 4L << 30;
+    private const long MostBytes = 4L << 30, MostOfOne = 50 << 20;
 
     /// <summary>What the user is told.</summary>
     public sealed class Trouble(string say) : Exception(say);
@@ -31,20 +31,25 @@ public static partial class Profile
         public DateTime Made { get; set; }
         public string Computer { get; set; } = "";
         public bool Autostart { get; set; }
+        /// <summary>Its main screen, in the units places are kept in: the island's own place is carried over in proportion.</summary>
+        public double[] Screen { get; set; } = [];
         /// <summary>Where the old computer had its folders: "user" → C:\Users\Аня.</summary>
         public Dictionary<string, string> Folders { get; set; } = [];
         /// <summary>The user's own sounds and pictures, which lay anywhere: their path there → their name in the profile.</summary>
         public Dictionary<string, string> Brought { get; set; } = [];
         public bool Key { get; set; }
+        /// <summary>The user's folders and big files the island only shows: they stay where they are.</summary>
+        public List<string> Outside { get; set; } = [];
         public Dictionary<string, int> Counts { get; set; } = [];
     }
 
     /// <summary>Where things lie on a computer.</summary>
-    public sealed record Places(string Roaming, string Local, IReadOnlyDictionary<string, string> Folders)
+    public sealed record Places(string Roaming, string Local, IReadOnlyDictionary<string, string> Folders, double[] Screen)
     {
         public string Incoming => Path.Combine(Local, "incoming");
         public string Before => Path.Combine(Local, "before");
         public string Note => Path.Combine(Local, "swapped.json");
+        public string Failed => Path.Combine(Local, "swap-failed");
 
         public static Places Here()
         {
@@ -57,7 +62,7 @@ public static partial class Profile
                 ("programs", Environment.SpecialFolder.ProgramFiles), ("programs86", Environment.SpecialFolder.ProgramFilesX86), ("programdata", Environment.SpecialFolder.CommonApplicationData), ("windows", Environment.SpecialFolder.Windows),
             }) Add(name, Environment.GetFolderPath(f));
             Add("downloads", DownloadWatcher.DownloadsFolder());
-            return new(Uninstaller.AppDataFolder, Uninstaller.LocalDataFolder, folders);
+            return new(Uninstaller.AppDataFolder, Uninstaller.LocalDataFolder, folders, [System.Windows.SystemParameters.PrimaryScreenWidth, System.Windows.SystemParameters.PrimaryScreenHeight]);
         }
     }
 
@@ -75,7 +80,7 @@ public static partial class Profile
         settings.Remove("GeminiVoiceApiKeySealed");   // sealed for this Windows user: nobody else can open it
         var about = new About
         {
-            Version = version, Own = settings["OwnVersion"]?.GetValue<int>() ?? 0, Made = DateTime.Now, Computer = Environment.MachineName, Autostart = autostart, Folders = new(from.Folders), Key = password.Length > 0 && key.Length > 0,
+            Version = version, Own = settings["OwnVersion"]?.GetValue<int>() ?? 0, Made = DateTime.Now, Computer = Environment.MachineName, Autostart = autostart, Screen = from.Screen, Folders = new(from.Folders), Key = password.Length > 0 && key.Length > 0,
         };
         long bytes = 0;
         var part = file + ".part";
@@ -111,7 +116,9 @@ public static partial class Profile
                 // sounds and pictures of his own that lie elsewhere
                 foreach (var path in OwnFiles(settings).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    if (path.StartsWith(from.Roaming + "\\", StringComparison.OrdinalIgnoreCase) || !File.Exists(path) || new FileInfo(path).Length > 200 << 20) continue;
+                    if (path.StartsWith(from.Roaming + "\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Directory.Exists(path) || File.Exists(path) && new FileInfo(path).Length > MostOfOne) about.Outside.Add(path);
+                    if (!File.Exists(path) || new FileInfo(path).Length > MostOfOne) continue;
                     var name = $"{about.Brought.Count + 1:00}-{Path.GetFileName(path)}";
                     Copy(path, "brought/" + name);
                     about.Brought[path] = name;
@@ -129,12 +136,13 @@ public static partial class Profile
 
     private static IEnumerable<string> Files(string folder) => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
 
-    /// <summary>Files the settings speak of that are the user's own and small: sounds, widgets' pictures, the photo widget's one photo.</summary>
+    /// <summary>Files and folders the settings speak of that are the user's own: sounds, widgets' pictures, the photo widget's photo or folder, music, the shelf.</summary>
     private static IEnumerable<string> OwnFiles(JsonObject settings)
     {
         foreach (var name in new[] { "SoundOf", "WidgetPictureOf" })
             if (settings[name] is JsonObject all) foreach (var (_, v) in all) if (Said(v) is { } s && IsPath(s)) yield return s;
-        if (Said(settings["PhotoFile"]) is { } photo && IsPath(photo)) yield return photo;
+        foreach (var name in new[] { "PhotoFile", "PhotoFolder", "MusicFolder" }) if (Said(settings[name]) is { } s && IsPath(s)) yield return s;
+        if (settings["Shelf"] is JsonArray shelf) foreach (var one in shelf) if (Said(one) is { } s && IsPath(s)) yield return s;
     }
 
     private static string? Said(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
@@ -229,13 +237,16 @@ public static partial class Profile
         public List<string> Missing { get; set; } = [];
         /// <summary>Was it started with Windows before? (for the way back)</summary>
         public bool AutostartWas { get; set; }
+        /// <summary>It lay in <see cref="Places.Before"/>, not in a file.</summary>
+        public bool WasHere { get; set; }
         /// <summary>The user has been told.</summary>
         public bool Told { get; set; }
     }
 
     /// <summary>Unpacked beside what is there, for this computer. It takes its place at the next start (<see cref="SwapIfWaiting"/>).</summary>
     /// <param name="seal">makes of the Gemini key what this computer keeps of it</param>
-    public static Swapped Prepare(Opened profile, Places here, Func<string, string> seal, bool autostartHere)
+    /// <param name="find">a shortcut of this name on this computer, or null</param>
+    public static Swapped Prepare(Opened profile, Places here, Func<string, string> seal, bool autostartHere, Func<string, string?>? find = null)
     {
         var (about, zip) = (profile.About, profile.Zip);
         Drop(here.Incoming);
@@ -257,15 +268,16 @@ public static partial class Profile
         // the user's own files lie among ours now
         var own = about.Brought.ToDictionary(b => b.Key, b => Path.Combine(here.Roaming, "brought", b.Value), StringComparer.OrdinalIgnoreCase);
         var settings = JsonNode.Parse(Text(zip.GetEntry("settings.json")!)) as JsonObject ?? throw new Trouble(L.T("Файл повреждён или это не профиль острова"));
-        settings = (JsonObject)Turned(settings, s => own.TryGetValue(s, out var here_) ? here_ : turn(s))!;
+        settings = (JsonObject)Turned(settings, s => own.TryGetValue(s, out var here_) ? here_ : Installed(turn(s), find))!;
         settings["SignedInSeen"] = null;    // this computer has been switched on some time ago: that is no new start
+        Fit(settings, about.Screen, here.Screen);
         if (about.Key && zip.GetEntry("key.txt") is { } key) settings["GeminiVoiceApiKeySealed"] = seal(Text(key));
         var text = settings.ToJsonString();
         var read = JsonSerializer.Deserialize<Settings>(text) ?? throw new Trouble(L.T("Файл повреждён или это не профиль острова"));   // it can be read, or nothing is changed
         File.WriteAllText(Path.Combine(here.Incoming, "roaming", "settings.json"), text);
-        foreach (var path in read.DockApps.Concat(read.FolderApps).Concat(read.Parts.All.Where(p => p.Id.StartsWith("open:", StringComparison.Ordinal)).Select(p => p.Id[5..])).Append(read.MusicFolder).Append(read.PhotoFolder)) Miss(path);
+        foreach (var path in read.DockApps.Concat(read.FolderApps).Concat(read.Parts.All.Where(p => p.Id.StartsWith("open:", StringComparison.Ordinal)).Select(p => p.Id[5..])).Concat(read.Shelf).Append(read.MusicFolder).Append(read.PhotoFolder)) Miss(path);
 
-        foreach (var file in new[] { "games.json", "manga.json" })
+        foreach (var file in new[] { "games.json", "manga.json", "usage.json" })
         {
             var at = Path.Combine(here.Incoming, "roaming", file);
             if (!File.Exists(at) || JsonNode.Parse(File.ReadAllText(at)) is not { } all) continue;
@@ -280,7 +292,7 @@ public static partial class Profile
         File.WriteAllText(Path.Combine(here.Incoming, "ready.json"), JsonSerializer.Serialize(made));   // the last thing: without it nothing is swapped
         return made;
 
-        void Miss(string path) { if (IsPath(path) && !File.Exists(path) && !Directory.Exists(path)) missing.Add(Path.GetFileNameWithoutExtension(path.TrimEnd('\\'))); }
+        void Miss(string path) { if (IsPath(path) && !own.ContainsValue(path) && !File.Exists(path) && !Directory.Exists(path)) missing.Add(Path.GetFileNameWithoutExtension(path.TrimEnd('\\'))); }
     }
 
     /// <summary>A name out of the file as a place inside this folder; null: it would lead out of it.</summary>
@@ -303,6 +315,26 @@ public static partial class Profile
                 if (s.AsSpan(at).StartsWith(from, StringComparison.OrdinalIgnoreCase) && (s.Length == at + from.Length || s[at + from.Length] is '\\' or '/')) return s[..at] + to + s[(at + from.Length)..];
             return s;
         };
+    }
+
+    /// <summary>A program that isn't where it was there, but whose shortcut is in the Start menu here: that one.</summary>
+    private static string Installed(string s, Func<string, string?>? find)
+    {
+        int at = s.StartsWith("open:", StringComparison.Ordinal) ? 5 : 0;
+        var path = s[at..];
+        return find != null && IsPath(path) && Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".lnk" && !File.Exists(path) && find(Path.GetFileNameWithoutExtension(path)) is { } there ? s[..at] + there : s;
+    }
+
+    /// <summary>The island's places on another screen: in proportion (moved to the right edge there, it is at the right edge here). Widgets on the desktop see to theirs themselves.</summary>
+    private static void Fit(JsonObject settings, double[] then, double[] now)
+    {
+        if (then is not [> 100, > 100] || now is not [> 100, > 100] || then.AsSpan().SequenceEqual(now)) return;
+        double? Of(JsonNode? n, int side) => n is JsonValue v && v.TryGetValue(out double at) ? at >= 0 && at <= then[side] ? Math.Round(at * now[side] / then[side], 1) : at : null;
+        void Pair(JsonNode? n) { if (n is JsonArray { Count: 2 } a) for (int i = 0; i < 2; i++) if (Of(a[i], i) is { } at) a[i] = at; }
+        if (Of(settings["CenterX"], 0) is { } x) settings["CenterX"] = x;
+        if (Of(settings["Top"], 1) is { } y) settings["Top"] = y;
+        Pair(settings["AttachAt"]);
+        if (settings["AppPlaces"] is JsonObject apps) foreach (var (_, place) in apps) Pair(place);
     }
 
     /// <summary>What the user has written himself is left alone.</summary>
@@ -335,10 +367,12 @@ public static partial class Profile
         var ready = Path.Combine(here.Incoming, "ready.json");
         if (!File.Exists(ready)) { if (Directory.Exists(here.Incoming)) Drop(here.Incoming); return null; }   // half unpacked: the program was closed meanwhile
         var done = new Stack<(string From, string To)>();
+        bool wayBack = false;
         void Move(string from, string to) { if (!Directory.Exists(from)) return; MoveFolder(from, to); done.Push((from, to)); }
         try
         {
             var what = JsonSerializer.Deserialize<Swapped>(File.ReadAllText(ready)) ?? throw new JsonException();
+            wayBack = what.WasHere;
             Drop(here.Before);
             Directory.CreateDirectory(here.Before);
             Move(here.Roaming, Path.Combine(here.Before, "roaming"));
@@ -355,9 +389,24 @@ public static partial class Profile
             Log.Write("profile: not put in place, all as it was: " + ex.GetType().Name + ": " + ex.Message);
             while (done.TryPop(out var m))
                 try { MoveFolder(m.To, m.From); } catch (Exception back) when (back is IOException or UnauthorizedAccessException) { Log.Write("profile: back: " + back.Message); }
-            try { File.Move(ready, Path.Combine(here.Incoming, "failed.json"), overwrite: true); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { Log.Write("profile: " + again.Message); }
+            try
+            {
+                File.WriteAllText(here.Failed, "");
+                File.Delete(ready);
+                // what came from there goes back there: it may be the only copy
+                if (wayBack) { Drop(here.Before); MoveFolder(here.Incoming, here.Before); }
+            }
+            catch (Exception again) when (again is IOException or UnauthorizedAccessException) { Log.Write("profile: " + again.Message); }
             return null;
         }
+    }
+
+    /// <summary>Did it not work the last time? (told once)</summary>
+    public static bool Failed(Places here)
+    {
+        if (!File.Exists(here.Failed)) return false;
+        try { File.Delete(here.Failed); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("profile: " + ex.Message); }
+        return true;
     }
 
     /// <summary>What was swapped last, if the way back is there.</summary>
@@ -377,9 +426,9 @@ public static partial class Profile
     public static void PrepareBack(Places here, Swapped last, bool autostartHere)
     {
         Drop(here.Incoming);
+        var back = new Swapped { WasHere = true, Kind = last.Kind == "back" ? "loaded" : "back", When = DateTime.Now, About = new() { Autostart = last.AutostartWas, Computer = last.About.Computer, Made = last.About.Made, Version = last.About.Version, Counts = last.About.Counts }, AutostartWas = autostartHere };
+        File.WriteAllText(Path.Combine(here.Before, "ready.json"), JsonSerializer.Serialize(back));   // before the move: whatever happens in between, it isn't taken for something half unpacked
         MoveFolder(here.Before, here.Incoming);
-        var back = new Swapped { Kind = last.Kind == "back" ? "loaded" : "back", When = DateTime.Now, About = new() { Autostart = last.AutostartWas, Computer = last.About.Computer, Made = last.About.Made, Version = last.About.Version, Counts = last.About.Counts }, AutostartWas = autostartHere };
-        File.WriteAllText(Path.Combine(here.Incoming, "ready.json"), JsonSerializer.Serialize(back));
     }
 
     private static void Drop(string folder)
@@ -388,11 +437,20 @@ public static partial class Profile
         Directory.Delete(folder, recursive: true);
     }
 
+    /// <summary>How long a folder is waited for that somebody holds a file in.</summary>
+    internal static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(4);
+
     /// <summary>On one disk it is one stroke; onto another, a copy and then the end of the first.</summary>
     private static void MoveFolder(string from, string to)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        if (string.Equals(Path.GetPathRoot(from), Path.GetPathRoot(to), StringComparison.OrdinalIgnoreCase)) { Directory.Move(from, to); return; }
+        if (string.Equals(Path.GetPathRoot(from), Path.GetPathRoot(to), StringComparison.OrdinalIgnoreCase))
+        {
+            // a guard or the search looks through files just written: Windows doesn't move the folder till it is done
+            for (var clock = System.Diagnostics.Stopwatch.StartNew(); ; Thread.Sleep(100))
+                try { Directory.Move(from, to); return; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && clock.Elapsed < Patience && Directory.Exists(from) && !Directory.Exists(to)) { /* once more */ }
+        }
         foreach (var file in Files(from))
         {
             var there = Path.Combine(to, Path.GetRelativePath(from, file));

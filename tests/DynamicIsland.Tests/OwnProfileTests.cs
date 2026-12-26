@@ -13,6 +13,8 @@ public class OwnProfileTests
 {
     private const int Few = 1000;   // rounds: the tests needn't wait
 
+    public OwnProfileTests() => Profile.Patience = TimeSpan.FromMilliseconds(300);
+
     /// <summary>Wine has no PBKDF2, and it moves a folder with an open file in it: there these are for a real Windows alone.</summary>
     private static bool Wine => System.Runtime.InteropServices.NativeLibrary.TryLoad("ntdll.dll", out var h) && System.Runtime.InteropServices.NativeLibrary.TryGetExport(h, "wine_get_version", out _);
 
@@ -75,8 +77,8 @@ public class OwnProfileTests
         public Two()
         {
             string At(string who, string what) { var d = Path.Combine(Root, who, what); Directory.CreateDirectory(d); return d; }
-            Old = new(At("old", "roaming"), At("old", "local"), new Dictionary<string, string> { ["user"] = Path.Combine(Root, "old", "user"), ["roaming"] = Path.Combine(Root, "old"), ["documents"] = @"E:\Документы", ["programs"] = @"C:\Program Files" });
-            New = new(At("new", "roaming"), At("new", "local"), new Dictionary<string, string> { ["user"] = Path.Combine(Root, "new", "user"), ["roaming"] = Path.Combine(Root, "new"), ["documents"] = Path.Combine(Root, "new", "user", "Documents"), ["programs"] = @"D:\Программы" });
+            Old = new(At("old", "roaming"), At("old", "local"), new Dictionary<string, string> { ["user"] = Path.Combine(Root, "old", "user"), ["roaming"] = Path.Combine(Root, "old"), ["documents"] = @"E:\Документы", ["programs"] = @"C:\Program Files" }, [2560, 1440]);
+            New = new(At("new", "roaming"), At("new", "local"), new Dictionary<string, string> { ["user"] = Path.Combine(Root, "new", "user"), ["roaming"] = Path.Combine(Root, "new"), ["documents"] = Path.Combine(Root, "new", "user", "Documents"), ["programs"] = @"D:\Программы" }, [1280, 720]);
             Directory.CreateDirectory(Path.Combine(Root, "old", "user")); Directory.CreateDirectory(Path.Combine(Root, "new", "user", "Documents", "Музыка"));
         }
 
@@ -90,18 +92,23 @@ public class OwnProfileTests
         public void Dispose() { try { Directory.Delete(Root, true); } catch (IOException) { } }
 
         public string Sound => Path.Combine(Root, "old", "user", "Звуки", "мой звонок.wav");
+        public string Shelved => Path.Combine(Root, "old", "user", "смета.xlsx");
 
         public void Fill()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Sound)!);
             File.WriteAllText(Sound, "звук");
+            File.WriteAllText(Shelved, "таблица");
+            Directory.CreateDirectory(Path.Combine(Root, "old", "user", "Проект"));
             var s = new Settings
             {
                 OwnVersion = Settings.CurrentOwn, Language = "ru", SignedInSeen = DateTime.Now, NightDim = true,
                 SoundOf = new() { ["timer"] = Sound, ["reminder"] = "bell" },
-                DockApps = [Path.Combine(Root, "old", "user", "App", "мессенджер.exe"), @"C:\Program Files\Редактор\editor.exe", @"C:\Windows\notepad.exe"],
+                DockApps = [Path.Combine(Root, "old", "user", "App", "мессенджер.exe"), @"C:\Program Files\Редактор\editor.exe", @"C:\Windows\notepad.exe", Path.Combine(Root, "old", "Меню", "Плеер.lnk")],
+                Shelf = [Shelved, Path.Combine(Root, "old", "user", "Проект")],
                 MusicFolder = @"E:\Документы\Музыка", WidgetTodos = [new() { Text = Path.Combine(Root, "old", "user") + " — прибраться", Created = DateTime.Now }],
                 StartReminders = [new() { Title = "почта" }],
+                CenterX = 1300, Top = 100, AttachAt = [2560, 720], AppPlaces = new() { ["chrome"] = [200, 0], ["beside"] = [-800, 40] },
             };
             s.Parts.Left = [new() { Id = "open:" + Path.Combine(Root, "old", "user", "App", "игра.exe") }, new() { Id = "open:https://example.com" }];
             Put(Old, "settings.json", JsonSerializer.Serialize(s));
@@ -113,6 +120,7 @@ public class OwnProfileTests
             Put(Old, "settings.json.tmp", "мусор"); Put(Old, "notes.json.broken-20260101-000000", "мусор");
             Put(Old, "covers\\a\\1.jpg", "обложка");
             Put(Old, "games.json", JsonSerializer.Serialize(new[] { new Game { Name = "Одна", Exe = Path.Combine(Root, "old", "user", "Games", "one.exe"), Cover = Path.Combine(Root, "old", "local", "covers", "a", "1.jpg"), Note = @"C:\Program Files" }, new Game { Name = "Другая" } }));
+            Put(Old, "usage.json", JsonSerializer.Serialize(new { Programs = new Dictionary<string, object> { ["chrome"] = new { Name = "Хром", Path = @"C:\Program Files\Google\chrome.exe" } }, Days = new Dictionary<string, object>() }));
             Put(New, "settings.json", JsonSerializer.Serialize(new Settings { OwnVersion = Settings.CurrentOwn, Language = "en" }));
             Put(New, "notes.json", "[]");
             Put(New, "covers\\чужая.jpg", "была здесь");
@@ -142,11 +150,13 @@ public class OwnProfileTests
             Assert.Contains("не подходит", Assert.Throws<Profile.Trouble>(() => Profile.Open(c.File_, "другой", c.New)).Message);
         }
         Profile.Swapped made;
-        using (var open = Profile.Open(c.File_, password, c.New)) made = Profile.Prepare(open, c.New, k => "закрыт:" + k, autostartHere: false);
+        Assert.Equal([Path.Combine(c.Root, "old", "user", "Проект")], about.Outside);
+        // the player has its shortcut elsewhere here
+        using (var open = Profile.Open(c.File_, password, c.New)) made = Profile.Prepare(open, c.New, k => "закрыт:" + k, autostartHere: false, name => name == "Плеер" ? @"D:\Меню\Плеер.lnk" : null);
         Assert.Empty(Directory.GetFiles(c.New.Local, "*.tmp"));                         // what was opened for reading is gone
         Assert.Equal("[]", c.Read(c.New, "notes.json"));                              // nothing is changed yet
-        Assert.Equal(4, made.Missing.Count);
-        foreach (var gone in new[] { "мессенджер", "editor", "игра", "Одна" }) Assert.Contains(gone, made.Missing);
+        Assert.Equal(6, made.Missing.Count);
+        foreach (var gone in new[] { "мессенджер", "editor", "игра", "Одна", "Проект", "Плеер" }) Assert.Contains(gone, made.Missing);
         Assert.DoesNotContain("Музыка", made.Missing);                               // that folder is here
 
         var done = Profile.SwapIfWaiting(c.New)!;
@@ -156,7 +166,9 @@ public class OwnProfileTests
         Assert.Equal(Path.Combine(c.New.Roaming, "brought", "01-мой звонок.wav"), s.SoundOf["timer"]);
         Assert.Equal("звук", File.ReadAllText(s.SoundOf["timer"]));
         Assert.Equal("bell", s.SoundOf["reminder"]);
-        Assert.Equal([Path.Combine(c.Root, "new", "user", "App", "мессенджер.exe"), @"D:\Программы\Редактор\editor.exe", @"C:\Windows\notepad.exe"], s.DockApps);
+        Assert.Equal([Path.Combine(c.Root, "new", "user", "App", "мессенджер.exe"), @"D:\Программы\Редактор\editor.exe", @"C:\Windows\notepad.exe", @"D:\Меню\Плеер.lnk"], s.DockApps);
+        Assert.Equal([Path.Combine(c.New.Roaming, "brought", "02-смета.xlsx"), Path.Combine(c.Root, "new", "user", "Проект")], s.Shelf);
+        Assert.Equal("таблица", File.ReadAllText(s.Shelf[0]));
         Assert.Equal(Path.Combine(c.Root, "new", "user", "Documents", "Музыка"), s.MusicFolder);
         Assert.Equal(["open:" + Path.Combine(c.Root, "new", "user", "App", "игра.exe"), "open:https://example.com"], s.Parts.Left.Select(p => p.Id));
         Assert.Equal(Path.Combine(c.Root, "old", "user") + " — прибраться", s.WidgetTodos[0].Text);     // the user's own words are left alone
@@ -168,6 +180,12 @@ public class OwnProfileTests
         Assert.Null(c.Read(c.New, "covers\\чужая.jpg"));                            // in place of what was there, not beside it
         var game = JsonSerializer.Deserialize<List<Game>>(c.Read(c.New, "games.json")!)![0];
         Assert.Equal((Path.Combine(c.Root, "new", "user", "Games", "one.exe"), @"C:\Program Files"), (game.Exe, game.Note));
+        Assert.Equal(@"D:\Программы\Google\chrome.exe", JsonNode.Parse(c.Read(c.New, "usage.json")!)!["Programs"]!["chrome"]!["Path"]!.GetValue<string>());
+        // half the screen: half the way (and what stood on another screen is seen to where it is put)
+        Assert.Equal((650d, 50d), (s.CenterX, s.Top));
+        Assert.Equal([1280d, 360d], s.AttachAt!);
+        Assert.Equal([100d, 0d], s.AppPlaces["chrome"]);
+        Assert.Equal([-800d, 20d], s.AppPlaces["beside"]);
         Assert.False(Directory.Exists(c.New.Incoming));
         Assert.Null(Profile.SwapIfWaiting(c.New));                                   // once
 
@@ -242,8 +260,20 @@ public class OwnProfileTests
         using (File.Open(Path.Combine(c.New.Local, "covers", "чужая.jpg"), FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Null(Profile.SwapIfWaiting(c.New));
         Assert.Equal(("[]", "была здесь"), (c.Read(c.New, "notes.json"), c.Read(c.New, "covers\\чужая.jpg")));
-        Assert.True(File.Exists(Path.Combine(c.New.Incoming, "failed.json")) || !Directory.Exists(c.New.Incoming));
+        Assert.True(Profile.Failed(c.New));
+        Assert.False(Profile.Failed(c.New));         // told once
         Assert.Null(Profile.SwapIfWaiting(c.New));   // it isn't tried for ever
+        Assert.False(Directory.Exists(c.New.Incoming));
         Assert.Equal("[]", c.Read(c.New, "notes.json"));
+        // the same on the way back: what was there before is the only copy, and stays
+        using (var open = Profile.Open(c.File_, "", c.New)) Profile.Prepare(open, c.New, k => k, false);
+        Assert.Equal("loaded", Profile.SwapIfWaiting(c.New)!.Kind);
+        Profile.PrepareBack(c.New, Profile.Last(c.New)!, false);
+        using (File.Open(Path.Combine(c.New.Roaming, "notes.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Null(Profile.SwapIfWaiting(c.New));
+        Assert.Equal(c.Read(c.Old, "notes.json"), c.Read(c.New, "notes.json"));
+        Profile.PrepareBack(c.New, Profile.Last(c.New)!, false);
+        Assert.Equal("back", Profile.SwapIfWaiting(c.New)!.Kind);
+        Assert.Equal(("[]", "была здесь"), (c.Read(c.New, "notes.json"), c.Read(c.New, "covers\\чужая.jpg")));
     }
 }

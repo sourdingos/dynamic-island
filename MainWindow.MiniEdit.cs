@@ -204,7 +204,7 @@ public partial class MainWindow
             var q = box.Text.Trim();
             if (SiteLinks.AddressFrom(q) is { } site) found.Children.Add(MiniChip(Picture(site), SiteLinks.NameOf(site), () => Open(site)));
             // nothing typed yet: what is on Home, that is what one uses
-            var paths = q.Length == 0 ? _settings.DockApps.Take(10).Select(p => (Name: KindOf(new MiniPart { Id = OpenPart + p })!.Name, Path: p)) : _apps.Search(q, 8).Select(a => (a.Name, a.Path));
+            var paths = q.Length == 0 ? DockHere.Take(10).Select(p => (Name: KindOf(new MiniPart { Id = OpenPart + p })!.Name, Path: p)) : _apps.Search(q, 8).Select(a => (a.Name, a.Path));
             foreach (var (name, path) in paths) found.Children.Add(MiniChip(Picture(path), name, () => Open(path)));
             if (found.Children.Count == 0) found.Children.Add(SettingsHint(q.Length == 0 ? L.T("Начните вводить название программы.") : L.T("Ничего не найдено")));
             Remeasure();

@@ -174,11 +174,12 @@ public partial class MainWindow
         Snap(folder, "home-own");
 
         // a note written right there
-        var box = FindAll<TextBox>(Tile("w:notes")).First();
+        var box = FindAll<FormatBox>(Tile("w:notes")).First();
         int before = NotesStore.Notes.Count;
-        box.Text = "Забрать заказ из пункта выдачи";
+        box.SelectAll();
+        await TypeInto(box, "Забрать заказ из пункта выдачи");
         await Task.Delay(900);
-        check($"what is typed into the note is kept ({NotesStore.Notes.Count - before:+0;-0;0} notes)", NotesStore.Notes.Any(n => n.Text == "Забрать заказ из пункта выдачи"));
+        check($"what is typed into the note is kept ({NotesStore.Notes.Count - before:+0;-0;0} notes; «{box.Value.Text}»)", NotesStore.Notes.Any(n => n.Text == "Забрать заказ из пункта выдачи"));
 
         // clicks
         OpenHomeWidget("calendar");

@@ -32,14 +32,17 @@ public partial class MainWindow
         _ = _apps.EnsureLoadedAsync().ContinueWith(_ => Dispatcher.InvokeAsync(BuildApps));
     }
 
+    /// <summary>Those of the row that are on this computer.</summary>
+    private IEnumerable<string> DockHere => _settings.DockApps.Where(p => AppIndex.IsStoreApp(p) || SiteLinks.IsSite(p) || File.Exists(p) || Directory.Exists(p));
+
     private void BuildApps()
     {
         AppsRow.Children.Clear();
         _appDots.Clear();
-        _settings.DockApps.RemoveAll(p => !AppIndex.IsStoreApp(p) && !SiteLinks.IsSite(p) && !File.Exists(p) && !Directory.Exists(p));
-        foreach (var path in _settings.DockApps) AppsRow.Children.Add(MakeAppItem(path));
+        // (own) what isn't on this computer (now) isn't shown, but not forgotten either: it may be installed yet, on a computer the profile was taken to
+        foreach (var path in DockHere) AppsRow.Children.Add(MakeAppItem(path));
         AppsRow.Children.Add(MakePlusButton());
-        if (_settings.DockApps.Count == 0)
+        if (!DockHere.Any())
         {
             var hint = new TextBlock
             {

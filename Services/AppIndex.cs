@@ -20,6 +20,14 @@ public sealed class AppIndex
 
     private void Load()
     {
+        var found = Shortcuts();
+        AddStoreApps(found);
+        _apps = found.Values.OrderBy(a => a.Name).ToList();
+    }
+
+    /// <summary>The shortcuts of the Start menu and the desktop, by name.</summary>
+    internal static Dictionary<string, App> Shortcuts()
+    {
         var found = new Dictionary<string, App>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in new[]
                  {
@@ -43,8 +51,7 @@ public sealed class AppIndex
             }
             catch (Exception ex) { Log.Write("apps: start menu scan: " + ex.GetType().Name + ": " + ex.Message); }
         }
-        AddStoreApps(found);
-        _apps = found.Values.OrderBy(a => a.Name).ToList();
+        return found;
     }
 
     /// <summary>

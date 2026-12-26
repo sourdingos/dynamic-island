@@ -51,7 +51,7 @@ public partial class MainWindow
         _profileSays.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         _profileSays.Visibility = Visibility.Collapsed;
         ProfileHost.Children.Add(SettingsTile(L.T("ПРОФИЛЬ: ПЕРЕНОС НА ДРУГОЙ КОМПЬЮТЕР"),
-            SettingsHint(L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, виджеты, темы, свои звуки и картинки.")),
+            SettingsHint(L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, время в программах, виджеты, темы, свои звуки и картинки.")),
             password,
             SettingsHint(L.T("С паролем файл зашифрован, и в нём есть ключ Gemini. Без пароля ваши заметки прочтёт любой, у кого окажется файл. Забытый пароль не восстановить.")),
             _profileKeys, _profileSays, _profileInside, _profileLast));
@@ -64,13 +64,16 @@ public partial class MainWindow
         if (_profileAsk is { } ask) return ask(save);
 #endif
         var filter = L.T("Профиль острова") + "|*" + Profile.Extension;
-        if (save)
+        bool was = _pinnedOpen;
+        _pinnedOpen = true;   // the panel waits for the answer
+        try
         {
-            var to = new Microsoft.Win32.SaveFileDialog { Title = L.T("Сохранить профиль"), FileName = $"Atoll {DateTime.Now:yyyy-MM-dd}{Profile.Extension}", Filter = filter, DefaultExt = Profile.Extension };
-            return to.ShowDialog(this) == true ? to.FileName : null;
+            Microsoft.Win32.FileDialog ask_ = save
+                ? new Microsoft.Win32.SaveFileDialog { Title = L.T("Сохранить профиль"), FileName = $"Atoll {DateTime.Now:yyyy-MM-dd}{Profile.Extension}", Filter = filter, DefaultExt = Profile.Extension }
+                : new Microsoft.Win32.OpenFileDialog { Title = L.T("Загрузить профиль"), Filter = filter + "|" + L.T("Все файлы") + "|*.*" };
+            return ask_.ShowDialog(this) == true ? ask_.FileName : null;
         }
-        var from = new Microsoft.Win32.OpenFileDialog { Title = L.T("Загрузить профиль"), Filter = filter + "|" + L.T("Все файлы") + "|*.*" };
-        return from.ShowDialog(this) == true ? from.FileName : null;
+        finally { _pinnedOpen = was; }
     }
 
     private void ProfileSays(string text, bool bad = false)
@@ -79,6 +82,10 @@ public partial class MainWindow
         _profileSays.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _profileSays.SetResourceReference(TextBlock.ForegroundProperty, bad ? "Danger" : "Fg2");
     }
+
+    /// <summary>The user's own folders the island only shows aren't in the file: he is told which.</summary>
+    private static string StayedOutside(Profile.About a) => a.Outside.Count == 0 ? ""
+        : " " + L.F("Ваши папки и большие файлы остались на месте, перенесите их сами: {0}.", string.Join(", ", a.Outside.Take(6)) + (a.Outside.Count > 6 ? "…" : ""));
 
     private void ProfileBusy(bool busy)
     {
@@ -95,7 +102,7 @@ public partial class MainWindow
         _usage?.Save(wait: true);
         _games?.Save(wait: true);
         _mangas?.Save(wait: true);
-        _settings.Save();
+        if (!_settings.Save()) throw new Profile.Trouble(L.T("Файл настроек не записывается"));
     }
 
     private async Task SaveProfile()
@@ -116,7 +123,7 @@ public partial class MainWindow
                 Interlocked.Exchange(ref shown, n);
                 Dispatcher.BeginInvoke(() => { if (_profileBusy) ProfileSays(L.F("Собираю… {0}", DownloadWatcher.FormatBytes(n))); });
             }));
-            ProfileSays(L.F("Готово: {0}. {1}, {2}.", Path.GetFileName(file), Profile.Words(about), DownloadWatcher.FormatBytes(new FileInfo(file).Length))
+            ProfileSays(L.F("Готово: {0}. В нём {1}, {2}.", Path.GetFileName(file), Profile.Words(about), DownloadWatcher.FormatBytes(new FileInfo(file).Length)) + StayedOutside(about)
                 + (key.Length > 0 && password.Length == 0 ? " " + L.T("Ключ Gemini не вошёл: он переносится только с паролем.") : ""));
             var show = new Button { Style = (Style)FindResource("ToolChip"), Content = L.T("Показать в папке"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 4) };
             show.Click += (_, _) => SafeShell.ShowInFolder(file);
@@ -193,7 +200,7 @@ public partial class MainWindow
             Children =
             {
                 Say(L.F("Профиль от {0}, компьютер {1}, версия {2}", a.Made.ToString("d MMMM yyyy, HH:mm", Loc.Culture), a.Computer, a.Version), muted: false),
-                Say(L.F("В нём {0}.", Profile.Words(a)) + (a.Key ? " " + L.T("И ключ Gemini.") : "")),
+                Say(L.F("В нём {0}.", Profile.Words(a)) + (a.Key ? " " + L.T("И ключ Gemini.") : "") + StayedOutside(a)),
                 Say(L.T("Он заменит всё, что сейчас есть в этом острове. Прежнее не пропадёт: вернуть его можно будет здесь же.")),
                 Say(L.T("Не переносятся входы на сайтах (чаты, Яндекс Музыка): Windows шифрует их для одного компьютера, войдите заново. ИИ-агентов подключите снова в их разделе.")),
                 new WrapPanel { Margin = new Thickness(0, 4, 0, 0), Children = { go, no } },
@@ -214,7 +221,11 @@ public partial class MainWindow
         {
             var places = ProfilePlaces;
             bool starts = StartsWithWindows();
-            await Task.Run(() => Profile.Prepare(open, places, Settings.Seal, starts));
+            await Task.Run(() =>
+            {
+                var shortcuts = AppIndex.Shortcuts();
+                Profile.Prepare(open, places, Settings.Seal, starts, name => shortcuts.GetValueOrDefault(name)?.Path);
+            });
             CloseProfile();
             RestartForProfile();
         }
@@ -262,7 +273,7 @@ public partial class MainWindow
         {
             if (!sure) { sure = true; way.Content = L.T("Точно? Остров перезапустится"); return; }
             try { SaveEverything(); Profile.PrepareBack(ProfilePlaces, last, StartsWithWindows()); RestartForProfile(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("profile: back: " + ex.Message); ProfileSays(L.T("Не получилось") + ": " + ex.Message, bad: true); }
+            catch (Exception ex) when (ex is Profile.Trouble or IOException or UnauthorizedAccessException) { Log.Write("profile: back: " + ex.Message); ProfileSays(L.T("Не получилось") + ": " + ex.Message, bad: true); }
         };
         _profileLast.Children.Add(said);
         _profileLast.Children.Add(way);
@@ -271,7 +282,13 @@ public partial class MainWindow
     /// <summary>After a start with another profile: said once.</summary>
     private void TellOfProfile()
     {
-        if (Settings.ReadOnly && _profilePlaces == null || Profile.Last(ProfilePlaces) is not { Told: false } last) return;
+        if (Settings.ReadOnly && _profilePlaces == null) return;
+        if (Profile.Failed(ProfilePlaces))
+        {
+            ShowToast("\uE783", L.T("Профиль не встал на место"), L.T("Всё осталось как было: файлы острова держит другая программа. Попробуйте ещё раз"), () => OpenSettingsAt(ProfileHost), ms: 9000, keep: true);
+            return;
+        }
+        if (Profile.Last(ProfilePlaces) is not { Told: false } last) return;
         Profile.Told(ProfilePlaces, last);
         var words = last.Kind == "back" ? L.T("Всё снова так, как было до загрузки") : last.Missing.Count > 0 ? L.F("Не нашлось на этом компьютере: {0}", string.Join(", ", last.Missing.Take(4)) + (last.Missing.Count > 4 ? "…" : "")) : Profile.Words(last.About);
         ShowToast("\uE8F9", last.Kind == "back" ? L.T("Прежний профиль вернулся") : L.T("Профиль загружен"), words, () => OpenSettingsAt(ProfileHost), (Brush)FindResource("Accent"), ms: 9000, keep: true);

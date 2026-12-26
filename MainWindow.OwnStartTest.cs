@@ -35,7 +35,7 @@ public partial class MainWindow
         Click("15", ReminderHost);
         check($"«{_remindWhen.Says.Text}»", _remindWhen.Says.Text.StartsWith("Каждый раз через 15 мин после включения,") && Lit("15", ReminderHost) && !Lit("10", ReminderHost));
         Click(L.T("включения компьютера"), ReminderHost);
-        check("one of the two is always meant: the other goes on by itself", !_remindStart.On && _remindStart.Wake);
+        check("one of the two is always meant: the other goes on by itself", !_remindStart!.On && _remindStart.Wake);
         Click(L.T("включения компьютера"), ReminderHost); Click(L.T("выхода из сна"), ReminderHost);
         var own = Within(_remindStart.View).OfType<TextBox>().First();
         own.Text = "45";

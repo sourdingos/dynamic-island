@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks; cost: what moving things cost; profile: where the processor time goes'
+        description: 'look: the checks and pictures; speed: what holds the island up; sound: what is heard; part: one part of our checks; cost: what moving things cost; profile: where the processor time goes; carry: a profile loaded from another computer'
         type: choice
-        options: [look, speed, sound, part, cost, profile, glass]
+        options: [look, speed, sound, part, cost, profile, glass, carry]
         default: look
       part:
         description: 'which part ("time", "home", "sides"…): see OwnTestAsync; for cost: "rest"'
@@ -49,6 +49,10 @@ jobs:
         if: inputs.what == 'profile'
         shell: pwsh
         run: ./.github/profile.ps1 -part "${{ inputs.part }}"
+      - name: Carry
+        if: inputs.what == 'carry'
+        shell: pwsh
+        run: ./.github/carry.ps1
       - name: Glass
         if: inputs.what == 'glass'
         shell: pwsh

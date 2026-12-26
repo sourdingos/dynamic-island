@@ -71,6 +71,9 @@ public partial class MainWindow
         Safely("switched on", SeeStart);
         Safely("profile", () => _ = Later(TellOfProfile));
         async Task Later(Action act) { await Task.Delay(2500); Safely("profile", act); }
+#if DEBUG
+        if (Environment.GetCommandLineArgs() is var words && Array.IndexOf(words, "--profile-now") is >= 0 and var now) _ = ProfileNowAsync(words.ElementAtOrDefault(now + 1) ?? "");
+#endif
         IcsBox.Text = _settings.CalendarIcs;
         PomodoroFocusSwitch.IsChecked = _settings.PomodoroFocus;
         _ = _calendar.RefreshAsync(force: true);

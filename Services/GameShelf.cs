@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 
 namespace DynamicIsland.Services;
 
@@ -94,11 +95,15 @@ public sealed class GameShelf
         : Games.FirstOrDefault(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))
         ?? (GameFinder.Helper(exe) ? null : Games.Where(g => GameFinder.Inside(exe, g.Folder)).MaxBy(g => g.Folder.Length));
 
-    /// <summary>The same game from its shop or from its folder, or one put down by this name before it was installed.</summary>
+    /// <summary>The same game from its shop or from its folder, or one put down by this name before it was installed (or that isn't any more where it was).</summary>
     public Game? Same(GameFinder.Found f) =>
         Games.FirstOrDefault(g => f.Shop.Length > 0 && f.Id.Length > 0 && g.Shop == f.Shop && g.ShopId == f.Id)
         ?? Games.FirstOrDefault(g => f.Folder.Length > 0 && g.Folder.Equals(f.Folder, StringComparison.OrdinalIgnoreCase) || f.Exe.Length > 0 && g.Exe.Equals(f.Exe, StringComparison.OrdinalIgnoreCase))
-        ?? Games.FirstOrDefault(g => g.Folder.Length == 0 && g.Exe.Length == 0 && (g.Shop.Length == 0 || f.Shop.Length == 0 || g.Shop == f.Shop) && Plain(g.Name) == Plain(f.Name));
+        ?? Games.FirstOrDefault(g => (g.Shop.Length == 0 || f.Shop.Length == 0 || g.Shop == f.Shop) && Plain(g.Name) == Plain(f.Name)
+            && (g.Folder.Length == 0 && g.Exe.Length == 0 || Gone(g)));
+
+    /// <summary>It isn't where it was: moved to another disk, or the shelf was taken to another computer.</summary>
+    private static bool Gone(Game g) => (g.Folder.Length == 0 || !Directory.Exists(g.Folder)) && (g.Exe.Length == 0 || !File.Exists(g.Exe));
 
     /// <summary>A name without signs, marks and case: "Hades™ II" and "hades ii" are one.</summary>
     public static string Plain(string name) =>

@@ -536,7 +536,7 @@ public partial class MainWindow
         string last = "-";
         return () =>
         {
-            var apps = (Settings.ReadOnly ? DemoApps.Where(File.Exists) : _settings.DockApps.Where(p => !SiteLinks.IsSite(p))).Take(max).ToList();
+            var apps = (Settings.ReadOnly ? DemoApps.Where(File.Exists) : DockHere.Where(p => !SiteLinks.IsSite(p))).Take(max).ToList();
             var key = string.Join("|", apps);
             if (key == last) return;
             last = key;
