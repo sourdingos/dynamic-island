@@ -402,6 +402,36 @@ public sealed class Settings
     public int MangaEvery { get; set; }
     public DateTime? MangaAsked { get; set; }
 
+    // ---- (own) «Очистка фона»: MainWindow.Sweep.cs
+    /// <summary>What is closed: "all" (open windows and what works out of sight), "back" (only what works out of sight), "only" (the programs of <see cref="SweepOnly"/>).</summary>
+    public string SweepMode { get; set; } = "all";
+    /// <summary>Programs that are never closed, and those that alone are: names, files, folders (<see cref="AppList"/>).</summary>
+    public List<string> SweepNever { get; set; } = [];
+    public List<string> SweepOnly { get; set; } = [];
+    /// <summary>What stays by its kind: the program worked in last; what is heard; the shops games are started from; what drives the devices; VPN, remote access and machines in the machine.</summary>
+    public bool SweepKeepFront { get; set; }
+    public bool SweepKeepHeard { get; set; } = true;
+    public bool SweepKeepShops { get; set; } = true;
+    public bool SweepKeepDevices { get; set; } = true;
+    public bool SweepKeepNets { get; set; } = true;
+    /// <summary>The list is shown first; else a press closes at once.</summary>
+    public bool SweepAsk { get; set; } = true;
+    /// <summary>What asks about saving is ended all the same.</summary>
+    public bool SweepForce { get; set; }
+    /// <summary>What stays gives back the memory it doesn't work with now.</summary>
+    public bool SweepUnload { get; set; }
+    /// <summary>By itself as a game begins, and all of it back as the game is over.</summary>
+    public bool SweepWithGame { get; set; }
+    public bool SweepBackAfter { get; set; }
+    public string SweepHotkey { get; set; } = "";
+
+    // ---- (own) the island's shortcuts keep quiet: MainWindow.Quiet.cs
+    public bool KeysOffInGames { get; set; }
+    /// <summary>Programs in front of which they do (<see cref="AppList"/>).</summary>
+    public List<string> KeysOffIn { get; set; } = [];
+    /// <summary>But for the screenshot and the recording.</summary>
+    public bool KeysOffButShots { get; set; }
+
     // live activities & extras
     public bool GameStats { get; set; }
     /// <summary>The FPS pill only for the programs in <see cref="GameStatsApps"/>, not for every full-screen one.</summary>
@@ -750,6 +780,8 @@ public sealed class Settings
         AnimationSpeed = Math.Clamp(AnimationSpeed, 50, 250);
         AnimationBounce = Math.Clamp(AnimationBounce, 0, 100);
         MangaOff ??= []; MangaLanguages ??= ["ru", "en"]; ShelfLook ??= []; ShelfOrder ??= [];
+        SweepNever ??= []; SweepOnly ??= []; KeysOffIn ??= [];
+        if (SweepMode is not ("all" or "back" or "only")) SweepMode = "all";
         if (GameSpan != "own" && !DynamicIsland.Services.GameStats.Spans.Contains(GameSpan)) GameSpan = "week";
     }
 

@@ -20,6 +20,7 @@ public partial class MainWindow
         "calendar" or "month" => MonthWidget(body, big: true),
         "notes" => NotesBig(body),
         "todo" => TodoWidget(body, compact: false),
+        "sweep" => SweepOpened(body),
         "clipboard" => ClipboardBig(body),
         "reminders" => RemindersBig(body),
         "system" => SystemBig(body),

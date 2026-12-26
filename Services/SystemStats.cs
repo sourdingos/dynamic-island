@@ -173,4 +173,11 @@ public sealed class SystemStats : IDisposable
     }
 
     [DllImport("kernel32.dll")] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+
+    /// <summary>(own) Memory in use and all there is, in bytes.</summary>
+    public static (long Used, long Whole) Memory()
+    {
+        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        return GlobalMemoryStatusEx(ref mem) ? ((long)(mem.ullTotalPhys - mem.ullAvailPhys), (long)mem.ullTotalPhys) : (0, 0);
+    }
 }

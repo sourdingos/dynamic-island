@@ -82,6 +82,7 @@ public partial class MainWindow
 
         new("control", L.T("Пункт управления"), L.T("Wi‑Fi, Bluetooth, VPN, вывод звука, чистый стол"), WidgetSize.Medium, GPc, "\uE9E9"),
         new("power", L.T("Питание"), L.T("Блокировка, сон, перезагрузка, выключение"), WidgetSize.Medium, GPc, "\uE7E8", Expands: false),
+        new("sweep", L.T("Очистка фона"), L.T("Закрыть лишнее одной кнопкой: перед игрой или когда компьютер тормозит"), WidgetSize.Medium, GPc, SweepGlyph),
         new("mixer", L.T("Громкость программ"), L.T("Игра тише, Discord громче — отдельно для каждой"), WidgetSize.Medium, GPc, "\uE767"),
         new("output", L.T("Вывод звука"), L.T("Колонки или наушники в один клик"), WidgetSize.Medium, GPc, "\uE7F5", Expands: false),
         new("discord", "Discord", L.T("Микрофон и звук Discord, идёт ли звонок"), WidgetSize.Medium, GPc, "\uE7F6", Expands: false),
@@ -830,6 +831,7 @@ public partial class MainWindow
         "clipboard" or "reminders" => (380, 420),
         "system" or "top" => (400, 430),
         "control" => (380, 340),
+        "sweep" => (560, 470),
         "mixer" => (400, 340),
         "timer" or "stopwatch" => (338, 400),
         "worldclock" => (380, 400),
@@ -1155,6 +1157,7 @@ public partial class MainWindow
         "gameone" => GameOneWidget(body),
         "control" => ControlWidget(body),
         "power" => PowerWidget(body),
+        "sweep" => SweepWidget(body),
         "mixer" => MixerWidget(body),
         "output" => OutputWidget(body),
         "discord" => DiscordWidget(body),

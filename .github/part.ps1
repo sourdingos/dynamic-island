@@ -20,6 +20,10 @@ app.whenReady().then(() => new BrowserWindow({ x: 20, y: 40, width: 1000, height
 '@ | Set-Content "$app\resources\app\main.js"
   Get-ChildItem $app -Filter *.exe | ForEach-Object Name
 }
+if ($part -match 'sweepreal') {   # programs that stand in for others', to be closed: tests\StandIn
+  dotnet build tests/StandIn/StandIn.csproj -c Release -r win-x64 --self-contained false -v q -nologo
+  $env:ATOLL_STANDIN = "$pwd\tests\StandIn\bin\Release\net10.0-windows\win-x64"
+}
 $plain = $exe
 if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
 if ($part -match 'before:') {

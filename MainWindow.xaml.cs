@@ -3402,8 +3402,9 @@ public partial class MainWindow : Window
     {
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
-            if (!Native.RegisterHotKey(_hwnd, id, mods, vk))
+            if ((!_keysQuiet || _settings.KeysOffButShots && id >= 3) && !Native.RegisterHotKey(_hwnd, id, mods, vk))
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
+        if (_keysQuiet) return;   // (own) the program in front has the keys now: MainWindow.Quiet.cs
         RegisterCommandHotkey();
         foreach (var k in OwnKeys) RegisterKey(k);
         if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
@@ -3413,6 +3414,7 @@ public partial class MainWindow : Window
     private void UnregisterHotkeys()
     {
         for (int id = 1; id <= 9; id++) Native.UnregisterHotKey(_hwnd, id);
+        Native.UnregisterHotKey(_hwnd, SweepKey.Id);
         HoldTab(false);
     }
 
@@ -3433,7 +3435,7 @@ public partial class MainWindow : Window
 
     private bool RegisterCommandHotkey()
     {
-        if (_hwnd == IntPtr.Zero) return true;
+        if (_hwnd == IntPtr.Zero || _keysQuiet) return true;
         Native.UnregisterHotKey(_hwnd, 5);
         Native.UnregisterHotKey(_hwnd, 6);
         var hk = CommandHotkeys.FirstOrDefault(h => h.Name == _settings.CommandHotkey);
@@ -3494,6 +3496,7 @@ public partial class MainWindow : Window
                 case 7: ToggleOpenFromKeyboard(); break;
                 case 8: ToggleDebugPanel(); break;
                 case 9: ToggleGhost(); break;
+                case 12: PressSweep(); break;
                 case TabKeyId: TurnPage(1); break;
                 case TabBackId: TurnPage(-1); break;
             }

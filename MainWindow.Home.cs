@@ -45,7 +45,7 @@ public partial class MainWindow
         ("games", "MSL", "TabFun"), ("gameshelf", "MSTL", "TabFun"), ("gameone", "MSTL", "TabFun"), ("manga", "MSL", "TabFun"), ("mangashelf", "MSTL", "TabFun"),
         ("usage", "MSL", "TabDay"), ("focus", "SM", ""), ("volume", "ST", ""), ("countdown", "SM", "open"),
         ("clock", "SM", "open"), ("worldclock", "MSL", "open"), ("weather", "MSL", "TabWeather"), ("sun", "SM", "TabWeather"), ("music", "MS", "TabMusic"), ("photos", "MSTL", "open"),
-        ("control", "MSTL", "TabSystem"), ("power", "MS", ""), ("mixer", "ML", "TabSystem"), ("output", "MS", "TabSystem"), ("discord", "MS", "TabSystem"),
+        ("control", "MSTL", "TabSystem"), ("sweep", "MST", "open"), ("power", "MS", ""), ("mixer", "ML", "TabSystem"), ("output", "MS", "TabSystem"), ("discord", "MS", "TabSystem"),
         ("privacy", "MS", "TabSystem"), ("devices", "MS", "TabSystem"), ("temps", "MS", "TabSystem"),
         ("system", "MSL", "TabSystem"), ("top", "ML", "TabSystem"), ("cpu", "SM", "TabSystem"), ("gpu", "SM", "TabSystem"), ("ram", "SM", "TabSystem"), ("disk", "SM", "TabSystem"),
         ("net", "SM", "TabSystem"), ("battery", "S", "TabSystem"), ("calc", "L", ""), ("water", "S", ""), ("breathe", "S", ""), ("moon", "S", ""), ("tree", "M", ""),

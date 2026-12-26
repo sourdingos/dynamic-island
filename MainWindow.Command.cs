@@ -173,6 +173,7 @@ public partial class MainWindow
         (["игры", "развлечения", "games", "steam"], L.T("Игры и время в них"), "\uE7FC", () => OpenFun("games")),
         (["манга", "манхва", "главы", "manga"], L.T("Манга и новые главы"), "\uE8F1", () => OpenFun("manga")),
         (["система", "system", "cpu", "gpu"], L.T("Система"), "", () => OpenTab(TabSystem)),
+        (["очистка фона", "очистить", "фон", "закрыть всё", "закрыть все", "разгрузить", "тормозит", "sweep"], L.T("Очистить фон"), SweepGlyph, PressSweep),
         (["блокировка", "заблокировать", "lock"], L.T("Заблокировать компьютер"), "", () => Native.LockWorkStation()),
         (["не беспокоить", "фокус", "focus", "dnd"], FocusMode.IsOn ? L.T("Выключить «Не беспокоить»") : L.T("Не беспокоить на 1 час"), "",
             () => { if (FocusMode.IsOn) FocusMode.End(); else FocusMode.Start(TimeSpan.FromHours(1)); }),

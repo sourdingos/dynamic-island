@@ -1395,6 +1395,8 @@
                 <StackPanel x:Name="SoundHost"/>
                   </StackPanel>
                   <StackPanel Tag="Действия|&#xE756;" Visibility="Collapsed">
+                <!-- own: MainWindow.Quiet.cs -->
+                <StackPanel x:Name="SweepHost"/>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="КОМАНДА, ПЕРЕВОД, ЗАПИСЬ" Margin="0,0,0,10"/>
@@ -1439,6 +1441,7 @@
                         <TextBlock x:Name="CommandHotkeyStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                       </StackPanel>
                     </DockPanel>
+                    <StackPanel x:Name="KeysQuietHost"/>
                   </StackPanel>
                 </Border>
                   </StackPanel>

@@ -20,6 +20,7 @@ public partial class MainWindow
         ["dnd"] = ("#8E8CF8", "#5E5CE6"), ["mic"] = ("#FF9F6B", "#F0702E"), ["sound"] = ("#5AC8FA", "#2BA6D6"), ["output"] = ("#6FDBFF", "#2BA6D6"),
         ["theme"] = ("#FFD60A", "#E0B400"), ["lock"] = ("#A0A0A8", "#6C6C74"), ["note"] = ("#FFD60A", "#E0B400"), ["remind"] = ("#FF9F6B", "#F0702E"), ["timer5"] = ("#FFB340", "#F08A00"), ["find"] = ("#3A9BFF", "#0A6CE0"),
         ["sleep"] = ("#8E8CF8", "#5E5CE6"), ["restart"] = ("#FFB340", "#F08A00"), ["shutdown"] = ("#FF6B61", "#E0352B"), ["signout"] = ("#5AC8FA", "#2BA6D6"),
+        ["sweep"] = ("#4AE3C4", "#1FAE90"),
     };
 
     private static Brush ChipBrush(string id)
@@ -56,6 +57,7 @@ public partial class MainWindow
         ("restart", "\uE777", L.T("Перезагрузка")),
         ("shutdown", "\uE7E8", L.T("Выключение")),
         ("signout", "\uF3B1", L.T("Выйти из системы")),
+        ("sweep", SweepGlyph, L.T("Очистка фона")),
     ];
 
     /// <summary>What can be done with the computer itself. Done at once: Windows asks by itself if something isn't saved.</summary>
@@ -170,6 +172,7 @@ public partial class MainWindow
             case "remind": NewReminder(); break;
             case "timer5": StartQuickTimer(TimeSpan.FromMinutes(5)); break;
             case "find": ToggleCommandBar(); break;
+            case "sweep": PressSweep(); break;
             default: return false;
         }
         RefreshActions();

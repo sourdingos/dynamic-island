@@ -76,7 +76,7 @@ public partial class MainWindow
         Clock.Tick(now, passed, front, pid => Native.ProcessPath(pid).Equals(_gameExe, StringComparison.OrdinalIgnoreCase), _settings.GamesWhileOpen);
         if (Clock.Now is { } s)
         {
-            if (s.Game != was) Log.Write("game: begun");   // which one is nobody's business but the player's
+            if (s.Game != was) { Log.Write("game: begun"); SweepAsGameBegins(); }   // which one is nobody's business but the player's
             if (s.Seconds >= WorthPlaying && s.Game.State is "" or "planned" && s.Game.Counted() >= WorthPlaying) { Games.SetState(s.Game, "playing", now); RefreshGames(); }
             if (Clock.TimeForRest(_settings.GameRest)) TellOfRest(s);
         }
@@ -124,6 +124,7 @@ public partial class MainWindow
     {
         int seconds = (int)Math.Round(s.Seconds);
         Log.Write($"game: over, {seconds / 60} min");
+        SweepAsGameEnds();
         if (seconds >= GameClock.LeastSession) Games.AddSession(s.Game, s.Start, seconds);
         Games.Save();
         RefreshGames();

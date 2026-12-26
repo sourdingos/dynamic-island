@@ -45,12 +45,12 @@ public partial class MainWindow
             : L.T("Нажмите, затем нажмите сами клавиши: Ctrl+Alt+Z, F8, Pause — любые."),
     };
 
-    private OwnKey[] OwnKeys => [OpenKey, GhostKey];
+    private OwnKey[] OwnKeys => [OpenKey, GhostKey, SweepKey];
 
     /// <summary>Turns the key on; false when another program already owns it.</summary>
     private bool RegisterKey(OwnKey k)
     {
-        if (_hwnd == IntPtr.Zero) return true;
+        if (_hwnd == IntPtr.Zero || _keysQuiet) return true;
         Native.UnregisterHotKey(_hwnd, k.Id);
         if (Hotkeys.Parse(k.Get()) is not { } key) return true;   // off
         bool ok = Native.RegisterHotKey(_hwnd, k.Id, key.Mods | Native.MOD_NOREPEAT, key.Vk);
@@ -71,6 +71,7 @@ public partial class MainWindow
         _ when key == _settings.CommandHotkey => L.T("командная строка"),
         _ when by != OpenKey && key == _settings.OpenHotkey => L.T("открыть остров"),
         _ when by != GhostKey && key == _settings.GhostHotkey => L.T("прозрачный или обычный"),
+        _ when by != SweepKey && key == _settings.SweepHotkey => L.T("очистить фон"),
         _ => null,
     };
 
@@ -140,7 +141,7 @@ public partial class MainWindow
     private void WatchTabKey(Native.POINT cursor)
     {
         WatchRest(cursor);
-        HoldTab(_settings.TabTurns && _mode == Mode.Expanded && !IsActive && !_atelier && !_editMode && _menusOpen == 0 && (_rest != null || CursorOnIsland()));
+        HoldTab(_settings.TabTurns && !_keysQuiet && _mode == Mode.Expanded && !IsActive && !_atelier && !_editMode && _menusOpen == 0 && (_rest != null || CursorOnIsland()));
     }
 
     /// <summary>

@@ -41,6 +41,7 @@ public partial class MainWindow
         });
         AddToggle("out", "", L.T("Вывод звука"), Color.FromRgb(0x0A, 0x84, 0xFF), SwitchOutput);
 
+        AddPower(SweepGlyph, L.T("Очистить фон"), PressSweep);
         foreach (var id in PowerActions.Where(id => id != "signout")) AddPower(ActionFace(id).Glyph, ActionFace(id).Label, () => RunSwitch(id));
 
         _controlTimer.Tick += async (_, _) => await Measure("control", RefreshControlsAsync);

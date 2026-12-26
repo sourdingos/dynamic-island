@@ -206,6 +206,47 @@ public sealed class AudioService
         return names;
     }
 
+    /// <summary>
+    /// (own) The processes that are heard now, or listen to a microphone: music, a film, a call. A stream that is open but silent isn't
+    /// heard; between two notes there is silence too, so it is listened to for a moment. Waits: not on the UI thread.
+    /// </summary>
+    public HashSet<int> Heard(int looks = 6)
+    {
+        var heard = new HashSet<int>();
+        foreach (var flow in new[] { DataFlow.Render, DataFlow.Capture })
+        {
+            var open = new List<(int Id, AudioSessionControl Session)>();
+            var devices = new List<MMDevice>();
+            try
+            {
+                foreach (var dev in _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active))
+                {
+                    devices.Add(dev);
+                    var manager = dev.AudioSessionManager;
+                    manager.RefreshSessions();
+                    var sessions = manager.Sessions;
+                    for (int i = 0; i < sessions.Count; i++)
+                    {
+                        var s = sessions[i];
+                        if (s.IsSystemSoundsSession || s.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                        int id = (int)s.GetProcessID;
+                        if (id == 0) continue;
+                        if (flow == DataFlow.Capture) heard.Add(id); else open.Add((id, s));
+                    }
+                }
+                for (int n = 0; n < looks && open.Count > 0; n++)
+                {
+                    if (n > 0) Thread.Sleep(60);
+                    foreach (var (id, s) in open) if (s.AudioMeterInformation.MasterPeakValue > 0.0005f) heard.Add(id);
+                    open.RemoveAll(o => heard.Contains(o.Id));
+                }
+            }
+            catch (Exception ex) { Log.Error("audio: who is heard", ex); }   // a device went away, a session ended
+            finally { foreach (var d in devices) d.Dispose(); }
+        }
+        return heard;
+    }
+
     /// <summary>Default microphone mute (affects every app: Discord, Zoom, games…).</summary>
     public bool? MicMuted
     {
