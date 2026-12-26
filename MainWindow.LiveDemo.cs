@@ -231,16 +231,11 @@ public partial class MainWindow
                 HideAppChips.BringIntoView(new Rect(0, -60, 10, 330));
                 break;
             case "notepaste":   // a long text pasted into a new note (all of its lines stay)
-                NewNoteBox.Text = arg.Replace("\\n", Environment.NewLine);   // "\n" written as two characters in the command file
-                NewNoteBox.CaretIndex = NewNoteBox.Text.Length;
+                RenderNotes();
+                _noteNew!.Box.Put(RichText.Of(arg.Replace("\\n", "\n")));   // "\n" written as two characters in the command file
                 break;
             case "notesave":
-                if (NewNoteBox.Text.Trim().Length > 0)
-                {
-                    NotesStore.Notes.Insert(0, new Note { Text = NewNoteBox.Text.Trim() });
-                    NewNoteBox.Clear();
-                    RenderNotes();
-                }
+                SaveNewNote();
                 break;
             case "vpnapp":  // the VPN tile without a Windows VPN profile: opens your VPN app
                 ShowToast("", L.F("Открываю {0}", arg), null, null, new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58)), ms: 2200);

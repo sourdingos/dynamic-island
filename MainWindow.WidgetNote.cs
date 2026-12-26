@@ -39,22 +39,22 @@ public partial class MainWindow
         head.Children.Add(title);
         root.Children.Add(head);
 
-        var box = new TextBox
+        var box = new FormatBox
         {
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             SelectionBrush = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xD6, 0x0A)),
-            FontSize = size == WidgetSize.Small ? 15 : 14, FontWeight = size == WidgetSize.Small ? FontWeights.SemiBold : FontWeights.Normal,
-            TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, AcceptsTab = false, Padding = new Thickness(0), Margin = new Thickness(-2, 0, 0, 0),
+            FontSize = size == WidgetSize.Small ? 15 : 14, FontWeight = size == WidgetSize.Small ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(-FormatBox.Edge, 0, 0, 0),
             VerticalScrollBarVisibility = size == WidgetSize.Small ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
-            Cursor = Cursors.IBeam,
         };
         box.SetResourceReference(ForegroundProperty, "WFg");
         box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "WFg");
         System.Windows.Automation.AutomationProperties.SetName(box, L.T("Текст заметки"));
         var hint = W(L.T("Нажмите и пишите — сохранится само"), size == WidgetSize.Small ? 13 : 13.5, null, Dim);
         hint.TextWrapping = TextWrapping.Wrap; hint.IsHitTestVisible = false; hint.VerticalAlignment = VerticalAlignment.Top;
-        var page = new Grid { Children = { box, hint } };
+        var under = new StackPanel();
+        DockPanel.SetDock(under, Dock.Bottom);
+        var page = new DockPanel { Children = { under, new Grid { Children = { box, hint } } } };
         Grid.SetRow(page, 1); root.Children.Add(page);
+        GiveFormatMenu(box, under);
 
         StackPanel? others = null;
         if (size == WidgetSize.Large)
@@ -63,24 +63,23 @@ public partial class MainWindow
             Grid.SetRow(others, 2); root.Children.Add(others);
         }
 
-        NoteTyping.Attach(box);
-
         Note? current = StickyNote.Current(NotesStore.Notes, _settings.StickyNote);
-        bool editing = false, filling = false;
+        bool editing = false;
+        (string?, string?) filled = ("-", null);   // what the field holds, as it is kept
         var save = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         void Commit()
         {
             save.Stop();
-            current = StickyNote.Commit(NotesStore.Notes, current, box.Text, DateTime.Now);
+            current = StickyNote.Commit(NotesStore.Notes, current, box.Value, DateTime.Now);
+            filled = (current?.Text, current?.Format);
             _settings.StickyNote = current?.Created;
             NotesStore.Save();
             if (!Settings.ReadOnly) _settings.Save();
         }
         save.Tick += (_, _) => Commit();
-        box.TextChanged += (_, _) =>
+        box.Edited += () =>
         {
-            hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (filling) return;
+            hint.Visibility = box.Blank ? Visibility.Visible : Visibility.Collapsed;
             save.Stop(); save.Start();   // saved half a second after the last key
         };
 
@@ -118,7 +117,7 @@ public partial class MainWindow
         {
             if (save.IsEnabled) Commit();
             current = null; _settings.StickyNote = null;
-            filling = true; box.Text = ""; filling = false;
+            box.Value = RichText.Empty;
             hint.Visibility = Visibility.Visible;
             if (Host() is { } h && !_widgetsEditing) { editing = true; h.Raised = true; Dispatcher.BeginInvoke(() => { box.Focus(); Keyboard.Focus(box); }, DispatcherPriority.Input); }
             else if (Host() == null) { Activate(); Dispatcher.BeginInvoke(() => { box.Focus(); Keyboard.Focus(box); }, DispatcherPriority.Input); }
@@ -138,9 +137,9 @@ public partial class MainWindow
             if ((editing || box.IsKeyboardFocusWithin || save.IsEnabled) && !force) return;   // never under the user's fingers
             if (current != null && !NotesStore.Notes.Contains(current)) current = StickyNote.Current(NotesStore.Notes, null);   // deleted in the Notes tab
             current ??= StickyNote.Current(NotesStore.Notes, _settings.StickyNote);
-            var text = current?.Text ?? "";
-            if (text != box.Text) { filling = true; box.Text = text; filling = false; }
-            hint.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var now = (current?.Text, current?.Format);
+            if (now != filled || force) { filled = now; box.Value = current?.Rich ?? RichText.Empty; }
+            hint.Visibility = box.Blank ? Visibility.Visible : Visibility.Collapsed;
             if (others == null) return;
             var rest = NotesStore.Notes.Where(n => n != current).Take(4).ToList();
             var key = string.Join("\n", rest.Select(n => n.Created.Ticks + n.Text));

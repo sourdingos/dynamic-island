@@ -370,6 +370,7 @@ public partial class MainWindow
     private void NewNoteFromHome()
     {
         OpenTab(TabNotes);
-        Dispatcher.BeginInvoke(() => { NewNoteBox.Focus(); Keyboard.Focus(NewNoteBox); }, DispatcherPriority.Input);
+        RenderNotes();
+        Dispatcher.BeginInvoke(() => { _noteNew!.Box.Focus(); Keyboard.Focus(_noteNew.Box); }, DispatcherPriority.Input);
     }
 }

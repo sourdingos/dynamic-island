@@ -23,7 +23,7 @@ public class StickyNoteTests
     {
         var old = new Note { Text = "old", Created = T.AddDays(-1) };
         var notes = new List<Note> { old };
-        var made = StickyNote.Commit(notes, null, "Купить хлеб", T);
+        var made = StickyNote.Commit(notes, null, RichText.Of("Купить хлеб"), T);
         Assert.NotNull(made);
         Assert.Same(made, notes[0]);
         Assert.Equal("Купить хлеб", made!.Text);
@@ -36,7 +36,7 @@ public class StickyNoteTests
     {
         var n = new Note { Text = "a", Created = T };
         var notes = new List<Note> { n };
-        Assert.Same(n, StickyNote.Commit(notes, n, "a\nb", T.AddMinutes(1)));
+        Assert.Same(n, StickyNote.Commit(notes, n, RichText.Of("a\nb"), T.AddMinutes(1)));
         Assert.Equal("a\nb", n.Text);
         Assert.Equal(T, n.Created);   // the date it was made stays
         Assert.Single(notes);
@@ -47,9 +47,9 @@ public class StickyNoteTests
     {
         var n = new Note { Text = "a", Created = T };
         var notes = new List<Note> { n };
-        Assert.Null(StickyNote.Commit(notes, n, "   \n ", T));
+        Assert.Null(StickyNote.Commit(notes, n, RichText.Of("   \n "), T));
         Assert.Empty(notes);
-        Assert.Null(StickyNote.Commit(notes, null, "", T));
+        Assert.Null(StickyNote.Commit(notes, null, RichText.Of(""), T));
         Assert.Empty(notes);
     }
 
@@ -58,7 +58,7 @@ public class StickyNoteTests
     {
         var gone = new Note { Text = "x", Created = T.AddDays(-2) };
         var notes = new List<Note>();
-        var made = StickyNote.Commit(notes, gone, "still typing", T);
+        var made = StickyNote.Commit(notes, gone, RichText.Of("still typing"), T);
         Assert.NotSame(gone, made);
         Assert.Single(notes);
     }

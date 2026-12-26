@@ -596,20 +596,19 @@ public partial class MainWindow
         Hand(StagePoint(Box("tick:3"), 0.3), 0.35);
         await Until(1.7);
         await Tap(0.25);
-        Button Tool(string tip) => Within(NotesPage).OfType<Button>().First(b => b.IsVisible && b.ToolTip as string == tip);
-        Hand(StagePoint(Tool(L.T("Новый список с галочками"))), 0.5);
+        Hand(StagePoint(Within(NoteNewHost).OfType<Button>().First(b => b.IsVisible && b.ToolTip as string == L.T("Галочки"))), 0.5);
         await Until(2.6);
         await Tap(0.3);
-        void Type(string s) { foreach (var c in s) { _noteBox!.SelectedText = c.ToString(); _noteBox.CaretIndex = _noteBox.SelectionStart + 1; _noteBox.SelectionLength = 0; } }
-        void Enter() => _noteBox!.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(_noteBox)!, 0, System.Windows.Input.Key.Enter) { RoutedEvent = PreviewKeyDownEvent });
+        var box = _noteNew!.Box;
         foreach (var word in new[] { "гирлянда", "мандарины" })
         {
-            foreach (var c in word) { Type(c.ToString()); Heard("key"); await Roll(1 / 15.0); }
-            if (word != "мандарины") { Enter(); await Roll(0.1); }
+            foreach (var c in word) { box.Put(RichText.Of(c.ToString())); Heard("key"); await Roll(1 / 15.0); }
+            if (word != "мандарины") { KeyOn(box, System.Windows.Input.Key.Enter); await Roll(0.1); }
         }
-        Hand(StagePoint(Within(NotesPage).OfType<Button>().Last(b => b.IsVisible && b.ToolTip as string == L.T("Цвет заметки"))), 0.4);
+        Hand(StagePoint(Within(NoteNewHost).OfType<Button>().First(b => b.IsVisible && b.ToolTip as string == L.T("Цвет заметки"))), 0.4);
         await Until(5);
         await Tap(0.3);
+        _noteNew.Note.Color = NoteColors[^1]; KeepNoteLook(_noteNew.Note);
         await Until(6 + Over);
     }
 

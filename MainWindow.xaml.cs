@@ -2738,11 +2738,12 @@ public partial class MainWindow : Window
                     }
                     _settings.IslandScale = 100; ApplyIslandScale();
                     TabNotes.IsChecked = true; _pinnedOpen = true; Expand();
-                    NewNoteBox.Text = string.Join(Environment.NewLine, Enumerable.Range(1, 40).Select(i => $"line {i}: " + new string('x', 60)));
+                    RenderNotes();
+                    _noteNew!.Box.Put(RichText.Of(string.Join(Environment.NewLine, Enumerable.Range(1, 40).Select(i => $"line {i}: " + new string('x', 60)))));
                     await Task.Delay(1200);
-                    Log.Write($"features: notes box keeps {NewNoteBox.LineCount} lines, {NewNoteBox.Text.Length} chars, box {NewNoteBox.ActualHeight:0}px");
+                    Log.Write($"features: notes box keeps {_noteNew.Box.Value.Lines().Length} lines, {_noteNew.Box.Value.Length} chars, box {_noteNew.Box.ActualHeight:0}px");
                     Snap(dir, "notes-long");
-                    NewNoteBox.Text = "";
+                    _noteNew.Box.Value = RichText.Empty;
                     foreach (var big in new[] { false, true, false })
                     {
                         _settings.ChatLarge = big; ApplyChatSize(); Remeasure();
@@ -3519,7 +3520,7 @@ public partial class MainWindow : Window
         ShutdownChat();
         ShutdownMusicPlayer();
         _usage?.Save(wait: true);
-        KeepNote();
+        KeepNotes();
         LeaveFunCard();
         _gameClock?.End();
         _games?.Save(wait: true);

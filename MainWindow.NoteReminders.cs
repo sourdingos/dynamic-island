@@ -19,7 +19,7 @@ public partial class MainWindow
     /// <summary>A new note with a time in its text ("позвонить завтра в 9"): the reminder it offers.</summary>
     private (Note Note, DateTime When)? _noteOffer;
 
-    private Reminder? ReminderOf(Note n) => _settings.Reminders.FirstOrDefault(r => r.Note == n.Id && !r.Notified);
+    private Reminder? ReminderOf(Note n) => n == _noteNew?.Note ? _noteNew.Remind : _settings.Reminders.FirstOrDefault(r => r.Note == n.Id && !r.Notified);
 
     /// <summary>The first line of a note, short enough for a notice.</summary>
     internal static string NoteTitle(string text)
@@ -41,6 +41,16 @@ public partial class MainWindow
 
     private void RemindOfNote(Note n, DateTime when, string repeat = "")
     {
+        if (_noteNew is { } fresh && n == fresh.Note)
+        {
+            // not a note yet: the reminder is made as it is saved
+            fresh.Remind = new Reminder { When = when, Repeat = repeat };
+            _noteAsking = null;
+            ShowNewNote();
+            Remeasure();
+            fresh.Box.Focus();
+            return;
+        }
         foreach (var r in _settings.Reminders.Where(r => r.Note == n.Id).ToList()) { Answered(r); _settings.Reminders.Remove(r); }
         // the time is in the notice anyway: "позвонить маме завтра в 9" rings as "позвонить маме"
         var words = _noteOffer?.Note == n ? CalendarService.WithoutWhen(NoteTitle(n.Text)) : "";
@@ -57,6 +67,7 @@ public partial class MainWindow
     {
         if (_noteAsking == n) _noteAsking = null;
         if (_noteOffer?.Note == n) _noteOffer = null;
+        if (n == _noteNew?.Note) { _noteNew.Remind = null; return; }
         foreach (var r in _settings.Reminders.Where(r => r.Note == n.Id).ToList()) { Answered(r); _settings.Reminders.Remove(r); _settings.Save(); }
     }
 

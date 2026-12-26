@@ -9,53 +9,39 @@ using DynamicIsland.Views;
 namespace DynamicIsland;
 
 /// <summary>
-/// The Notes tab. Own: a note is read with its boxes, lists, days and links (<see cref="NoteLines"/>), a box is ticked right
-/// there; a click opens it to be written in, with a row of tools over it. Pinned ones stand first, each can have a colour, a
-/// deleted one can be had back for a few seconds, and there is a search once there are more than a few.
+/// The Notes tab. Own: at the top the new note, with all its tools from the start (boxes, lists, a heading, looks, a link, a day, a colour,
+/// a pin, a reminder). Below, each note is read with its boxes, lists, days and links (<see cref="NoteLines"/>), a box is ticked right
+/// there; pressed in its text, it is written in on the spot, with the same tools. Pinned ones stand first, a deleted one can be had back
+/// for a few seconds, and there is a search once there are more than a few.
 /// </summary>
 public partial class MainWindow
 {
     private const int NoteLinesFolded = 7, NotesToSearch = 6;
     private static readonly string[] NoteColors = ["#FFD60A", "#FF9F0A", "#FF5C8A", "#BF5AF2", "#64D2FF", "#30D158"];
 
+    /// <summary>A note being written: the new one at the top of the page, or one of the list.</summary>
+    private sealed class NoteWriting(Note note, bool fresh)
+    {
+        public Note Note { get; set; } = note;
+        /// <summary>It is none yet: it becomes one as it is saved.</summary>
+        public bool New { get; } = fresh;
+        public required FormatBox Box { get; init; }
+        /// <summary>The text, and under it what is opened for it (an address, a day): put into another card, it stays as it is.</summary>
+        public StackPanel Body { get; } = new();
+        public StackPanel Under { get; } = new();
+        /// <summary>As it was kept last, and as it was opened.</summary>
+        public RichText Kept = RichText.Empty, Before = RichText.Empty;
+        /// <summary>The reminder chosen for a new one: made as it is saved.</summary>
+        public Reminder? Remind;
+        public Action ShowTools = () => { };
+    }
+
+    private NoteWriting? _noteNew, _noteOpen;
+    private DispatcherTimer? _noteSave;
+
     /// <summary>The long ones shown in full.</summary>
     private readonly HashSet<Note> _openNotes = [];
     private string _noteSearch = "";
-
-    /// <summary>Enter saves the note, Shift+Enter starts a new line (pasted text keeps all its lines).</summary>
-    private void NewNoteBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || e.Handled) return;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return;   // the box adds the line break itself
-        var text = NewNoteBox.Text.Trim();
-        e.Handled = true;
-        if (text.Length == 0) return;
-        EndNoteEdit();
-        NotesStore.Notes.Insert(0, new Note { Text = text });
-        OfferReminder(NotesStore.Notes[0]);
-        NotesStore.Save();
-        NewNoteBox.Clear();
-        RenderNotes();
-    }
-
-    private void NewNoteBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        NewNoteHint.Visibility = NewNoteBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_mode == Mode.Expanded && TabNotes.IsChecked == true) Remeasure();   // the box grows: so does the island
-    }
-
-    /// <summary>Beside the new note's field: a list to tick off, a note with a day. And the search.</summary>
-    private void BuildNotesHead()
-    {
-        if (NewNoteTools.Children.Count > 0) return;
-        NoteTyping.Attach(NewNoteBox, enter: false);
-        NewNoteTools.Children.Add(NoteTool("\uE9D5", L.T("Новый список с галочками"), () => WriteNewNote(NoteText.Open + " ")));
-        NewNoteTools.Children.Add(NoteTool("\uE787", L.T("Новая заметка с датой и временем"), () => WriteNewNote(NoteText.DayText(DateTime.Now, timed: true) + " ")));
-        var search = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, MaxLength = 60 };
-        search.TextChanged += (_, _) => { _noteSearch = search.Text.Trim(); RenderNotes(); };
-        search.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && search.Text.Length > 0) { e.Handled = true; search.Clear(); } };
-        NoteSearchHost.Children.Add(AtelierPlaceholder(search, L.T("Поиск по заметкам")));
-    }
 
     private Button NoteTool(string glyph, string tip, Action click, double size = 28)
     {
@@ -65,78 +51,146 @@ public partial class MainWindow
         return b;
     }
 
+    // ---------------------------------------------------------------- the new one
+
+    /// <summary>What the field at the top shows was made for (the same: it is left alone).</summary>
+    private string _noteNewShown = "-";
+
+    private void ShowNewNote()
+    {
+        if (_noteNew == null)
+        {
+            _noteNew = Writing(NotesStore.Draft(), fresh: true);
+            _noteNew.Box.Entered = SaveNewNote;
+            var search = new TextBox { Style = (Style)FindResource("SoftBox"), Height = 30, MaxLength = 60 };
+            search.TextChanged += (_, _) => { _noteSearch = search.Text.Trim(); RenderNotes(); };
+            search.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && search.Text.Length > 0) { e.Handled = true; search.Clear(); } };
+            NoteSearchHost.Children.Add(AtelierPlaceholder(search, L.T("Поиск по заметкам")));
+        }
+        var w = _noteNew;
+        var shown = $"{w.Note.Pinned}|{w.Note.Color}|{_noteAsking == w.Note}|{w.Remind?.When.Ticks}|{w.Remind?.Repeat}";
+        if (shown == _noteNewShown) return;
+        _noteNewShown = shown;
+        bool typing = w.Box.IsKeyboardFocusWithin;
+        NoteNewHost.Child = WritingCard(w, NoteButtons(w.Note));
+        Paint(NoteNewHost, w.Note.Color);
+        if (typing) w.Box.Focus();
+    }
+
+    /// <summary>Enter, or the button: what is written becomes a note.</summary>
+    private void SaveNewNote()
+    {
+        if (_noteNew is not { } w || w.Box.Empty) return;
+        EndNoteEdit();
+        var n = new Note { Rich = NoteText.Trimmed(w.Box.Value), Pinned = w.Note.Pinned, Color = w.Note.Color };
+        NotesStore.Notes.Insert(0, n);
+        if (w.Remind is { } r)
+        {
+            (r.Note, r.Title) = (n.Id, NoteTitle(n.Text));
+            _settings.Reminders.Add(r);
+            _settings.Save();
+        }
+        else OfferReminder(n);
+        NotesStore.Save();
+        (w.Note, w.Remind, w.Kept) = (new Note(), null, RichText.Empty);
+        w.Under.Children.Clear();
+        w.Box.Value = RichText.Empty;
+        w.ShowTools();
+        NotesStore.KeepDraft(null);
+        RenderNotes();
+        NotesScroll.ScrollToTop();
+    }
+
     // ---------------------------------------------------------------- the list
 
     private void RenderNotes()
     {
-        BuildNotesHead();
+        ShowNewNote();
         NoteSearchHost.Visibility = _noteSearch.Length > 0 || NotesStore.Notes.Count >= NotesToSearch ? Visibility.Visible : Visibility.Collapsed;
-        bool typing = _noteBox is { IsKeyboardFocusWithin: true };
-        if (_noteEditor?.Parent is Panel was) was.Children.Remove(_noteEditor);   // it goes into its new card as it is, with what is typed in it
+        bool typing = _noteOpen is { Box.IsKeyboardFocusWithin: true };
         NotesList.Children.Clear();
         var words = _noteSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var shown = NotesStore.Notes.Where(n => n == _noteEditing || words.All(w => n.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(n => n.Pinned).ToList();
+        var shown = NotesStore.Notes.Where(n => n == _noteOpen?.Note || words.All(w => n.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(n => n.Pinned).ToList();
         foreach (var n in shown) NotesList.Children.Add(NoteCard(n));
         if (_noteGone is { } gone) NotesList.Children.Insert(Math.Clamp(gone.Row, 0, NotesList.Children.Count), NoteGoneRow());
         if (shown.Count == 0 && _noteGone == null)
             NotesList.Children.Add(new TextBlock { Text = words.Length > 0 ? L.T("Ничего не найдено") : L.T("Пока пусто — напишите мысль выше"), Style = (Style)FindResource("Muted"), Margin = new Thickness(4, 4, 0, 4) });
-        if (typing) _noteBox!.Focus();
+        if (typing) _noteOpen!.Box.Focus();
+        FitNotes();
         Remeasure();
     }
 
+    /// <summary>The list has the room the new note leaves it on this screen.</summary>
+    private void FitNotes() => NotesScroll.MaxHeight = Math.Clamp(PageRoom() - NoteNewHost.ActualHeight - (NoteSearchHost.Visibility == Visibility.Visible ? 50 : 12), 170, 380);
+
     private Border NoteCard(Note note)
     {
-        bool editing = note == _noteEditing;
-        var body = new StackPanel();
-        if (editing) body.Children.Add(_noteEditor!);
+        FrameworkElement inside;
+        if (_noteOpen is { } w && w.Note == note) inside = WritingCard(w, NoteButtons(note));
         else
         {
             var lines = new NoteLines { Background = Brushes.Transparent, Cursor = Cursors.IBeam };
-            lines.Show(note.Text, _openNotes.Contains(note) || _noteSearch.Length > 0 ? 0 : NoteLinesFolded);
+            lines.Show(note.Rich, _openNotes.Contains(note) || _noteSearch.Length > 0 ? 0 : NoteLinesFolded);
             lines.Ticked += i => { note.Text = NoteText.Tick(note.Text, i); NoteChanged(note); RenderNotes(); };
             lines.DayPicked += when => { if (when > DateTime.Now) RemindOfNote(note, when); };
-            lines.MouseLeftButtonUp += (_, _) => EditNote(note);
-            body.Children.Add(lines);
+            // from the very press on: words can be chosen in the same move
+            lines.MouseLeftButtonDown += (_, e) => { e.Handled = true; EditNote(note, e.GetPosition(lines)); };
+            lines.MouseRightButtonDown += (_, e) => e.Handled = true;
+            lines.MouseRightButtonUp += (_, e) => { e.Handled = true; EditNote(note, e.GetPosition(lines), menu: true); };
+            var body = new StackPanel { Children = { lines } };
             bool open = _openNotes.Contains(note);
             if (lines.Hidden > 0 || open)
-            {
-                var more = NoteLink(open ? L.T("Свернуть") : L.F("Ещё строк: {0}", lines.Hidden), () => { if (!_openNotes.Remove(note)) _openNotes.Add(note); RenderNotes(); });
-                body.Children.Add(more);
-            }
+                body.Children.Add(NoteLink(open ? L.T("Свернуть") : L.F("Ещё строк: {0}", lines.Hidden), () => { if (!_openNotes.Remove(note)) _openNotes.Add(note); RenderNotes(); }));
             var (done, all) = NoteText.Progress(note.Text);
             var foot = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             foot.Children.Add(new TextBlock { Text = NoteDates(note) + (all > 0 ? " · " + L.F("{0} из {1}", done, all) : ""), Style = (Style)FindResource("Muted"), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center });
-            if (done > 0) foot.Children.Add(NoteLink(L.T("Убрать отмеченные"), () => { note.Text = NoteText.WithoutDone(note.Text); NoteChanged(note); RenderNotes(); }, new Thickness(10, 0, 0, 0)));
+            if (done > 0) foot.Children.Add(NoteLink(L.T("Убрать отмеченные"), () => { note.Rich = NoteText.WithoutDone(note.Rich); NoteChanged(note); RenderNotes(); }, new Thickness(10, 0, 0, 0)));
             body.Children.Add(foot);
+            inside = WithReminder(BesideButtons(body, NoteButtons(note)), note);
         }
+        var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(12, 9, 6, 9), Margin = new Thickness(0, 0, 0, 6), Child = inside };
+        Paint(tile, note.Color);
+        return tile;
+    }
 
+    private static void Paint(Border tile, string color)
+    {
+        if (Theme.Parse(color) is not { } c) { tile.ClearValue(Border.BackgroundProperty); tile.ClearValue(Border.BorderBrushProperty); return; }
+        tile.Background = new LinearGradientBrush(Color.FromArgb(0x3C, c.R, c.G, c.B), Color.FromArgb(0x24, c.R, c.G, c.B), 90);
+        tile.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, c.R, c.G, c.B));
+    }
+
+    private static Grid BesideButtons(FrameworkElement body, FrameworkElement buttons)
+    {
+        var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { body, buttons } };
+        Grid.SetColumn(buttons, 1);
+        return row;
+    }
+
+    /// <summary>A pin and a bell; for one that is a note already, a copy of it and its end.</summary>
+    private StackPanel NoteButtons(Note note)
+    {
+        bool fresh = note == _noteNew?.Note;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-        var pin = NoteTool(note.Pinned ? "\uE77A" : "\uE718", note.Pinned ? L.T("Открепить") : L.T("Закрепить сверху"), () => { note.Pinned = !note.Pinned; NotesStore.Save(); RenderNotes(); });
+        var pin = NoteTool(note.Pinned ? "\uE77A" : "\uE718", note.Pinned ? L.T("Открепить") : L.T("Закрепить сверху"), () => { note.Pinned = !note.Pinned; KeepNoteLook(note); });
         if (note.Pinned) pin.SetResourceReference(ForegroundProperty, "Accent");
         pin.FontSize = 12;
         buttons.Children.Add(pin);
         buttons.Children.Add(NoteBell(note));
-        buttons.Children.Add(new CopyButton(null) { Style = (Style)FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Скопировать"), Text = () => note.Text });
+        if (fresh) return buttons;
+        buttons.Children.Add(new CopyButton(null) { Style = (Style)FindResource("IconButton"), Width = 28, Height = 28, FontSize = 12, ToolTip = L.T("Скопировать"), Rich = () => note.Rich });
         var del = NoteTool("\uE74D", L.T("Удалить"), () => DeleteNote(note));
         del.FontSize = 12;
         buttons.Children.Add(del);
+        return buttons;
+    }
 
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // written in, the text takes the whole width, the buttons go over it
-        if (editing) { row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); Grid.SetRow(body, 1); Grid.SetColumnSpan(body, 2); row.Children.Add(NoteTools(note)); }
-        row.Children.Add(body);
-        Grid.SetColumn(buttons, 1);
-        row.Children.Add(buttons);
-
-        var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(12, 9, 6, 9), Margin = new Thickness(0, 0, 0, 6), Child = WithReminder(row, note) };
-        if (Theme.Parse(note.Color) is { } c)
-        {
-            tile.Background = new LinearGradientBrush(Color.FromArgb(0x3C, c.R, c.G, c.B), Color.FromArgb(0x24, c.R, c.G, c.B), 90);
-            tile.BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, c.R, c.G, c.B));
-        }
-        return tile;
+    /// <summary>A pin or a colour was changed.</summary>
+    private void KeepNoteLook(Note n)
+    {
+        if (n == _noteNew?.Note) { KeepNote(_noteNew, even: true); ShowNewNote(); return; }
+        NotesStore.Save();
+        RenderNotes();
     }
 
     private Button NoteLink(string text, Action click, Thickness margin = default)
@@ -169,7 +223,7 @@ public partial class MainWindow
 
     private void DeleteNote(Note n)
     {
-        if (n == _noteEditing) EndNoteEdit(keep: true);
+        if (n == _noteOpen?.Note) EndNoteEdit(keep: true);
         int at = NotesStore.Notes.IndexOf(n);
         if (at < 0) return;
         int row = NotesList.Children.OfType<Border>().ToList().FindIndex(b => b.IsMouseOver);
@@ -205,147 +259,182 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- written in
 
-    private Note? _noteEditing;
-    private StackPanel? _noteEditor;    // its text, and what is opened under it
-    private TextBox? _noteBox;
-    private DispatcherTimer? _noteSave;
-    private string _noteBefore = "";
-
-    private void WriteNewNote(string start)
+    private NoteWriting Writing(Note n, bool fresh)
     {
-        EndNoteEdit();
-        var n = new Note { Text = start };
-        NotesStore.Notes.Insert(0, n);
-        EditNote(n);
-        NotesScroll.ScrollToTop();
-    }
-
-    private void EditNote(Note n)
-    {
-        if (_noteEditing == n) return;
-        EndNoteEdit();
-        _noteEditing = n;
-        _noteBefore = n.Text;
-        var box = _noteBox = new TextBox
-        {
-            Background = Brushes.Transparent, BorderThickness = default, Padding = default, Margin = new Thickness(-2, 2, 6, 2), FontSize = 13, TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true, MaxLength = 100000, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Text = n.Text, Uid = "note-box",
-        };
+        var box = new FormatBox { Margin = new Thickness(-FormatBox.Edge, 0, 6, 0), FontSize = 13, MaxHeight = fresh ? 200 : 280, MinHeight = fresh ? 38 : 0, Uid = "note-box" };
         box.SetResourceReference(ForegroundProperty, "Fg");
         box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Fg");
-        System.Windows.Automation.AutomationProperties.SetName(box, L.T("Текст заметки"));
+        System.Windows.Automation.AutomationProperties.SetName(box, fresh ? L.T("Новая заметка") : L.T("Текст заметки"));
+        var w = new NoteWriting(n, fresh) { Box = box };
+        box.Value = n.Rich;
+        w.Kept = w.Before = box.Value;
+        var page = new Grid { Children = { box } };
+        TextBlock? hint = null;
+        if (fresh)
+        {
+            hint = new TextBlock { Text = L.T("Новая заметка — Enter сохранит, Shift+Enter начнёт строку"), Style = (Style)FindResource("Muted"), FontSize = 12.5, IsHitTestVisible = false, Margin = new Thickness(1, 0, 0, 0) };
+            page.Children.Insert(0, hint);
+        }
+        void Hint() { if (hint != null) hint.Visibility = box.Blank ? Visibility.Visible : Visibility.Collapsed; }
+        box.TextChanged += (_, _) => Hint();
+        w.Body.Children.Add(page);
+        w.Body.Children.Add(w.Under);
+        GiveFormatMenu(box, w.Under);
         box.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape || e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) { e.Handled = true; EndNoteEdit(); RenderNotes(); return; }
-            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
-            if (e.Key == Key.B) { e.Handled = true; WrapNote("**"); }
-            else if (e.Key == Key.I) { e.Handled = true; WrapNote("*"); }
+            if (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) { e.Handled = true; if (fresh) SaveNewNote(); else { EndNoteEdit(); RenderNotes(); } }
+            else if (e.Key == Key.Escape && !fresh) { e.Handled = true; EndNoteEdit(); RenderNotes(); }
         };
-        NoteTyping.Attach(box);
-        _noteSave ??= new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => KeepNote(), Dispatcher);
+        _noteSave ??= new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => KeepNotes(), Dispatcher);
         _noteSave.Stop();
-        box.TextChanged += (_, _) => { _noteSave.Stop(); _noteSave.Start(); Remeasure(); };
-        _noteEditor = new StackPanel { Children = { box } };
-        RenderNotes();
-        if (!IsActive) Activate();
-        Dispatcher.BeginInvoke(() => { box.Focus(); Keyboard.Focus(box); box.CaretIndex = box.Text.Length; }, DispatcherPriority.Input);
+        box.Edited += () => { _noteSave.Stop(); _noteSave.Start(); Remeasure(); };
+        // the signs light up for what the caret is in: after a burst of keys, once
+        bool due = false;
+        box.SelectionChanged += (_, _) =>
+        {
+            if (due) return;
+            due = true;
+            Dispatcher.BeginInvoke(() => { due = false; w.ShowTools(); }, DispatcherPriority.Background);
+        };
+        Hint();
+        return w;
     }
 
-    /// <summary>What is typed goes into the note, half a second after the last key and as the note is left.</summary>
-    private void KeepNote()
+    /// <summary>The text with its buttons, under it the tools, and what belongs to its reminder.</summary>
+    private FrameworkElement WritingCard(NoteWriting w, FrameworkElement buttons)
+    {
+        if (w.Body.Parent is Panel was) was.Children.Remove(w.Body);   // it goes into its new card as it is, with what is typed in it
+        return WithReminder(new StackPanel { Children = { BesideButtons(w.Body, buttons), NoteTools(w) } }, w.Note);
+    }
+
+    /// <param name="at">where in its text it was pressed: the caret goes there (null: to the end)</param>
+    /// <param name="menu">with the right button: the word there is chosen, and its menu opened</param>
+    private void EditNote(Note n, Point? at = null, bool menu = false)
+    {
+        if (_noteOpen?.Note == n) return;
+        EndNoteEdit();
+        var w = _noteOpen = Writing(n, fresh: false);
+        RenderNotes();
+        if (!IsActive) Activate();
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_noteOpen != w) return;
+            var box = w.Box;
+            box.Focus();
+            Keyboard.Focus(box);
+            if (at is not { } p) { box.ToEnd(); return; }
+            box.UpdateLayout();
+            if (menu) { box.ChooseAt(p); OpenFormatMenu(box); return; }
+            box.CaretTo(p);
+            // the button is still down: the field has it from here, words are chosen in the same move
+            if (Mouse.LeftButton == MouseButtonState.Pressed && box.IsMouseOver) box.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = MouseDownEvent, Source = box });
+        }, DispatcherPriority.Input);
+    }
+
+    private void KeepNotes()
     {
         _noteSave?.Stop();
-        if (_noteEditing is not { } n || _noteBox is not { } box || box.Text == n.Text) return;
-        n.Text = box.Text;
-        NoteChanged(n);
+        if (_noteNew != null) KeepNote(_noteNew);
+        if (_noteOpen != null) KeepNote(_noteOpen);
+    }
+
+    /// <summary>What is typed goes into the note, half a second after the last key and as the note is left; the new one into a file of its own.</summary>
+    /// <param name="even">even if its text is as it was</param>
+    private void KeepNote(NoteWriting w, bool even = false)
+    {
+        var now = w.Box.Value;
+        if (now.Same(w.Kept) && !even) return;
+        w.Note.Rich = w.Kept = now;
+        if (w.New) NotesStore.KeepDraft(w.Box.Empty && !w.Note.Pinned && w.Note.Color.Length == 0 ? null : w.Note); else NoteChanged(w.Note);
     }
 
     /// <summary>The note is written: kept, or gone if nothing is left in it. (The page is drawn again by whoever asked.)</summary>
     private void EndNoteEdit(bool keep = false)
     {
-        if (_noteEditing is not { } n) return;
-        KeepNote();
-        _noteEditing = null;
-        _noteEditor = null;
-        _noteBox = null;
-        bool empty = NoteText.Lines(n.Text).All(l => NoteText.Read(l).Text.Trim().Length == 0);
-        if (empty && !keep) { ForgetNoteReminder(n); NotesStore.Notes.Remove(n); NotesStore.Save(); return; }
-        var trimmed = n.Text.TrimEnd();
-        if (trimmed != n.Text) { n.Text = trimmed; NotesStore.Save(); }
-        if (n.Text != _noteBefore && ReminderOf(n) == null) OfferReminder(n);
+        if (_noteOpen is not { } w) return;
+        KeepNotes();
+        _noteOpen = null;
+        var n = w.Note;
+        if (w.Box.Empty && !keep) { ForgetNoteReminder(n); NotesStore.Notes.Remove(n); NotesStore.Save(); return; }
+        if (w.Kept.Same(w.Before)) return;
+        n.Rich = NoteText.Trimmed(w.Kept);
+        NotesStore.Save();
+        if (ReminderOf(n) == null) OfferReminder(n);
     }
 
-    private void WrapNote(string mark)
+    /// <summary>Under the text: what its lines are, how its letters look, a link, a day, a colour; at the right the button that ends it.</summary>
+    private FrameworkElement NoteTools(NoteWriting w)
     {
-        if (_noteBox is not { } box) return;
-        var (text, start, length) = NoteText.Wrap(box.Text, box.SelectionStart, box.SelectionLength, mark);
-        PutNote(text, start, length);
-    }
-
-    private void MarkNote(NoteText.Kind kind)
-    {
-        if (_noteBox is not { } box) return;
-        var (text, start, length) = NoteText.Mark(box.Text, box.SelectionStart, box.SelectionLength, kind);
-        PutNote(text, start, length);
-    }
-
-    private void PutNote(string text, int start, int length = 0)
-    {
-        if (_noteBox is not { } box) return;
-        NoteTyping.Replace(box, text);
-        box.Focus();
-        box.Select(Math.Clamp(start, 0, box.Text.Length), Math.Clamp(length, 0, box.Text.Length - Math.Clamp(start, 0, box.Text.Length)));
-    }
-
-    /// <summary>Over the note being written: boxes, lists, a heading, bold and struck, a day, a colour.</summary>
-    private FrameworkElement NoteTools(Note n)
-    {
-        var tools = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-6, -2, 0, 4) };
-        Button Letter(string s, string tip, Action click, Action<TextBlock> look)
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-7, 0, 0, 0) };
+        var show = new List<Action>();
+        foreach (var t in FormatLines.Concat(FormatLooks))
         {
-            var t = new TextBlock { Text = s, FontSize = 14 };
-            look(t);
-            var b = NoteTool("", tip, click);
-            b.Content = t;
-            b.FontFamily = FontFamily;
-            return b;
-        }
-        tools.Children.Add(NoteTool("\uE9D5", L.T("Галочки"), () => MarkNote(NoteText.Kind.Todo)));
-        tools.Children.Add(NoteTool("\uE8FD", L.T("Список"), () => MarkNote(NoteText.Kind.Bullet)));
-        tools.Children.Add(Letter("1.", L.T("Нумерованный список"), () => MarkNote(NoteText.Kind.Number), _ => { }));
-        tools.Children.Add(Letter(L.T("Т"), L.T("Заголовок"), () => MarkNote(NoteText.Kind.Heading), t => { t.FontSize = 16; t.FontWeight = FontWeights.SemiBold; }));
-        tools.Children.Add(Letter(L.T("Ж"), L.T("Жирный (Ctrl+B)"), () => WrapNote("**"), t => t.FontWeight = FontWeights.Bold));
-        tools.Children.Add(Letter(L.T("К"), L.T("Курсив (Ctrl+I)"), () => WrapNote("*"), t => t.FontStyle = FontStyles.Italic));
-        tools.Children.Add(Letter(L.T("З"), L.T("Зачёркнутый"), () => WrapNote("~~"), t => t.TextDecorations = TextDecorations.Strikethrough));
-        tools.Children.Add(NoteTool("\uE787", L.T("Дата и время"), ToggleNoteDay));
-        foreach (var hex in NoteColors.Prepend(""))
-        {
-            bool on = string.Equals(n.Color, hex, StringComparison.OrdinalIgnoreCase);
-            var dot = new System.Windows.Shapes.Ellipse { Width = on ? 15 : 11, Height = on ? 15 : 11, StrokeThickness = 1.2, Fill = hex.Length == 0 ? Brushes.Transparent : TintText(hex) };
-            dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on || hex.Length == 0 ? "Fg2" : "TileStroke");
-            var b = NoteTool("", hex.Length == 0 ? L.T("Без цвета") : L.T("Цвет заметки"), () => { n.Color = hex; NotesStore.Save(); RenderNotes(); }, 21);
-            b.Content = dot;
-            if (hex.Length == 0) b.Margin = new Thickness(6, 0, 0, 0);
+            var b = NoteTool("", t.Name, () => { t.Do(w.Box); w.Box.Focus(); w.ShowTools(); }, 27);
+            b.Content = FormatSign(t);
+            if (t == FormatLooks[0]) b.Margin = new Thickness(5, 0, 0, 0);
+            show.Add(() => { if (t.Has(w.Box)) b.SetResourceReference(ForegroundProperty, "Accent"); else b.ClearValue(ForegroundProperty); });
             tools.Children.Add(b);
         }
-        return tools;
+        w.ShowTools = () => { foreach (var s in show) s(); };
+        w.ShowTools();
+        var link = NoteTool("\uE71B", L.T("Ссылка (Ctrl+K)"), () => AskLink(w.Box, w.Under), 27);
+        link.Margin = new Thickness(5, 0, 0, 0);
+        tools.Children.Add(link);
+        tools.Children.Add(NoteTool("\uE787", L.T("Дата и время"), () => ToggleNoteDay(w), 27));
+        tools.Children.Add(NoteColorKey(w.Note));
+
+        var end = new Button
+        {
+            Style = (Style)FindResource(w.New ? "AccentPill" : "GhostPill"), Content = w.New ? L.T("Сохранить") : L.T("Готово"), FontSize = 11.5, Padding = new Thickness(12, 5, 12, 6), Focusable = false,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0),
+        };
+        end.Click += (_, _) => { if (w.New) { SaveNewNote(); w.Box.Focus(); } else { EndNoteEdit(); RenderNotes(); } };
+        DockPanel.SetDock(end, Dock.Right);
+        return new DockPanel { Margin = new Thickness(0, 5, 0, 0), Children = { end, tools }, LastChildFill = false };
+    }
+
+    /// <summary>The note's colour as a dot; pressed, the others to choose from.</summary>
+    private Button NoteColorKey(Note n)
+    {
+        System.Windows.Shapes.Ellipse Dot(string hex, double size)
+        {
+            var dot = new System.Windows.Shapes.Ellipse { Width = size, Height = size, StrokeThickness = 1.3, Fill = hex.Length == 0 ? Brushes.Transparent : TintText(hex) };
+            if (hex.Length == 0) dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Fg2");
+            return dot;
+        }
+        var key = NoteTool("", L.T("Цвет заметки"), () => { }, 27);
+        key.Content = Dot(n.Color, 13);
+        key.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = key, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-30, 0, -8, 0) };
+            foreach (var hex in NoteColors.Prepend(""))
+            {
+                var dot = Dot(hex, 16);
+                if (hex.Length == 0) dot.Stroke = Brushes.White;
+                bool on = string.Equals(n.Color, hex, StringComparison.OrdinalIgnoreCase);
+                var one = new Border { Width = 30, Height = 28, CornerRadius = new CornerRadius(8), Child = dot, Cursor = Cursors.Hand, ToolTip = hex.Length == 0 ? L.T("Без цвета") : null, Background = on ? new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent, Uid = "color:" + hex };
+                one.MouseLeftButtonUp += (_, e) => { e.Handled = true; menu.IsOpen = false; n.Color = hex; KeepNoteLook(n); };
+                row.Children.Add(one);
+            }
+            menu.Items.Add(new MenuItem { StaysOpenOnClick = true, Header = row, Focusable = false });
+            menu.IsOpen = true;
+        };
+        return key;
     }
 
     /// <summary>Under the text: a month and a clock, to write a day in where the caret is.</summary>
-    private void ToggleNoteDay()
+    private void ToggleNoteDay(NoteWriting w) => OpenUnder(w.Under, "day", () =>
     {
-        if (_noteEditor is not { } editor) return;
-        if (editor.Children.Count > 1) { editor.Children.RemoveAt(1); Remeasure(); return; }
         void Write(DateTime when, bool timed, bool remind = false)
         {
-            if (_noteBox is not { } box || _noteEditing is not { } n) return;
-            var (text, at) = NoteText.Insert(box.Text, box.CaretIndex, NoteText.DayText(when, timed));
-            if (editor.Children.Count > 1) editor.Children.RemoveAt(1);
-            PutNote(text, at);
+            w.Under.Children.Clear();
+            w.Box.Insert(NoteText.DayText(when, timed));
+            w.Box.Focus();
             Remeasure();
             if (!remind) return;
-            KeepNote();
-            RemindOfNote(n, when);
+            KeepNote(w);
+            RemindOfNote(w.Note, when);
         }
         Button Do(string style, string text, Action click)
         {
@@ -355,7 +444,7 @@ public partial class MainWindow
             return b;
         }
         var pick = new WhenPicker { When = WhenPicker.NextHour(DateTime.Now), Margin = new Thickness(0, 6, 0, 0) };
-        editor.Children.Add(new StackPanel
+        return new StackPanel
         {
             Margin = new Thickness(0, 6, 6, 0),
             Children =
@@ -372,8 +461,6 @@ public partial class MainWindow
                     },
                 },
             },
-        });
-        Remeasure();
-        Dispatcher.BeginInvoke(() => (editor.Children.Count > 1 ? (FrameworkElement)editor.Children[1] : editor).BringIntoView(), DispatcherPriority.Background);
-    }
+        };
+    });
 }

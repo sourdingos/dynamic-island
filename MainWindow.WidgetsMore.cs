@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DynamicIsland.Services;
+using DynamicIsland.Views;
 
 namespace DynamicIsland;
 
@@ -137,6 +138,22 @@ public partial class MainWindow
         box.SetResourceReference(Border.BackgroundProperty, "WFill");
         tb.Loaded += (_, _) => Dispatcher.BeginInvoke(() => { if (tb.IsVisible && Window.GetWindow(tb) is { IsActive: true }) tb.Focus(); }, DispatcherPriority.Input);
         return (box, tb);
+    }
+
+    /// <summary>The same for words with looks (the right button: bold, a link…); below it there is room for what is asked for them.</summary>
+    private (StackPanel Whole, FormatBox Text, StackPanel Under) RichField(string placeholder, double size = 13.5)
+    {
+        var text = new FormatBox { ManyLines = false, FontSize = size, MaxHeight = size * 6, Margin = new Thickness(2 - FormatBox.Edge, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        text.SetResourceReference(ForegroundProperty, "WFg");
+        text.SetResourceReference(TextBoxBase.CaretBrushProperty, "WFg");
+        System.Windows.Automation.AutomationProperties.SetName(text, placeholder);
+        var ph = W(placeholder, size, null, Dim); ph.IsHitTestVisible = false; ph.VerticalAlignment = VerticalAlignment.Center; ph.Margin = new Thickness(2, 0, 0, 0);
+        text.TextChanged += (_, _) => ph.Visibility = text.Blank ? Visibility.Visible : Visibility.Collapsed;
+        var box = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 12, 8), Child = new Grid { Children = { ph, text } } };
+        box.SetResourceReference(Border.BackgroundProperty, "WFill");
+        var under = new StackPanel();
+        GiveFormatMenu(text, under);
+        return (new StackPanel { Children = { box, under } }, text, under);
     }
 
     private static StackPanel Row(params UIElement[] items)

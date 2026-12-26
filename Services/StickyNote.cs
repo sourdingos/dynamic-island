@@ -14,13 +14,13 @@ public static class StickyNote
     /// What was typed goes into the list: into the current note; a first word with no note yet makes a new one at
     /// the top; a note emptied completely is removed. Returns the note now shown (null when none).
     /// </summary>
-    public static Note? Commit(List<Note> notes, Note? current, string text, DateTime now)
+    public static Note? Commit(List<Note> notes, Note? current, RichText text, DateTime now)
     {
-        bool empty = string.IsNullOrWhiteSpace(text);
+        bool empty = string.IsNullOrWhiteSpace(text.Text);
         if (current == null || !notes.Contains(current))
         {
             if (empty) return null;
-            var made = new Note { Text = text, Created = now };
+            var made = new Note { Rich = text, Created = now };
             notes.Insert(0, made);
             return made;
         }
@@ -29,7 +29,7 @@ public static class StickyNote
             notes.Remove(current);
             return null;
         }
-        current.Text = text;
+        if (!current.Rich.Modern().Same(text)) (current.Rich, current.Changed) = (text, now);
         return current;
     }
 

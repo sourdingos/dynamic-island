@@ -38,6 +38,8 @@ public sealed class CopyButton : Button
     /// caller's: it copies itself and calls <see cref="Done"/>.
     /// </summary>
     public Func<string?>? Text { get; set; }
+    /// <summary>(own) The same for a text with looks: programs that take them get them.</summary>
+    public Func<RichText?>? Rich { get; set; }
 
     /// <summary>After a successful copy (logging, closing a view).</summary>
     public event Action? Copied;
@@ -109,6 +111,7 @@ public sealed class CopyButton : Button
 
     private void OnCopyClick()
     {
+        if (Rich?.Invoke() is { Length: > 0 } rich) { if (FormatBox.Copy(rich)) Done(); return; }
         if (Text == null) return;
         var text = Text();
         if (string.IsNullOrEmpty(text)) return;

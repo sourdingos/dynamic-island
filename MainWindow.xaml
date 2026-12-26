@@ -876,17 +876,8 @@
 
             <!-- ======== NOTES ======== -->
             <StackPanel x:Name="NotesPage" Width="580" Visibility="Collapsed">
-              <!-- multi-line text must be accepted, or a pasted text keeps only its first line -->
-              <DockPanel>
-                <StackPanel x:Name="NewNoteTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,2,0,0"/>
-                <Grid>
-                  <TextBox x:Name="NewNoteBox" Style="{StaticResource SoftBox}" MinHeight="36" MaxHeight="150" AcceptsReturn="True"
-                           TextWrapping="Wrap" VerticalScrollBarVisibility="Hidden" PreviewKeyDown="NewNoteBox_KeyDown"
-                           TextChanged="NewNoteBox_TextChanged" MaxLength="100000"/>
-                  <TextBlock x:Name="NewNoteHint" Text="Новая заметка — Enter сохранит, Shift+Enter начнёт строку" Style="{StaticResource Muted}" FontSize="12.5"
-                             Margin="13,10,8,0" VerticalAlignment="Top" IsHitTestVisible="False"/>
-                </Grid>
-              </DockPanel>
+              <!-- the new note with its tools, made in code: MainWindow.Notes.cs -->
+              <Border x:Name="NoteNewHost" Style="{StaticResource Tile}" Padding="12,9,6,7"/>
               <!-- a search through them, once there are more than a few: MainWindow.Notes.cs -->
               <Grid x:Name="NoteSearchHost" Margin="0,8,0,0" Visibility="Collapsed"/>
               <ScrollViewer x:Name="NotesScroll" MaxHeight="380" VerticalScrollBarVisibility="Hidden" Margin="0,8,0,0">

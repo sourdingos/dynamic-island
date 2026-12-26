@@ -54,9 +54,11 @@ public partial class MainWindow
     /// A text field on a widget. On the island the keyboard comes by itself; a desktop widget is a window that never takes
     /// it, so it is lifted for as long as something is typed. Returns: start typing.
     /// </summary>
-    private Action TypingOn(FrameworkElement body, TextBox box, Action? ended = null)
+    private Action TypingOn(FrameworkElement body, Control box, Action? ended = null, Panel? under = null)
     {
         DesktopWidgetWindow? Host() => Window.GetWindow(body) as DesktopWidgetWindow;
+        // its menu, and what is asked for under it, are part of the typing
+        bool Still() => box.IsKeyboardFocusWithin || box.ContextMenu is { IsOpen: true } || under is { IsKeyboardFocusWithin: true };
         bool on = false;
         void Start()
         {
@@ -80,9 +82,9 @@ public partial class MainWindow
         {
             if (hooked || Host() is not { } h) return;
             hooked = true;
-            h.Deactivated += (_, _) => End();
+            h.Deactivated += (_, _) => { if (!Still()) End(); };
         };
-        box.LostKeyboardFocus += (_, _) => { if (Host() == null) Dispatcher.BeginInvoke(() => { if (!box.IsKeyboardFocusWithin) End(); }, DispatcherPriority.Background); };
+        box.LostKeyboardFocus += (_, _) => { if (Host() == null) Dispatcher.BeginInvoke(() => { if (!Still()) End(); }, DispatcherPriority.Background); };
         return Start;
     }
 

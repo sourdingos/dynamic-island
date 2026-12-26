@@ -218,17 +218,17 @@ public partial class MainWindow
     private Action NotesBig(Grid body)
     {
         var accent = Solid(0xFF, 0xD6, 0x0A);
-        var (box, tb) = Field(L.T("Новая заметка — Enter, чтобы сохранить"));
+        var (box, field, _) = RichField(L.T("Новая заметка — Enter, чтобы сохранить"));
+        TypingOn(body, field);
         box.Margin = new Thickness(0, 10, 0, 10);
         var list = new StackPanel();
         var s = new StackPanel(); s.Children.Add(Caption("", L.T("Заметки"), accent)); s.Children.Add(box); s.Children.Add(list);
         body.Children.Add(s);
-        tb.KeyDown += (_, e) =>
+        field.Entered = () =>
         {
-            if (e.Key != System.Windows.Input.Key.Enter || tb.Text.Trim().Length == 0) return;
-            e.Handled = true;
-            if (!Settings.ReadOnly) { NotesStore.Notes.Insert(0, new Note { Text = tb.Text.Trim(), Created = DateTime.Now }); NotesStore.Save(); }
-            tb.Text = "";
+            if (field.Empty) return;
+            if (!Settings.ReadOnly) { NotesStore.Notes.Insert(0, new Note { Rich = NoteText.Trimmed(field.Value), Created = DateTime.Now }); NotesStore.Save(); }
+            field.Value = RichText.Empty;
             TickWidgets();
         };
         string last = "-";
@@ -243,10 +243,10 @@ public partial class MainWindow
             foreach (var n in notes)
             {
                 var note = n;
-                var lines = n.Text.Split('\n');
+                var lines = NoteText.Lines(n.Text).Select(NoteText.Plain).Where(l => l.Length > 0).Take(2).ToList();
                 var item = new StackPanel();
-                item.Children.Add(W(lines[0].Trim(), 13.5, FontWeights.SemiBold));
-                item.Children.Add(W(n.Created.ToString("d MMM, HH:mm", Loc.Culture) + (lines.Length > 1 ? "  " + lines[1].Trim() : ""), 11.5, null, Dim));
+                item.Children.Add(W(lines.FirstOrDefault() ?? "", 13.5, FontWeights.SemiBold));
+                item.Children.Add(W(n.Created.ToString("d MMM, HH:mm", Loc.Culture) + (lines.Count > 1 ? "  " + lines[1] : ""), 11.5, null, Dim));
                 var del = Glyph("", 12, Dim); del.Cursor = Cursors.Hand; del.Opacity = 0; del.Margin = new Thickness(8, 0, 0, 0);
                 del.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (!Settings.ReadOnly) { NotesStore.Notes.Remove(note); NotesStore.Save(); } TickWidgets(); };
                 var row = new DockPanel(); DockPanel.SetDock(del, Dock.Right); row.Children.Add(del); row.Children.Add(item);

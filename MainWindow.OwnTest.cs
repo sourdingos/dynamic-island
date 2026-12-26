@@ -72,6 +72,7 @@ public partial class MainWindow
             if (only is "" or "sides" or "circles") await OwnCirclesAsync(folder, Check);
             if (only is "" or "notes") await OwnNotesAsync(folder, Check);
             if (only is "" or "sweep") await OwnSweepAsync(folder, Check);
+            if (only == "noteshand") await OwnNotesHandAsync(folder, Check);   // the mouse and the keyboard for real
             if (only == "sweepreal") await OwnSweepRealAsync(folder, Check);   // real programs are closed (our own): only when asked for
             if (only == "sweepbrowsers") await OwnSweepBrowsersAsync(folder, Check);   // needs browsers: a real Windows
             if (only is "" or "characters") await OwnCharactersAsync(folder, Check);
