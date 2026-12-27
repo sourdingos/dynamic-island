@@ -81,7 +81,7 @@ public partial class MainWindow
         field.Select(9, 5); field.Toggle(Looks.Bold);
         try { Clipboard.SetImage(MadeUpShot(1600, 900, 3)); } catch (System.Runtime.InteropServices.COMException) { }
         ApplicationCommands.Paste.Execute(null, field);
-        await Task.Delay(900);
+        await _pictureComes; await Task.Delay(700);
         Snap(folder, "todo-new");
         check($"a picture pasted belongs to the one being written: {_todoNew.Pictures.Count}", _todoNew.Pictures.Count == 1 && PictureStore.Has(_todoNew.Pictures[0]) && field.Value.Text == "Починить отчёт");
         KeyOn(field, Key.Enter);

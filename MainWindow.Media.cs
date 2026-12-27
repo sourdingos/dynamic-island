@@ -503,7 +503,7 @@ public partial class MainWindow
             {
                 CompactView.InvalidateMeasure();   // the line's new width counts now, not after the next layout pass
                 MorphTo(PillSize(CompactWidth));
-                _w.Use(MotionSpec.WidthLively);
+                Pace(_w, MotionSpec.WidthLively);   // (own: at the chosen pace, and without a bounce where none is wanted)
                 Kick(0.7);
             }
         }

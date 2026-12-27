@@ -3901,15 +3901,23 @@ public partial class MainWindow : Window
     /// <summary>The outline's springs (MotionSpec): the height is stiffer folding than opening.</summary>
     private void MorphSprings(bool grow)
     {
-        _w.Use(OutlineSpring(MotionSpec.Width));
-        _h.Use(OutlineSpring(grow ? MotionSpec.Height : MotionSpec.HeightFolding));
+        Pace(_w, MotionSpec.Width);
+        Pace(_h, grow ? MotionSpec.Height : MotionSpec.HeightFolding);
+        Pace(_r, MotionSpec.Corner);   // (own) the corners too: they were the last ones to be there
+    }
+
+    /// <summary>(own) One of the outline's springs as Settings want it, with its landing if it doesn't bounce (<see cref="MotionSpec.Landing"/>).</summary>
+    private static void Pace(Spring s, MotionSpec.Preset p)
+    {
+        s.Use(OutlineSpring(p));
+        s.Landing = Services.Motion.Calm ? MotionSpec.Landing * Services.Motion.Speed : 0;
     }
 
     /// <summary>
     /// A spring of the outline as Settings want it: "Fast" plays it quicker with the same feel; "Сдержанно" and less
     /// (Windows' animations off too) take the overshoot out, as Morph island does for reduced motion.
     /// </summary>
-    private static MotionSpec.Preset OutlineSpring(MotionSpec.Preset p) => Tame(p.Faster(Services.Motion.Speed));
+    private static MotionSpec.Preset OutlineSpring(MotionSpec.Preset p) => Tame(p.Faster(Services.Motion.Speed * (Services.Motion.Reduced ? MotionSpec.StillPace : 1)));
 
     /// <summary>"Сдержанно" or less: the spring keeps its pace but never goes past its goal. Else as far past it as the user likes.</summary>
     private static MotionSpec.Preset Tame(MotionSpec.Preset p) => Services.Motion.Calm ? p.Calm : p.Bouncing(Services.Motion.Bounce);
@@ -4167,7 +4175,7 @@ public partial class MainWindow : Window
         _tabIndex = Math.Max(0, index);
 
         var next = CurrentPage;
-        if (next != NotesPage) EndNoteEdit();
+        if (next != NotesPage) { EndNoteEdit(); _notesMade = NotesAtOnce; }
         if (next != FunPage) LeaveFunCard();
         _platesDue = true;
         HomeEditButton.Visibility = TabHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

@@ -121,12 +121,15 @@ public partial class MainWindow
     {
         FrameworkElement? under =
             _noteAsking == n ? NoteWhenRow(n)
-            : StartReminderOf(n) is { } s ? NoteReminderChip(n, StartReminders.Words(s))
-            : ReminderOf(n) is { } r ? NoteReminderChip(n, WhenWords(r.When) + (r.Repeat.Length > 0 ? " · " + Repeats.Name(r.Repeat).ToLower(Loc.Culture) : ""))
+            : ReminderWords(n) is { } set ? NoteReminderChip(n, set)
             : _noteOffer is { } offer && offer.Note == n ? NoteOfferRow(offer.When, n)
             : null;
         return under == null ? row : new StackPanel { Children = { row, under } };
     }
+
+    /// <summary>When it is reminded of; null: it isn't.</summary>
+    private string? ReminderWords(Note n) => StartReminderOf(n) is { } s ? StartReminders.Words(s)
+        : ReminderOf(n) is { } r ? WhenWords(r.When) + (r.Repeat.Length > 0 ? " · " + Repeats.Name(r.Repeat).ToLower(Loc.Culture) : "") : null;
 
     private WrapPanel NoteReminderChip(Note n, string words)
     {

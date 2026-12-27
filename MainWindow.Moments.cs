@@ -44,8 +44,8 @@ public partial class MainWindow
         _w.Snap(MotionSpec.EmergeDot);
         _h.Snap(MotionSpec.EmergeDot);
         _hShrinking = false;
-        _w.Use(OutlineSpring(MotionSpec.EmergeWidth));
-        _h.Use(OutlineSpring(MotionSpec.EmergeHeight));
+        Pace(_w, MotionSpec.EmergeWidth);
+        Pace(_h, MotionSpec.EmergeHeight);
         _w.To(size.Width);
         _h.To(size.Height, MotionSpec.EmergeDelay);
         if (!Services.Motion.Calm)

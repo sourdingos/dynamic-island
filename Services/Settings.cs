@@ -801,7 +801,7 @@ public sealed class Settings
     }
 
     /// <summary>Read, waiting out a short hold on the file (a backup or an antivirus has it for a moment).</summary>
-    private static string ReadPatiently(string path)
+    internal static string ReadPatiently(string path)
     {
         for (int i = 0; ; i++)
         {

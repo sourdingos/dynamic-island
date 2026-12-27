@@ -44,6 +44,7 @@ public partial class MainWindow
     private byte[]? _liquidPixels;
 
     private LiquidLensEffect? _lens;
+    private readonly TranslateTransform _frostMove = new();
     private bool _frostShiftedOff;
     private bool _lensTried;
 
@@ -143,26 +144,36 @@ public partial class MainWindow
     /// island on every side (room for the picture's margin and the drip), the bend as wide as Refract's.
     /// Each picture lies where it was taken on the screen: when the island has moved since, the picture is
     /// shifted back, so what's behind stands still; one that no longer covers the island fades to the solid fill.
+    /// (Own: without the lens the pictures lie still in what is kept of them, blurred, and all of it is moved: put to another place in
+    /// there, they were blurred anew for every step the island takes from one size to another.)
     /// </summary>
     private void PlaceFrost(double w, double h)
     {
         double band = FrostMargin + DripRoom;
         // the second bubble stands beside the island: the glass reaches over to it
         double extra = _bubbleNow.R > 0 ? Math.Ceiling(Math.Max(0, _bubbleNow.C.X + _bubbleNow.R + 2 - w)) : 0;
+        bool bends = FrostLens.Effect is LiquidLensEffect;
         Canvas.SetLeft(FrostLens, -band);
         Canvas.SetTop(FrostLens, -band);
-        FrostClip.Width = FrostLens.Width = Math.Max(1, w + 2 * band + extra);
-        FrostClip.Height = FrostLens.Height = Math.Max(1, h + 2 * band);
+        if (bends)
+        {
+            FrostClip.Width = FrostLens.Width = Math.Max(1, w + 2 * band + extra);
+            FrostClip.Height = FrostLens.Height = Math.Max(1, h + 2 * band);
+        }
         Point now = default;
         bool placed = PresentationSource.FromVisual(Island) != null;
         if (placed) now = Island.PointToScreen(new Point(w / 2, 0));
         double k = Dpi * UiScale;
         var layers = FrostLayers;
+        Vector Since(int i) => placed && _layerAt[i] != default ? (_layerAt[i] - now) / k : default;   // how far the island has gone since it was taken
+        var all = bends ? default : Since(_frostFront) + new Vector(w / 2, 0);
+        (_frostMove.X, _frostMove.Y) = (all.X, all.Y);
+        if (FrostHost.RenderTransform != _frostMove) FrostHost.RenderTransform = _frostMove;
         for (int i = 0; i < 2; i++)
         {
-            double dx = placed && _layerAt[i] != default ? (_layerAt[i].X - now.X) / k : 0, dy = placed && _layerAt[i] != default ? (_layerAt[i].Y - now.Y) / k : 0;
-            Canvas.SetLeft(layers[i], band + w / 2 - _layerHalf[i] + dx);
-            Canvas.SetTop(layers[i], band - _layerAbove[i] + dy);
+            var (dx, dy) = (Since(i).X, Since(i).Y);
+            Canvas.SetLeft(layers[i], Math.Round(band + w / 2 - _layerHalf[i] + dx - all.X, 3));   // (rounded: a hair's breadth of the sums would count as another place)
+            Canvas.SetTop(layers[i], Math.Round(band - _layerAbove[i] + dy - all.Y, 3));
             if (i != _frostFront || _frostBmp == null || FrostHost.Opacity < 0.5) continue;
             // the shown picture must still reach past every edge of the island (the drip aside)
             bool covers = dx - _layerHalf[i] <= -w / 2 + 0.5 && dx + _layerHalf[i] >= w / 2 - 0.5 && dy - _layerAbove[i] <= 0.5 && dy - _layerAbove[i] + layers[i].Height >= h - 0.5;

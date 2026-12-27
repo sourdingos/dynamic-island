@@ -78,7 +78,7 @@ public partial class MainWindow
         PictureGallery gallery = null!;
         void Refresh() => back.Visibility = _settings.LookBefore != null ? Visibility.Visible : Visibility.Collapsed;
         gallery = new PictureGallery([.. GameLooks.Select(l => (l.Id, l.Name))], () => GameLookOn?.Id ?? "", id => { PutOnLook(GameLooks.First(l => l.Id == id)); Refresh(); },
-            GameLookPicture, () => "", () => Lite, LookPicture);
+            GameLookPicture, () => "", () => Lite, () => Morphing, LookPicture);
         back.Click += (_, _) => { TakeLookOff(); gallery.Refresh(); Refresh(); };
         var tile = SettingsTile(L.T("ОФОРМЛЕНИЯ ЦЕЛИКОМ"),
             SettingsHint(L.T("Одним кликом меняют всё сразу: цвета, живой фон, украшение вокруг острова, плашки и персонажа. Каждую часть потом можно заменить отдельно, а прежний вид вернёт кнопка.")),

@@ -21,11 +21,14 @@ public sealed class NoteLines : StackPanel
 
     /// <summary>How many lines are left out for being too many.</summary>
     public int Hidden { get; private set; }
+    /// <summary>As it is shown it is right till then: a day in it is over, or the next one begins ("сегодня").</summary>
+    public DateTime Till { get; private set; } = DateTime.MaxValue;
 
     /// <param name="most">no more lines than this (0: all)</param>
     public void Show(RichText text, int most = 0)
     {
         Children.Clear();
+        Till = DateTime.MaxValue;
         var lines = text.Lines();
         // one too many is shown rather than "one more line"
         int n = most > 0 && lines.Length > most + 1 ? most : lines.Length;
@@ -88,6 +91,8 @@ public sealed class NoteLines : StackPanel
     private InlineUIContainer Day(DateTime when, bool timed, bool done)
     {
         bool over = timed ? when < DateTime.Now : when < DateTime.Today, today = when.Date == DateTime.Today;
+        var next = timed && today && !over ? when : DateTime.Today.AddDays(1);
+        if (next < Till) Till = next;
         var text = new TextBlock { Text = DayWords(when, timed), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, done ? "Fg3" : over ? "Danger" : today ? "Accent" : "Fg2");
         var plate = new Border { CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(1, 0, 1, 0), Child = text, Cursor = over ? null : Cursors.Hand };

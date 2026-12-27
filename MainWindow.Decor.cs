@@ -95,7 +95,7 @@ public partial class MainWindow
             _settings.Save();
             ApplyGarland();
             Refresh();
-        }, DecorPicture, () => _settings.DecorColor + (_settings.DecorColor is "accent" or "cover" ? string.Concat(GarlandTint("neon")) : "") + DateTime.Today.DayOfYear, () => Lite);
+        }, DecorPicture, () => _settings.DecorColor + (_settings.DecorColor is "accent" or "cover" ? string.Concat(GarlandTint("neon")) : "") + DateTime.Today.DayOfYear, () => Lite, () => Morphing);
         var tile = SettingsTile(L.T("УКРАШЕНИЯ ВОКРУГ ОСТРОВА"), hint, gallery, colours, pace);
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };
         Refresh();
@@ -119,7 +119,7 @@ public partial class MainWindow
                 : L.T("Живёт внутри острова с любой темой: и в открытом, и в капсуле. Наведите на картинку, чтобы посмотреть её в движении.");
         }
         var gallery = new PictureGallery(BackdropChoices, () => _settings.Backdrop, id => { _settings.Backdrop = id; _settings.Save(); ApplyScene(); Refresh(); },
-            BackdropPicture, () => $"{_settings.DarkTheme} {_settings.IslandColor} {_settings.Scene}", () => Lite);
+            BackdropPicture, () => $"{_settings.DarkTheme} {_settings.IslandColor} {_settings.Scene}", () => Lite, () => Morphing);
         _looksChanged.Tick += (_, _) => { _looksChanged.Stop(); if (gallery.IsVisible) gallery.Refresh(); };
         var tile = SettingsTile(L.T("ЖИВОЙ ФОН"), hint, gallery, more);
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Refresh(); };

@@ -45,6 +45,11 @@ public static class MotionSpec
     public static readonly Preset WidthLively = new(230, 19);
     /// <summary>The corner radius never overshoots: a corner bulging past round looks broken, not alive.</summary>
     public static Preset Corner = Smooth;
+    /// <summary>
+    /// (own) Without a bounce the outline is just as quick at first, but it would creep up to its size for as long again: it comes in at
+    /// this pace at the end (px/s). Without any motion there is nothing to be seen on the way either, so it takes less time for it.
+    /// </summary>
+    public const double Landing = 90, StillPace = 1.2;
     /// <summary>In from the edge and away into it.</summary>
     public static readonly Preset Lift = new(300, 24);
     // ---- the island's body

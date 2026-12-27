@@ -23,13 +23,9 @@ public partial class MainWindow
         _pinnedOpen = true; TabSettings.IsChecked = true; Expand();
         ShowSettingsPageOf(DecorHost);
         await Task.Delay(900);
-        var clock = Stopwatch.StartNew();
-        async Task Pictured_()
-        {
-            for (int i = 0; i < 100 && FindAll<Image>(DecorHost).Any(p => p.Source == null); i++) await Task.Delay(50);
-        }
-        await Pictured_();
-        check($"every card has its picture ({FindAll<Image>(DecorHost).Count()} of {DecorChoices.Length + BackdropChoices.Length}, {clock.ElapsedMilliseconds} ms after the page is there)", FindAll<Image>(DecorHost).Count(p => p.Source != null) == DecorChoices.Length + BackdropChoices.Length);
+        int all = DecorChoices.Length + BackdropChoices.Length, atFirst = await PicturedAsync(DecorHost, scroll: false), inAll = await PicturedAsync(DecorHost, scroll: true);
+        check($"the page is there: the cards further down wait for their pictures ({atFirst} of {all} drawn)", atFirst < all / 2);
+        check($"…till the page is scrolled down: then every card has its own ({inAll} of {all})", inAll == all);
         void Choose(int tile, string id)
         {
             var name = (tile == 0 ? BackdropChoices : DecorChoices).First(c => c.Id == id).Name;

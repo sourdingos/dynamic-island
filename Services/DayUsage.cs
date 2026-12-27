@@ -131,51 +131,24 @@ public sealed class DayUsage
 
     private void Load()
     {
-        try
+        _data = KeptFile.Read<Data>(_file, "usage") ?? new Data();
+        _data.Days ??= [];
+        _data.Programs ??= [];
+        foreach (var day in _data.Days.Where(d => d.Value == null).Select(d => d.Key).ToList()) _data.Days.Remove(day);
+        foreach (var d in _data.Days.Values)
         {
-            if (!File.Exists(_file)) return;
-            _data = JsonSerializer.Deserialize<Data>(File.ReadAllText(_file)) ?? new Data();
-            _data.Days ??= [];
-            _data.Programs ??= [];
-            foreach (var d in _data.Days.Values)
-            {
-                d.Apps ??= [];
-                if (d.Hours is not { Length: 24 }) d.Hours = new int[24];
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Write("usage: read: " + ex.GetType().Name + ": " + ex.Message);
-            _data = new Data();
-            // kept aside: the next save must not write an empty month over one that couldn't be read
-            try { File.Copy(_file, _file + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), overwrite: false); } catch { /* nothing to keep */ }
+            d.Apps ??= [];
+            if (d.Hours is not { Length: 24 }) d.Hours = new int[24];
         }
     }
 
-    /// <summary>Writes the file when something changed: whole to a file beside it, then put in its place.</summary>
+    /// <summary>Writes the file when something changed.</summary>
     public void Save(bool wait = false)
     {
         if (!_dirty) return;
         _dirty = false;
         string json = JsonSerializer.Serialize(_data);
-        void Write()
-        {
-            lock (_writing)
-            {
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-                    var tmp = _file + ".tmp";
-                    File.WriteAllText(tmp, json);
-                    File.Move(tmp, _file, overwrite: true);
-                }
-                catch (Exception ex)
-                {
-                    _dirty = true;   // tried again at the next save
-                    Log.Write("usage: save: " + ex.GetType().Name + ": " + ex.Message);
-                }
-            }
-        }
+        void Write() { lock (_writing) if (!KeptFile.Write(_file, "usage", json)) _dirty = true; }   // tried again at the next save
         if (wait) Write(); else Task.Run(Write);
     }
 

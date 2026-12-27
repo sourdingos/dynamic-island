@@ -456,7 +456,7 @@ public partial class MainWindow
         {
             _openNotes.Add(note);
             OpenTab(TabNotes);
-            RenderNotes();
+            RenderNotes(sought: note);
         }
         else OpenTab(TabCalendar);
     }

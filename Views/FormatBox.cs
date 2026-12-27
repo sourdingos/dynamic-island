@@ -99,8 +99,13 @@ public sealed class FormatBox : RichTextBox
         Late.Write!.Invoke(null, [editor]);
     }
 
+    // both are asked for by every button of the menu with every move of the caret: worked out once, till something changes
+    private RichText? _value;
+    private (int Start, int Length)? _chosen;
+
     protected override void OnTextChanged(TextChangedEventArgs e)
     {
+        (_value, _chosen) = (null, null);
         bool was = _telling;
         _telling = true;
         try { base.OnTextChanged(e); Typed(e); }
@@ -109,6 +114,7 @@ public sealed class FormatBox : RichTextBox
 
     protected override void OnSelectionChanged(RoutedEventArgs e)
     {
+        _chosen = null;
         bool was = _telling;
         _telling = true;
         try { base.OnSelectionChanged(e); }
@@ -123,6 +129,7 @@ public sealed class FormatBox : RichTextBox
         get
         {
             WriteLate();
+            if (_value != null) return _value;
             var all = new RichText.Builder();
             bool first = true;
             foreach (var p in Paragraphs)
@@ -132,7 +139,7 @@ public sealed class FormatBox : RichTextBox
                 all.Add(SignOf(p));
                 foreach (var r in Pieces(p.Inlines)) all.Add(r is Run run ? run.Text : "\n", LookOf(r, p), r.GetValue(UrlProperty) as string);
             }
-            return all.Made();
+            return _value = all.Made();
         }
         set
         {
@@ -142,6 +149,7 @@ public sealed class FormatBox : RichTextBox
             foreach (var line in value.Modern().Lines()) { var p = new Paragraph(); Fill(p, line); Document.Blocks.Add(p); }
             IsUndoEnabled = true;
             _filling = false;
+            (_value, _chosen) = (null, null);
         }
     }
 
@@ -151,8 +159,19 @@ public sealed class FormatBox : RichTextBox
     /// <summary>Not one letter, not even a sign: where a hint can stand.</summary>
     public bool Blank => Document.Blocks.Count <= 1 && Paragraphs.All(p => SignOf(p).Length == 0 && Pieces(p.Inlines).All(r => r is Run { Text.Length: 0 }));
 
-    public int Start => OffsetOf(Selection.Start);
-    public int Chosen => Selection.IsEmpty ? 0 : OffsetOf(Selection.End) - OffsetOf(Selection.Start);
+    public int Start => Choice.Start;
+    public int Chosen => Choice.Length;
+    private (int Start, int Length) Choice
+    {
+        get
+        {
+            if (_chosen is { } known) return known;
+            int start = OffsetOf(Selection.Start);
+            (int, int) now = (start, Selection.IsEmpty ? 0 : OffsetOf(Selection.End) - start);
+            _chosen = now;
+            return now;
+        }
+    }
 
     public void Select(int start, int length)
     {
@@ -303,7 +322,7 @@ public sealed class FormatBox : RichTextBox
             for (int i = Math.Max(top, made); i < old; i++) Document.Blocks.Remove(blocks[i]);
             Select(start, length);
         }
-        finally { EndChange(); _own = false; }
+        finally { EndChange(); _own = false; (_value, _chosen) = (null, null); }
         Edited?.Invoke();
         if (IsLoaded) Dispatcher.BeginInvoke(() => { if (IsKeyboardFocusWithin) Selection.Start.Paragraph?.BringIntoView(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -336,8 +355,13 @@ public sealed class FormatBox : RichTextBox
     /// <summary>How what is typed next will look.</summary>
     private Looks Next
     {
-        get => LookOf((FontWeight)Selection.GetPropertyValue(TextElement.FontWeightProperty), (FontStyle)Selection.GetPropertyValue(TextElement.FontStyleProperty), (FontFamily)Selection.GetPropertyValue(TextElement.FontFamilyProperty),
-            Selection.GetPropertyValue(Inline.TextDecorationsProperty) as TextDecorationCollection, Selection.GetPropertyValue(TextElement.BackgroundProperty) is SolidColorBrush b && b.Color == Covered.Color);
+        get
+        {
+            // letters of several looks are chosen: they have none in common, WPF says so with a value of no kind at all
+            T Common<T>(DependencyProperty of, T else_) => Selection.GetPropertyValue(of) is T all ? all : else_;
+            return LookOf(Common(TextElement.FontWeightProperty, FontWeights.Normal), Common(TextElement.FontStyleProperty, FontStyles.Normal), Common(TextElement.FontFamilyProperty, FontFamily),
+                Selection.GetPropertyValue(Inline.TextDecorationsProperty) as TextDecorationCollection, Selection.GetPropertyValue(TextElement.BackgroundProperty) is SolidColorBrush b && b.Color == Covered.Color);
+        }
         set
         {
             var change = Next ^ value;

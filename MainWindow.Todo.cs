@@ -59,10 +59,10 @@ public partial class MainWindow
     /// <summary>The next one as far as it is written: the list can be closed meanwhile (a part of the screen is taken, say).</summary>
     private (RichText Text, List<string> Pictures) _todoNew = (RichText.Empty, []);
 
-    /// <summary>Pictures no thing speaks of any more go. (A while after the start, aside.)</summary>
+    /// <summary>Pictures no thing speaks of any more go. (A while after the start, aside.) Not where the list or the history was lost once: theirs may still be wanted.</summary>
     private void TidyPictures()
     {
-        if (Settings.ReadOnly) return;
+        if (Settings.ReadOnly || Settings.Untouchable || KeptFile.Lost(Settings.FilePath) || KeptFile.Lost(TodoStore.FilePath)) return;
         var spoken = _settings.WidgetTodos.SelectMany(t => t.Pictures).Concat(TodoStore.History.SelectMany(h => h.Pictures)).Concat(_todoNew.Pictures).ToList();
         _ = Task.Run(() => { if (PictureStore.Tidy(spoken, DateTime.Now) is > 0 and var n) Log.Write($"pictures: {n} nobody needs, gone"); });
     }
@@ -184,18 +184,21 @@ public partial class MainWindow
         ((Border)box.Children[0]).Padding = new Thickness(10, 4, 10, 4);
         box.Margin = new Thickness(0, 6, 0, 0);
         box.Visibility = Visibility.Collapsed;
-        void Add() { AddTodo(input.Value, []); input.Value = RichText.Empty; }
+        void Add()
+        {
+            if (!_pictureComes.IsCompleted) return;   // a picture is on its way: the words go where it goes
+            AddTodo(input.Value, []);
+            input.Value = RichText.Empty;
+        }
         var type = TypingOn(body, input, ended: () => { Add(); box.Visibility = Visibility.Collapsed; TickWidgets(); }, under);
         input.Entered = Add;   // and the next one
-        input.Pasting = () =>
+        input.Pasting = () => TakeFromClipboard(picture =>
         {
-            // a picture: there is room for it where the list is open
-            if (PictureOnClipboard() is not { } picture) return false;
-            _todoNew = (input.Value, [.. _todoNew.Pictures, picture]);
+            // there is room for it where the list is open
+            _todoNew = (input.Blank ? _todoNew.Text : input.Value, [.. _todoNew.Pictures, picture]);
             input.Value = RichText.Empty;
             OpenHomePart("todo");
-            return true;
-        };
+        });
 
         var head = new DockPanel();
         var add = WKey(Glyph("\uE710", 10, accent), null, null, () => { box.Visibility = Visibility.Visible; type(); }, 24, 24, 12, name: L.T("Новое дело"));

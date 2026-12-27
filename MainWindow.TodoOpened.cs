@@ -61,8 +61,9 @@ public partial class MainWindow
             fresh.Children.Clear();
             if (_todoNew.Pictures.Count > 0) fresh.Children.Add(TodoPictures(new(_todoWeeks, () => _todoNew.Text, () => _todoNew.Pictures, (_, p) => { if (p != null) _todoNew.Pictures = p; ShowFresh(); })));
         }
-        void Add()
+        async void Add()
         {
+            await _pictureComes;   // (Enter right behind Ctrl+V: the picture is still on its way into its file)
             AddTodo(input.Value, _todoNew.Pictures);
             _todoNew = (RichText.Empty, []);
             input.Value = RichText.Empty;
@@ -71,7 +72,7 @@ public partial class MainWindow
         void Give(string picture) { _todoNew.Pictures = [.. _todoNew.Pictures, picture]; ShowFresh(); }
         input.Entered = Add;
         input.Edited += () => _todoNew.Text = input.Value;
-        input.Pasting = () => { if (PictureOnClipboard() is not { } p) return false; Give(p); return true; };
+        input.Pasting = () => TakeFromClipboard(Give);
         ShowFresh();
 
         // ================================================================ a row
@@ -133,16 +134,14 @@ public partial class MainWindow
             writing = () => End(true);
             box.Entered = () => End(true);
             box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; End(false); } };
-            box.Pasting = () =>
+            box.Pasting = () => TakeFromClipboard(p =>
             {
-                if (PictureOnClipboard() is not { } p) return false;
-                var with = thing.Pictures().Append(p).ToList();
-                var now = TodoStore.Words(box.Value);
+                // (Enter may have been quicker than the picture: then the words are in already)
+                var now = over ? null : TodoStore.Words(box.Value);
                 over = true; writing = null;
-                thing.Change(now, with);
+                thing.Change(now, [.. thing.Pictures(), p]);
                 Again();
-                return true;
-            };
+            });
             box.LostKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(() =>
             {
                 if (!box.IsKeyboardFocusWithin && box.ContextMenu is not { IsOpen: true } && !asks.IsKeyboardFocusWithin) End(true);
@@ -351,16 +350,46 @@ public partial class MainWindow
         return plain;
     }
 
-    /// <summary>What is on the clipboard is a picture (or files of pictures): it is kept, its name returned. With words beside it (a table, say) it is the words that are meant.</summary>
-    private string? PictureOnClipboard()
+    /// <summary>What is on the clipboard is a picture (or a file with one): true, and it is kept and given over. With words beside it (a table, say) it is the words that are meant.</summary>
+    private bool TakeFromClipboard(Action<string> take)
     {
         try
         {
-            if (Clipboard.ContainsText()) return null;
-            if (Clipboard.ContainsFileDropList()) return Clipboard.GetFileDropList().Cast<string>().Select(PictureStore.AddFile).FirstOrDefault(n => n != null);
-            return Clipboard.ContainsImage() && ClipboardPicture() is { } picture ? PictureStore.Add(picture) : null;
+            if (Clipboard.ContainsText()) return false;
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList().Cast<string>().Where(f => PictureStore.Kinds.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant())).ToList();
+                if (files.Count > 0) _pictureComes = KeepPictures(files, take);
+                return files.Count > 0;
+            }
+            if (!Clipboard.ContainsImage() || ClipboardPicture() is not { } picture) return false;
+            _pictureComes = KeepPicture(picture, take);
+            return true;
         }
-        catch (Exception ex) when (ex is COMException or ExternalException or System.IO.IOException or UnauthorizedAccessException or OutOfMemoryException) { Log.Write("picture: clipboard: " + ex.Message); return null; }
+        catch (Exception ex) when (ex is COMException or ExternalException or OutOfMemoryException) { Log.Write("picture: clipboard: " + ex.Message); return false; }
+    }
+
+    /// <summary>The last picture pasted, till it is in its file.</summary>
+    private Task _pictureComes = Task.CompletedTask;
+
+    /// <summary>Written into its file aside (a whole screen as png takes a while), then given over.</summary>
+    private async Task KeepPicture(Func<string?> add, string called, Action<string> take)
+    {
+        string? kept = null;
+        try { kept = await Task.Run(add); }
+        catch (Exception ex) { Log.Write("picture: " + ex.Message); }
+        if (kept != null) take(kept); else ShowToast("\uE783", L.T("Эту картинку не прочитать"), called, ms: 3500);
+    }
+
+    private Task KeepPicture(BitmapSource picture, Action<string> take)
+    {
+        picture.Freeze();
+        return KeepPicture(() => PictureStore.Add(picture), "", take);
+    }
+
+    private async Task KeepPictures(IEnumerable<string> files, Action<string> take)
+    {
+        foreach (var file in files) await KeepPicture(() => PictureStore.AddFile(file), System.IO.Path.GetFileName(file), take);
     }
 
     /// <summary>From where a picture comes: a part of the screen, the clipboard, a file.</summary>
@@ -370,16 +399,14 @@ public partial class MainWindow
         menu.Items.Add(MenuRow(L.T("Снимок области экрана"), "\uE7A8", () => _ = Shoot()));
         bool has = false;
         try { has = Clipboard.ContainsImage() || Clipboard.ContainsFileDropList(); } catch (Exception ex) when (ex is COMException or ExternalException) { /* another program holds it */ }
-        var paste = MenuRow(L.T("Из буфера обмена"), "\uE77F", () => { if (PictureOnClipboard() is { } p) take(p); else ShowToast("\uE783", L.T("В буфере нет картинки"), L.T("Скопируйте её и попробуйте снова"), ms: 3500); });
+        var paste = MenuRow(L.T("Из буфера обмена"), "\uE77F", () => { if (!TakeFromClipboard(take)) ShowToast("\uE783", L.T("В буфере нет картинки"), L.T("Скопируйте её и попробуйте снова"), ms: 3500); });
         paste.IsEnabled = has;
         if (!has) paste.Opacity = 0.45;
         menu.Items.Add(paste);
         menu.Items.Add(MenuRow(L.T("Выбрать файл…"), "\uE8E5", () =>
         {
             var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Картинка к делу"), Multiselect = true, Filter = L.T("Картинки") + "|" + string.Join(";", PictureStore.Kinds.Select(k => "*" + k)) };
-            if (dlg.ShowDialog(this) != true) return;
-            foreach (var file in dlg.FileNames)
-                if (PictureStore.AddFile(file) is { } p) take(p); else ShowToast("\uE783", L.T("Эту картинку не прочитать"), System.IO.Path.GetFileName(file), ms: 3500);
+            if (dlg.ShowDialog(this) == true) _ = KeepPictures(dlg.FileNames, take);
         }));
         menu.IsOpen = true;
 
@@ -389,7 +416,7 @@ public partial class MainWindow
             BitmapSource? picture = null;
             try { picture = await PickRegionAsync(); }
             catch (Exception ex) { Log.Error("to-do: screenshot", ex); }
-            if (picture != null) take(PictureStore.Add(picture));
+            if (picture != null) await KeepPicture(picture, take);
             // the island has folded for it: the list is shown again, with what has come
             if (widget != null) ExpandWidget(widget.Id); else { _pinnedOpen = false; OpenHomePart("todo"); }
         }

@@ -18,6 +18,9 @@ public partial class MainWindow
 
     private readonly List<Way> _ways = [];
 
+    /// <summary>MOVES=glass: only the looks with this in their name.</summary>
+    private static string? MovesOnly => Environment.GetEnvironmentVariable("MOVES");
+
     /// <summary>Does it, and watches the island till it has been still for a moment.</summary>
     private async Task<Way> WatchWay(string what, Action go, int atMost = 2200)
     {
@@ -51,6 +54,10 @@ public partial class MainWindow
         double starts = moving.Count > 0 ? moving[0].T : 0, ends = moving.Count > 0 ? moving[^1].T : 0;
         var gaps = seen.Zip(seen.Skip(1), (a, b) => (At: b.T, Ms: b.T - a.T)).Where(g => g.At >= starts && g.At <= ends).ToList();
         double usual = gaps.Count > 0 ? gaps.Select(g => g.Ms).Order().ElementAt(gaps.Count / 2) : 0;
+        // when nine tenths of the way are done, and when nothing but two pixels is left of it
+        double Left((double T, double W, double H, double Tw, double Th) f) => Math.Max(Math.Abs(f.W - f.Tw), Math.Abs(f.H - f.Th));
+        double most = Math.Max(Math.Abs(w0 - Island.Width), Math.Abs(h0 - Island.Height));
+        double Till(double left) => seen.Where(f => f.T >= starts && Left(f) <= left).Select(f => f.T).FirstOrDefault();
         // the goal moved after it had set out
         int turns = 0; double turned = 0;
         (double W, double H) goal = seen.Count > 0 ? (seen[0].Tw, seen[0].Th) : (0, 0);
@@ -63,7 +70,7 @@ public partial class MainWindow
         }
         var way = new Way(what, starts, ends, moving.Count, gaps.Count > 0 ? gaps.Max(g => g.Ms) : 0, gaps.Count(g => g.Ms > usual * 1.6), turns, turned, watch.Long.Count > 0 ? watch.Long.Max(l => l.Ms) : 0, told.ToString());
         _ways.Add(way);
-        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}{(kept ? "" : "; the open view is laid out anew all the way")}{(way.Worst > 120 ? " | " + all : "")}");
+        Log.Write($"own: moves, {what}: {w0:0}×{h0:0} → {Island.Width:0}×{Island.Height:0}; asked in {asked:0} ms, sets out at {starts:0}, 90 % at {Till(most / 10):0}, all but 2 px at {Till(2):0}, there at {ends:0}; {moving.Count} frames of {usual:0.0} ms, the longest {string.Join(", ", gaps.OrderByDescending(g => g.Ms).Take(3).Select(g => $"{g.Ms:0} at {g.At:0}"))}, late {way.Late}; changed its mind {turns} times{told}; longest work {string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"))}{(kept ? "" : "; the open view is laid out anew all the way")}{(way.Worst > 120 ? " | " + all : "")}");
         return way;
     }
 
@@ -158,13 +165,17 @@ public partial class MainWindow
         SetMode(Mode.Compact);
         await Task.Delay(9000);   // the pages made ahead are done by then
         void Aurora(bool on) { _settings.Backdrop = on ? "aurora" : ""; ApplyScene(); SetLook("tiles.blur", on ? "40" : ""); AtelierRefresh(all: true); }
+        void Glass(bool on) { _frostTestBackdrop = on ? (w, h) => Stripes(w, h, light: true) : null; (_settings.Glass, _settings.GlassTint) = (on, on ? 45 : 60); ApplyGlass(); }
         // without motion, as it comes since own.9, and with all of it
         foreach (var (name, level, set) in new (string, string, Action)[]
         {
-            ("still, plain", "off", () => { }), ("still, aurora and the plates blurred", "off", () => Aurora(true)),
+            ("still, plain", "off", () => { }), ("still, glass", "off", () => Glass(true)),
+            ("still, glass and the plates blurred", "off", () => SetLook("tiles.blur", "40")),
+            ("still, aurora and the plates blurred", "off", () => { Glass(false); Aurora(true); }),
             ("moving, plain", "full", () => Aurora(false)), ("moving, the dungeon on", "full", () => PutOnLook(GameLooks.First(l => l.Id == "dungeon"))),
         })
         {
+            if (MovesOnly is { Length: > 0 } only && !name.Contains(only)) continue;
             (_settings.MotionLevel, _settings.Reactive, _settings.ShowShadow) = (level, level == "full", level == "full");
             ApplyMotionLevel(); ApplyLook();
             set();

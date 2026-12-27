@@ -13,6 +13,19 @@ namespace DynamicIsland;
 /// <summary>"--run own &lt;folder&gt; gamescenes": the five backgrounds, open and folded, in two moments each, and what a picture of them costs. "gamelooks": the tile of looks in the settings, each of them on the island, and the way back.</summary>
 public partial class MainWindow
 {
+    /// <summary>Waits for the pictures of the cards in there, as the page stands or scrolled past all of it: how many there are.</summary>
+    private async Task<int> PicturedAsync(FrameworkElement host, bool scroll)
+    {
+        int Now() => FindAll<System.Windows.Controls.Image>(host).Count(p => p.Source != null);
+        double top = SettingsScroll.VerticalOffset + host.TranslatePoint(new Point(), SettingsScroll).Y, page = Math.Max(100, SettingsScroll.ViewportHeight * 0.8);
+        for (double y = 0; y <= (scroll ? host.ActualHeight + page : 0); y += page)
+        {
+            if (scroll) SettingsScroll.ScrollToVerticalOffset(top + y);
+            for (int was = -1, still = 0; still < 5; was = Now()) { await Task.Delay(100); still = Now() == was ? still + 1 : 0; }
+        }
+        return Now();
+    }
+
     /// <summary>"lookmoves": what is seen on the screen as the island with a look opens, goes to another page and folds, a picture every few hundredths of a second.</summary>
     private async Task OwnLookMovesAsync(string folder, Action<string, bool> check)
     {
@@ -159,8 +172,7 @@ public partial class MainWindow
         _pinnedOpen = true; TabSettings.IsChecked = true; Expand();
         ShowSettingsPageOf(GameLooksHost);
         await Task.Delay(900);
-        for (int i = 0; i < 100 && FindAll<Image>(GameLooksHost).Any(p => p.Source == null); i++) await Task.Delay(50);
-        var cards = FindAll<Image>(GameLooksHost).Count(p => p.Source != null);
+        int cards = await PicturedAsync(GameLooksHost, scroll: true);
         check($"each look has its picture ({cards} of {GameLooks.Length})", cards == GameLooks.Length);
         var back = FindAll<Button>(GameLooksHost).Single();
         check("before any of them there is nothing to take back", !back.IsVisible);

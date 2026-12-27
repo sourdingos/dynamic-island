@@ -57,7 +57,7 @@ public partial class MainWindow
             _platesClip = Geometry.Empty;
             PlateBlurHost.Visibility = Visibility.Collapsed;
             if (_plateBlurBrush != null) _plateBlurBrush.Visual = null;   // nothing is drawn a second time for it
-            FrostHost.Clip = _outlineNow;
+            FrostShape.Clip = _outlineNow;
             ApplyLiquidBlur();
             CaptureFrost();
             return;
@@ -177,7 +177,7 @@ public partial class MainWindow
             clip = new CombinedGeometry(GeometryCombineMode.Intersect, clip, outline);
             clip.Freeze();
         }
-        if (ClearBlur) FrostHost.Clip = clip; else PlateBlurHost.Clip = clip;
+        if (ClearBlur) FrostShape.Clip = clip; else PlateBlurHost.Clip = clip;
     }
 
     /// <summary>As much is seen of it as of the open view, which comes out of nothing and goes back there. True: it has changed.</summary>

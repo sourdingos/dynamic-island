@@ -98,7 +98,8 @@
       <!-- body: tint + rim light -->
       <!-- on a Canvas: the outline may bulge outside the box (reach, ears) without being clipped -->
       <Canvas x:Name="BackLayers" IsHitTestVisible="False">
-        <!-- frosted glass: what's behind the island, blurred, clipped to its shape -->
+        <!-- frosted glass: what's behind the island, blurred, clipped to its shape (own: cut outside of what is kept, which then only moves: PlaceFrost) -->
+        <Canvas x:Name="FrostShape">
         <Canvas x:Name="FrostHost" Visibility="Collapsed">
           <Canvas.CacheMode><BitmapCache/></Canvas.CacheMode>
           <!-- liquid glass: the lens (GlassEffect) over the blurred picture; along the rim it bends the sharp one (FrostPics) -->
@@ -116,6 +117,7 @@
               </Canvas>
             </Canvas>
           </Canvas>
+        </Canvas>
         </Canvas>
         <!-- your own photo (Settings > Appearance > Themes), under the tint -->
         <Canvas x:Name="PhotoHost" Visibility="Collapsed">

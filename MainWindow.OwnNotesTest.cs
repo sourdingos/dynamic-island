@@ -96,6 +96,12 @@ public partial class MainWindow
         fresh.Select(fresh.Value.Text.IndexOf("подарок") + 2, 0);
         fresh.Toggle(Looks.Under);
         check("what is chosen is bold, the word the caret is in underlined: " + fresh.Value.Format, fresh.Value.Format == $"b{fresh.Value.Text.IndexOf("врачу")}+5 u{fresh.Value.Text.IndexOf("подарок")}+7");
+        var whole = fresh.Value;
+        fresh.Select(whole.Text.IndexOf("врачу") - 3, 6);   // plain letters and bold ones: they have no look in common
+        KeyOn(fresh, Key.Enter);
+        check("Enter over letters of two looks begins a line in their place: " + Said(fresh), Said(fresh).Contains("☐ позвони / ☐ чу /"));
+        fresh.Undo();
+        check("…and undone they are back as they were", fresh.Value.Same(whole));
         fresh.ToEnd();
         fresh.Toggle(Looks.Under);
         await TypeInto(fresh, " маме");

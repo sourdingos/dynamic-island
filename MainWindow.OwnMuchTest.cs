@@ -39,17 +39,27 @@ public partial class MainWindow
         {
             if (tab.Visibility != Visibility.Visible) continue;
             var all = new List<double>();
+            string by = "";
             for (int round = 0; round < 3; round++)
             {
                 (tab == TabHome ? TabSettings : TabHome).IsChecked = true;
                 await Task.Delay(650);
+                using var watch = new PerfWatch(Dispatcher, frames: false);
                 all.Add(await Holds(() => tab.IsChecked = true));
                 await Task.Delay(650);
+                _ = watch.Report();
+                if (watch.Long.Count > 0 && watch.Long.Max(l => l.Ms) > 40) by += $"; time {round + 1}: " + string.Join(", ", watch.Long.OrderByDescending(l => l.Ms).Take(3).Select(l => $"{l.Ms:0} {l.Name}"));
             }
-            Log.Write($"own: much, {tab.Name}: {string.Join(", ", all.Select(t => $"{t:0}"))} ms");
+            Log.Write($"own: much, {tab.Name}: {string.Join(", ", all.Select(t => $"{t:0}"))} ms{by}");
         }
-        // ---- what the tab «Система» asks Windows for on the island's thread
-        foreach (var (name, ask) in new (string, Action)[] { ("the mixer", RefreshMixer), ("the microphone", () => _ = _audio.MicMuted), ("Discord's sound", () => _ = _audio.AppState("discord")), ("all of it", () => _ = RefreshSystemAsync(false)) })
+        // ---- what the tab «Система» and the settings ask Windows for on the island's thread
+        foreach (var (name, ask) in new (string, Action)[]
+        {
+            ("the mixer", RefreshMixer), ("the microphone", () => _ = _audio.MicMuted), ("Discord's sound", () => _ = _audio.AppState("discord")), ("all of it", () => _ = RefreshSystemAsync(false)),
+            ("the settings", RefreshSettingsPage), ("of them: the look's controls", RefreshLookControls), ("the programs to hide in", FillHideAppPicker), ("the theme editor", BuildThemeEditor), ("the hot keys", () => _ = CommandHotkeyHint()),
+            ("the right to see frames", RefreshFpsAccess), ("the notices' hint", RefreshNotifyHint), ("started with Windows", () => _ = Autostart.IsEnabled),
+            ("Claude's hooks", RefreshClaudeHooksUi), ("Codex' hooks", RefreshCodexHooksUi), ("Antigravity's hooks", RefreshAntigravityHooksUi),
+        })
         {
             var clock = Stopwatch.StartNew();
             ask();
@@ -91,7 +101,7 @@ public partial class MainWindow
             for (int i = 0; i < many; i++) NotesStore.Notes.Add(new Note { Text = $"Заметка {i}\n{lorem}", Format = "b0+7 i20+5", Created = DateTime.Now.AddHours(-i) });
             TabHome.IsChecked = true;
             await Task.Delay(700);
-            Log.Write($"own: much, notes {many}: the tab {await Holds(() => TabNotes.IsChecked = true):0.0} ms; drawn again {await Held(RenderNotes)}");
+            Log.Write($"own: much, notes {many}: the tab {await Holds(() => TabNotes.IsChecked = true):0.0} ms; drawn again {await Held(() => RenderNotes())}");
             await Task.Delay(500);
         }
         // ---- a long note typed in

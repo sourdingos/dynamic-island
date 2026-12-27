@@ -28,35 +28,13 @@ public static class TodoStore
 
     private static List<DoneTodo>? _history;
     /// <summary>What was done, the latest first.</summary>
-    public static List<DoneTodo> History => _history ??= Load();
+    public static List<DoneTodo> History => _history ??= KeptFile.Read<List<DoneTodo>>(FilePath, "to-do history") ?? [];
 
     internal static void Forget() => _history = null;
 
-    private static List<DoneTodo> Load()
-    {
-        try
-        {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<List<DoneTodo>>(File.ReadAllText(FilePath)) ?? [];
-        }
-        catch (Exception ex)
-        {
-            Log.Write("to-do history: read: " + ex.GetType().Name + ": " + ex.Message);
-            try { File.Copy(FilePath, FilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), overwrite: false); } catch { /* nothing to keep */ }
-        }
-        return [];
-    }
-
     private static void Save()
     {
-        if (Settings.ReadOnly) return;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(History));
-            File.Move(tmp, FilePath, overwrite: true);
-        }
-        catch (Exception ex) { Log.Write("to-do history: save: " + ex.GetType().Name + ": " + ex.Message); }
+        if (!Settings.ReadOnly) KeptFile.Write(FilePath, "to-do history", JsonSerializer.Serialize(History));
     }
 
     /// <summary>A new thing on the list, with today's date.</summary>

@@ -21,6 +21,12 @@ public sealed class Spring
     /// </summary>
     public double Precision = MotionSpec.Px;
 
+    /// <summary>
+    /// (own) How fast it still comes in at the end, in its own units a second; 0: as slowly as the spring has it. One that never goes past
+    /// its goal creeps up to it: half of its way took the last percent. With this the end is a landing, and the island is still sooner.
+    /// </summary>
+    public double Landing;
+
     // a target given with a delay: until the delay is over, the spring keeps going to the one before
     private double _hold, _heldTarget;
 
@@ -81,6 +87,12 @@ public sealed class Spring
             if (_hold > 0) return;
         }
         Advance(dt, Target);
+        if (Landing > 0)
+        {
+            double left = Target - Value, by = Landing * dt;
+            Value = Math.Abs(left) <= by ? Target : Value + Math.Sign(left) * by;
+            if (Value == Target) Velocity = 0;
+        }
         if (IsSettled)
         {
             Value = Target;

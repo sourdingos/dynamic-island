@@ -590,7 +590,7 @@ public partial class MainWindow
     {
         FollowShadow(g, width, Island.Height);   // only the part outside the island is drawn
         _outlineNow = g;
-        if (!ClearBlur) FrostHost.Clip = g;
+        if (!ClearBlur) FrostShape.Clip = g;
         if (_platesWatched) ClipToPlates();
         PhotoHost.Clip = g;
         Season.Clip = g;

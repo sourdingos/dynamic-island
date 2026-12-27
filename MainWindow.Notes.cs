@@ -12,11 +12,12 @@ namespace DynamicIsland;
 /// The Notes tab. Own: at the top the new note, with all its tools from the start (boxes, lists, a heading, looks, a link, a day, a colour,
 /// a pin, a reminder). Below, each note is read with its boxes, lists, days and links (<see cref="NoteLines"/>), a box is ticked right
 /// there; pressed in its text, it is written in on the spot, with the same tools. Pinned ones stand first, a deleted one can be had back
-/// for a few seconds, and there is a search once there are more than a few.
+/// for a few seconds, and there is a search once there are more than a few. The first dozen is made, the rest as it is scrolled to, and a
+/// card stays as it is till something on it changes: a page with hundreds of notes opens like one with ten.
 /// </summary>
 public partial class MainWindow
 {
-    private const int NoteLinesFolded = 7, NotesToSearch = 6;
+    private const int NoteLinesFolded = 7, NotesToSearch = 6, NotesAtOnce = 12;
     private static readonly string[] NoteColors = ["#FFD60A", "#FF9F0A", "#FF5C8A", "#BF5AF2", "#64D2FF", "#30D158"];
 
     /// <summary>A note being written: the new one at the top of the page, or one of the list.</summary>
@@ -44,6 +45,13 @@ public partial class MainWindow
     private readonly HashSet<Note> _openNotes = [];
     private string _noteSearch = "";
 
+    /// <summary>What a card was made of: the same once more, and the card is left as it is.</summary>
+    private sealed record NoteLook(string Text, string Format, string Color, bool Pinned, bool Full, bool Unfolded, DateTime? Changed, string Reminds);
+    /// <summary>The cards on the page, what they were made of, and till when they are right ("сегодня" is over at midnight).</summary>
+    private readonly Dictionary<Note, (NoteLook Look, DateTime Till, Border Card)> _noteCards = [];
+    /// <summary>So many of the notes have a card, of so many there are to show.</summary>
+    private int _notesMade = NotesAtOnce, _notesFound;
+
     private Button NoteTool(string glyph, string tip, Action click, double size = 28)
     {
         var b = new Button { Style = (Style)FindResource("IconButton"), Content = glyph, Width = size, Height = size, FontSize = 13, ToolTip = tip, Focusable = false };
@@ -68,6 +76,12 @@ public partial class MainWindow
             search.TextChanged += (_, _) => { _noteSearch = search.Text.Trim(); RenderNotes(); };
             search.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && search.Text.Length > 0) { e.Handled = true; search.Clear(); } };
             NoteSearchHost.Children.Add(AtelierPlaceholder(search, L.T("Поиск по заметкам")));
+            NotesScroll.ScrollChanged += (_, e) =>
+            {
+                if (_notesMade >= _notesFound || e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 300) return;
+                _notesMade += NotesAtOnce;
+                RenderNotes();
+            };
         }
         var w = _noteNew;
         var shown = $"{w.Note.Pinned}|{w.Note.Color}|{_noteAsking == w.Note}|{w.Remind?.When.Ticks}|{w.Remind?.Repeat}|{w.RemindStart?.Id}";
@@ -111,21 +125,39 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- the list
 
-    private void RenderNotes()
+    /// <param name="sought">this one is to be seen</param>
+    private void RenderNotes(Note? sought = null)
     {
         ShowNewNote();
         NoteSearchHost.Visibility = _noteSearch.Length > 0 || NotesStore.Notes.Count >= NotesToSearch ? Visibility.Visible : Visibility.Collapsed;
         bool typing = _noteOpen is { Box.IsKeyboardFocusWithin: true };
-        NotesList.Children.Clear();
         var words = _noteSearch.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var shown = NotesStore.Notes.Where(n => n == _noteOpen?.Note || words.All(w => n.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(n => n.Pinned).ToList();
-        foreach (var n in shown) NotesList.Children.Add(NoteCard(n));
-        if (_noteGone is { } gone) NotesList.Children.Insert(Math.Clamp(gone.Row, 0, NotesList.Children.Count), NoteGoneRow());
-        if (shown.Count == 0 && _noteGone == null)
-            NotesList.Children.Add(new TextBlock { Text = words.Length > 0 ? L.T("Ничего не найдено") : L.T("Пока пусто — напишите мысль выше"), Style = (Style)FindResource("Muted"), Margin = new Thickness(4, 4, 0, 4) });
+        var shown = NotesStore.Notes.Where(n => n == _noteOpen?.Note || n == sought || words.All(w => n.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(n => n.Pinned).ToList();
+        _notesFound = shown.Count;
+        _notesMade = Math.Max(_notesMade, 1 + Math.Max(shown.IndexOf(_noteOpen?.Note!), shown.IndexOf(sought!)));
+        var cards = shown.Take(_notesMade).Select(n => (FrameworkElement)NoteCard(n)).ToList();
+        if (_noteGone is { } gone) cards.Insert(Math.Clamp(gone.Row, 0, cards.Count), NoteGoneRow());
+        if (cards.Count == 0)
+            cards.Add(new TextBlock { Text = words.Length > 0 ? L.T("Ничего не найдено") : L.T("Пока пусто — напишите мысль выше"), Style = (Style)FindResource("Muted"), Margin = new Thickness(4, 4, 0, 4) });
+        Lay(NotesList, cards);
+        foreach (var (n, made) in _noteCards.ToList()) if (made.Card.Parent == null) _noteCards.Remove(n);
         if (typing) _noteOpen!.Box.Focus();
         FitNotes();
         Remeasure();
+        if (sought != null && _noteCards.TryGetValue(sought, out var found)) Dispatcher.BeginInvoke(() => found.Card.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The panel gets these, in this order; what is there already isn't touched.</summary>
+    private static void Lay(Panel into, IReadOnlyList<FrameworkElement> wanted)
+    {
+        var keep = wanted.ToHashSet();
+        for (int i = into.Children.Count - 1; i >= 0; i--) if (into.Children[i] is not FrameworkElement e || !keep.Contains(e)) into.Children.RemoveAt(i);
+        for (int i = 0; i < wanted.Count; i++)
+        {
+            if (i < into.Children.Count && into.Children[i] == wanted[i]) continue;
+            into.Children.Remove(wanted[i]);
+            into.Children.Insert(i, wanted[i]);
+        }
     }
 
     /// <summary>The list has the room the new note leaves it on this screen.</summary>
@@ -133,12 +165,17 @@ public partial class MainWindow
 
     private Border NoteCard(Note note)
     {
+        bool busy = _noteOpen?.Note == note || _noteAsking == note, open = _openNotes.Contains(note), full = open || _noteSearch.Length > 0;
+        var look = new NoteLook(note.Text, note.Format, note.Color, note.Pinned, full, open, note.Changed, ReminderWords(note) ?? (_noteOffer is { } offer && offer.Note == note ? "?" + offer.When.Ticks : ""));
+        if (!busy && _noteCards.TryGetValue(note, out var had) && had.Look == look && DateTime.Now < had.Till) return had.Card;
+        var till = DateTime.MaxValue;
         FrameworkElement inside;
         if (_noteOpen is { } w && w.Note == note) inside = WritingCard(w, NoteButtons(note));
         else
         {
             var lines = new NoteLines { Background = Brushes.Transparent, Cursor = Cursors.IBeam };
-            lines.Show(note.Rich, _openNotes.Contains(note) || _noteSearch.Length > 0 ? 0 : NoteLinesFolded);
+            lines.Show(note.Rich, full ? 0 : NoteLinesFolded);
+            till = lines.Till;
             lines.Ticked += i => { note.Text = NoteText.Tick(note.Text, i); NoteChanged(note); RenderNotes(); };
             lines.DayPicked += when => { if (when > DateTime.Now) RemindOfNote(note, when); };
             // from the very press on: words can be chosen in the same move
@@ -146,7 +183,6 @@ public partial class MainWindow
             lines.MouseRightButtonDown += (_, e) => e.Handled = true;
             lines.MouseRightButtonUp += (_, e) => { e.Handled = true; EditNote(note, e.GetPosition(lines), menu: true); };
             var body = new StackPanel { Children = { lines } };
-            bool open = _openNotes.Contains(note);
             if (lines.Hidden > 0 || open)
                 body.Children.Add(NoteLink(open ? L.T("Свернуть") : L.F("Ещё строк: {0}", lines.Hidden), () => { if (!_openNotes.Remove(note)) _openNotes.Add(note); RenderNotes(); }));
             var (done, all) = NoteText.Progress(note.Text);
@@ -158,6 +194,7 @@ public partial class MainWindow
         }
         var tile = new Border { Style = (Style)FindResource("Tile"), Padding = new Thickness(12, 9, 6, 9), Margin = new Thickness(0, 0, 0, 6), Child = inside };
         Paint(tile, note.Color);
+        if (busy) _noteCards.Remove(note); else _noteCards[note] = (look, till, tile);
         return tile;
     }
 
