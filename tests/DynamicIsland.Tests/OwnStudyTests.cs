@@ -126,6 +126,21 @@ public class OwnStudyTests
         Assert.Equal([(0, 0), (0, 0), (0, 1), (1, 0)], d.Lines.Select(l => (l.Lesson, l.Portion)));
     }
 
+    /// <summary>The sample in the guide that comes with the program.</summary>
+    [Fact]
+    public void The_sample_in_the_guide_is_a_programme()
+    {
+        var d = StudyText.Read("Программа: Английский с нуля\nТемп: 7\n\n# Урок 1. Поездка\ntrip - поездка\nplan - план, планировать\n\nqueue - очередь\nline - линия, очередь\n\n# Урок 2. Неправильные глаголы\narise - arose - arisen - возникать");
+        Assert.Equal(("Английский с нуля", 7), (d.Name, d.Pace));
+        Assert.Equal(["Урок 1. Поездка", "Урок 2. Неправильные глаголы"], d.Lessons);
+        Assert.Equal([(0, 0), (0, 0), (0, 1), (0, 1), (1, 0)], d.Lines.Select(l => (l.Lesson, l.Portion)));
+        Assert.All(d.Lines, l => Assert.True(l.Fits && l.Doubt == StudyDoubt.None));
+        Assert.Equal(("arise - arose - arisen", "возникать"), (d.Lines[4].Term, d.Lines[4].Meaning));
+        // the text another program gives: a tab between, nothing else
+        var tabs = StudyText.Read("queue\tочередь\nline\tлиния, очередь");
+        Assert.Equal([("queue", "очередь"), ("line", "линия, очередь")], tabs.Lines.Select(l => (l.Term, l.Meaning)));
+    }
+
     [Fact]
     public void Written_out_it_reads_the_same()
     {

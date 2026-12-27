@@ -72,8 +72,9 @@ public partial class MainWindow
             FontFamily = FontFamily, WindowStartupLocation = WindowStartupLocation.Manual,
         };
         win.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "Fg");
-        // under the island, on its monitor
+        // under the island, on its monitor, and whole: the island may stand at its side
         win.Left = Left + Width / 2 - win.Width / 2;
+        if (_edgeScreen.Width > win.Width) win.Left = Math.Clamp(win.Left, _edgeScreen.Left, _edgeScreen.Right - win.Width);
         win.Top = Top + IslandTopMargin + 54;
         panel.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { win.DragMove(); } catch { /* the button was already up */ } };
         close.Click += (_, _) => win.Close();

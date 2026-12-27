@@ -184,7 +184,7 @@ public partial class MainWindow
         foreach (var (kind, glyph, name, about, colour) in StudyKinds)
             four.Children.Add(StudyKindTile(glyph, name, about, colour, () => StartStudy(kind, StudyAtOnce, more: true)));
         page.Children.Add(four);
-        page.Children.Add(StudyPopsLine(now));
+        page.Children.Add(StudyPopsLine());
 
         var sets = new StackPanel();
         foreach (var set in Study.Sets) sets.Children.Add(StudySetRow(set));
@@ -258,7 +258,7 @@ public partial class MainWindow
     }
 
     /// <summary>The word by itself: when the next one comes, on or off, one now.</summary>
-    private Border StudyPopsLine(DateTime now)
+    private Border StudyPopsLine()
     {
         var on = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = _settings.StudyPops, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         var line = StudyWords("", 11.5, ink: "Fg2");

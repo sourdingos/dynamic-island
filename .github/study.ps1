@@ -57,7 +57,16 @@ Get-Process | Where-Object { $_.ProcessName -like 'Atoll-Study*' } | Stop-Proces
 
 function Install([string[]]$more) { (Start-Process $setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/LANG=ru') + $more) -PassThru -Wait).ExitCode }
 function Mine { Get-Process AtollStudy -ErrorAction SilentlyContinue }
-function Leave { if (Mine) { taskkill /IM AtollStudy.exe | Out-Null; Start-Sleep 4 }; if (Mine) { 'it had to be ended by force'; Mine | Stop-Process -Force; Start-Sleep 1 } }
+# asked to go, as the setup asks it; ended by force if it doesn't
+function Leave {
+  if (-not (Mine)) { return }
+  $c = [Diagnostics.Stopwatch]::StartNew(); "asked to go: $(taskkill /IM AtollStudy.exe 2>&1)"
+  while ((Mine) -and $c.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 100 }
+  "gone after {0:0.0} s: {1}" -f $c.Elapsed.TotalSeconds, $(if (Mine) { 'no, by force' } else { 'yes' })
+  Mine | Stop-Process -Force; Start-Sleep 1
+}
+# a click where there is nothing but the desktop: whatever is open folds
+function Aside { [Hand]::Move(20, 700); Start-Sleep 1; [Hand]::Click(); Start-Sleep 3 }
 function Json($file) { Get-Content $file -Raw -Encoding utf8 | ConvertFrom-Json }
 function Until($what, $seconds) {   # seconds it took, -1: it never came
   $c = [Diagnostics.Stopwatch]::StartNew(); $next = 15
@@ -108,7 +117,7 @@ Picture 'answered'
 $n = Until { (Answers) -ge 1 } 20
 Check "an answer from the keyboard is kept $n s later" ($n -ge 0)
 [Hand]::Key(0x1B); Start-Sleep 1
-[Hand]::Move(500, 740); Start-Sleep 1; [Hand]::Click(); Start-Sleep 3
+Aside
 Picture 'folded'
 Cpu $p 'folded, left alone'
 
@@ -133,7 +142,7 @@ Picture 'file-added'
 $window.Kill()
 $n = Until { @((Kept).Sets).Count -eq 2 } 15
 Check "the list is there: $(@((Kept).Sets) | ForEach-Object { "$($_.Name), $(@($_.Lessons.Words).Count)" } | Join-String -Separator '; ')" ($n -ge 0)
-[Hand]::Move(500, 740); Start-Sleep 1; [Hand]::Click(); Start-Sleep 2
+Aside
 Leave
 $asked = @(Receive-Job $net -Wait)
 Check "all that while it asked nobody on the internet$(if ($asked) { ': ' + ($asked -join ', ') })" ($asked.Count -eq 0)
@@ -153,7 +162,7 @@ Check "it came $n s after the start, not in the first two minutes" ($n -ge 118)
 Picture 'word-answered'
 $n = Until { (Answers) -gt $before } 15
 Check 'and takes an answer with the mouse' ($n -ge 0)
-[Hand]::Move(500, 700); Start-Sleep 12
+[Hand]::Move(20, 700); Start-Sleep 12
 $n = Until { @(Log 'a word came by itself').Count -ge 2 } 90
 Start-Sleep 1
 Picture 'word-2'

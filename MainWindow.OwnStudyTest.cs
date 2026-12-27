@@ -395,13 +395,20 @@ public partial class MainWindow
         check("the settings say nothing of agents, clean-up, games or messages", !new[] { "CLAUDE", "Claude", "Очистка", "Сообщения", "Discord", "манг", "Снимки", "Команда" }.Any(all.Contains) && all.Contains("Звуки"));
         SetMode(Mode.Compact);
         await Task.Delay(700);
+        _settings.CenterX = SystemParameters.PrimaryScreenWidth - 60;
+        PlaceWindow();
+        ShowStudyWelcome();
+        await Task.Delay(500);
+        check($"the island at the side of the screen: the welcome is seen whole ({_card!.Left:0} … {_card.Left + _card.ActualWidth:0} of {SystemParameters.PrimaryScreenWidth:0})", _card.Left >= 0 && _card.Left + _card.ActualWidth <= SystemParameters.PrimaryScreenWidth + 1);
+        _settings.CenterX = null;
+        PlaceWindow();
         ShowStudyWelcome();
         await Task.Delay(700);
         SnapWindow(folder, "edition-welcome", _card!);
-        ((ButtonBase)FindAll<Button>(_card!).Last(b => b.IsVisible && b.Content as string == L.T("Далее"))).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        FindAll<Button>(_card!).Last(b => b.IsVisible && b.Content as string == L.T("Далее")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         await Task.Delay(500);
         SnapWindow(folder, "edition-welcome-2", _card!);
-        ((ButtonBase)FindAll<Button>(_card!).Last(b => b.IsVisible && b.Content as string == L.T("Начать"))).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        FindAll<Button>(_card!).Last(b => b.IsVisible && b.Content as string == L.T("Начать")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         await Task.Delay(1200);
         check("the welcome ends at the words", _card == null && TabStudy.IsChecked == true && _mode == Mode.Expanded);
         check("nothing asks the internet or follows the computer", !_settings.MirrorNotifications && !_settings.TrackUsage && !_settings.TrackGames && _settings.CommandHotkey.Length == 0 && _lastWeather == null);
@@ -410,7 +417,6 @@ public partial class MainWindow
     /// <summary>A picture of another window of ours, on a ground of its own.</summary>
     private static void SnapWindow(string folder, string name, Window w)
     {
-        var dpi = VisualTreeHelper.GetDpi(w);
         const double more = 2;
         int wide = (int)(w.ActualWidth * more), high = (int)(w.ActualHeight * more);
         var ground = new DrawingVisual();
