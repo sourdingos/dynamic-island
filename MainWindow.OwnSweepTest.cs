@@ -22,7 +22,7 @@ public partial class MainWindow
         int id = 500;
         Sweep.Program One(string name, string path, int processes, double mb, bool open)
         {
-            var procs = Enumerable.Range(0, processes).Select(_ => new Sweep.Proc(++id, 0, Path.GetFileName(path), path, (long)(mb / processes * 1048576), TimeSpan.Zero, DateTime.UtcNow)).ToList();
+            var procs = Enumerable.Range(0, processes).Select(_ => new Sweep.Proc(++id, 0, Path.GetFileName(path), path, (long)(mb / processes * 1048576), DateTime.UtcNow)).ToList();
             var p = new Sweep.Program { Key = path.ToLowerInvariant(), Root = procs[0], Name = name };
             p.Procs.AddRange(procs);
             if (open) p.Windows.Add(new(id, procs[0].Id, name, false));
@@ -39,7 +39,7 @@ public partial class MainWindow
         runs[8] = new Sweep.Program { Key = runs[8].Key, Root = runs[8].Procs[0], Name = "Обновления принтера" };
         runs[8].Procs.Add(runs[8].Root);
         _sweepTold = () => [.. runs];
-        _sweepAt = default;
+        _sweepAt = 0;
         _settings.SweepMode = "all"; _settings.SweepNever.Clear(); _settings.SweepOnly.Clear(); _settings.SweepAsk = true; _settings.SweepForce = false;
         _settings.SweepKeepHeard = _settings.SweepKeepShops = _settings.SweepKeepDevices = _settings.SweepKeepNets = true; _settings.SweepKeepFront = false;
 
@@ -120,7 +120,7 @@ public partial class MainWindow
         CloseHomeWidget();
         TabHome.IsChecked = true;
         runs.AddRange([One("Браузер", @"C:\Program Files\Some Browser\browser.exe", 24, 2860, true), One("Мессенджер", @"C:\Users\me\AppData\Roaming\Messenger\messenger.exe", 6, 610, false)]);
-        _sweepAt = default;
+        _sweepAt = 0;
         await Task.Delay(1800);
         Snap(folder, "sweep-widget");
         check("the widget says what can go", Within(_homeWidgets["sweep"].Tile).OfType<TextBlock>().Any(t => t.Text.Contains("программ: 2")));
@@ -166,7 +166,7 @@ public partial class MainWindow
         SweepAsGameEnds();
         _settings.SweepWithGame = false; _settings.SweepMode = "all"; _settings.SweepNever.Clear(); _settings.SweepOnly.Clear();
         _settings.HomeWidgets.Remove("sweep");
-        _sweepTold = null; _sweepNow = []; _sweepAt = default; _sweepDone = null; _sweepEnds.Clear();
+        _sweepTold = null; _sweepNow = []; _sweepAt = 0; _sweepDone = null; _sweepEnds.Clear();
         BuildHome();
     }
 }

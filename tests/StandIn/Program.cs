@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 //   hidden   no window to see; goes as the session ends
 //   deaf     no window to see, doesn't listen         refuses  no window to see, says no to the session's end
 //   none     no window at all
+//   works    no window to see; writes some megabytes a second          big      no window to see; holds 90 MB
 internal static class Program
 {
     private const int Close = 0x10, Destroy = 0x02, QueryEnd = 0x11, EndSession = 0x16;
@@ -49,10 +50,20 @@ internal static class Program
         bool seen = _how is "plain" or "asks" or "slow" or "tray";
         var h = CreateWindowExW(0, name, Path.GetFileNameWithoutExtension(Environment.ProcessPath)!, 0x00CF0000, 40 + Environment.ProcessId % 300, 300, 360, 160, 0, 0, c.instance, 0);
         if (seen) ShowWindow(h, 4);   // not taking the front
+        byte[] held = _how == "big" ? new byte[90 << 20] : [];
+        for (int i = 0; i < held.Length; i += 4096) held[i] = 1;   // really taken
+        if (_how == "works")
+            new Thread(() =>
+            {
+                using var f = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.DeleteOnClose);
+                var piece = new byte[1 << 20];
+                for (;; Thread.Sleep(200)) { f.Position = 0; f.Write(piece); f.Flush(); }
+            }) { IsBackground = true }.Start();
         Say("ready " + string.Join(' ', args.Skip(3)));
         while (GetMessageW(out var m, 0, 0, 0) > 0) DispatchMessageW(ref m);
         if (_how == "slow") { Thread.Sleep(2500); Say("written"); }
         Say("bye");
+        GC.KeepAlive(held);
         return 0;
     }
 

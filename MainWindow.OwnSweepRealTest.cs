@@ -31,7 +31,7 @@ public partial class MainWindow
         var home = Path.Combine(Path.GetTempPath(), "Atoll stand-ins " + Environment.ProcessId, "Programs of nobody");
         var log = Path.Combine(home, "log.txt");
         string Said() => File.Exists(log) ? File.ReadAllText(log) : "";
-        var kinds = new[] { ("Plain", "plain", 2), ("Asks", "asks", 0), ("Slow", "slow", 0), ("Tray", "tray", 0), ("Hidden", "hidden", 1), ("Deaf", "deaf", 0), ("Refuses", "refuses", 0), ("Nothing", "none", 0) };
+        var kinds = new[] { ("Plain", "plain", 2), ("Asks", "asks", 0), ("Slow", "slow", 0), ("Tray", "tray", 0), ("Hidden", "hidden", 1), ("Deaf", "deaf", 0), ("Refuses", "refuses", 0), ("Nothing", "none", 0), ("Works", "works", 0), ("Big", "big", 0) };
         foreach (var (name, how, children) in kinds)
         {
             var at = Path.Combine(home, name);
@@ -40,25 +40,39 @@ public partial class MainWindow
             Process.Start(new ProcessStartInfo(Path.Combine(at, name + ".exe"), $"{how} \"{log}\" {children} \"some words\"") { UseShellExecute = false })!.Dispose();
         }
         var clock = Stopwatch.StartNew();
-        while (Said().Split('\n').Count(l => l.Contains(": ready")) < 7 && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
+        while (Said().Split('\n').Count(l => l.Contains(": ready")) < 9 && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
         await Task.Delay(1500);
-        check($"they run, after {clock.ElapsedMilliseconds} ms: {Said().Split('\n').Count(l => l.Contains(": ready some words"))} of 7 are ready", Said().Split('\n').Count(l => l.Contains(": ready some words")) == 7);
+        check($"they run, after {clock.ElapsedMilliseconds} ms: {Said().Split('\n').Count(l => l.Contains(": ready some words"))} of 9 are ready", Said().Split('\n').Count(l => l.Contains(": ready some words")) == 9);
 
         // ---- the whole computer looked at, nothing touched
         var rules = SweepRules() with { Mode = "back", KeepHeard = false };
+        static TimeSpan Spent() { using var me = Process.GetCurrentProcess(); return me.TotalProcessorTime; }
         var look = Stopwatch.StartNew();
-        var all = await Task.Run(() => SweepScan.Look(rules));
-        long first = look.ElapsedMilliseconds;
-        look.Restart();
-        for (int i = 0; i < 10; i++) all = await Task.Run(() => SweepScan.Look(rules));
-        Log.Write($"own: {all.Count} programs seen, the first look {first} ms, the next ones {look.ElapsedMilliseconds / 10.0:0.0} ms each");
-        foreach (var p in all.OrderByDescending(p => p.Bytes).Take(40)) Log.Write($"own:    {p.Name} | {p.Exe} | {p.Company} | {p.Procs.Count} processes, {p.Bytes >> 20} MB, {p.Windows.Count} windows | {p.Why}");
+        var spent = Spent();
+        await Task.Run(() => SweepScan.Look(rules));
+        Log.Write($"own: the first look: {look.ElapsedMilliseconds} ms, {(Spent() - spent).TotalMilliseconds:0} ms of the processor; {SweepScan.FilesRead} files read for their names, {ProcessList.FilesRead} for their kind, {ProcessList.Read().Count} processes");
+        await Task.Delay(700);
+        look.Restart(); spent = Spent();
+        var all = await Task.Run(() => SweepScan.Look(rules));   // the second tells who is doing something
+        for (int i = 0; i < 49; i++) await Task.Run(() => SweepScan.Look(rules));
+        Log.Write($"own: {all.Count} programs seen, the next looks {look.ElapsedMilliseconds / 50.0:0.0} ms each, {(Spent() - spent).TotalMilliseconds / 50:0.0} ms of the processor");
+        foreach (var p in all.OrderByDescending(p => p.Bytes).Take(40)) Log.Write($"own:    {p.Name} | {p.Exe} | {p.Company} | {p.Procs.Count} processes, {p.Bytes >> 20} MB of {p.Asked >> 20}, {p.Load:0.00} processors, writes {p.Writes / 1024:0} KB/s, {p.Windows.Count} windows | {p.Why}");
+        int same = 0, other = 0, untold = 0;
+        foreach (var p in ProcessList.Read())
+        {
+            var path = Native.ProcessPath((uint)p.Id);
+            if (path.Length == 0) continue;
+            if (ProcessList.MadeForConsole(p.Id) is not { } told) untold++; else if (told == ProcessList.IsConsole(path)) same++; else other++;
+        }
+        check($"for a console or not: Windows says the same as the files ({same}; otherwise {other}, not told {untold})", other == 0 && same > untold);
         Sweep.Program? Of(string name) => all.Find(p => p.Exe == name.ToLowerInvariant());
         check("each is a program by itself", kinds.All(k => Of(k.Item1) != null));
         check($"its children are its own: {Of("Plain")?.Procs.Count}, {Of("Hidden")?.Procs.Count}", Of("Plain")?.Procs.Count == 3 && Of("Hidden")?.Procs.Count == 2);
         check("who has a window and who hasn't: " + string.Join(", ", all.Where(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase) && p.Open).Select(p => p.Exe).Order()),
             all.Where(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase) && p.Open).Select(p => p.Exe).Order().SequenceEqual(["asks", "plain", "slow", "tray"]));
-        check("«Только фон» leaves what is open", Of("Plain")?.Why == Sweep.Stay.Open && Of("Tray")?.Why == Sweep.Stay.Open && Of("Hidden")?.Why == Sweep.Stay.Goes && Of("Nothing")?.Why == Sweep.Stay.Goes);
+        check("«Только фон» leaves what is open, what is at work and what takes next to nothing", Of("Plain")?.Why == Sweep.Stay.Open && Of("Tray")?.Why == Sweep.Stay.Open && Of("Works")?.Why == Sweep.Stay.Busy && Of("Nothing")?.Why == Sweep.Stay.Small && Of("Big")?.Why == Sweep.Stay.Goes);
+        var strict = await Task.Run(() => SweepScan.Look(rules with { KeepBusy = false, KeepSmall = false }));
+        check("…unless they may go", strict.Find(p => p.Exe == "works")?.Why == Sweep.Stay.Goes && strict.Find(p => p.Exe == "nothing")?.Why == Sweep.Stay.Goes);
         check("this program, the Explorer and Windows' own aren't on the list", all.All(p => p.Procs.All(x => x.Id != Environment.ProcessId)) && Of("explorer") == null && Of("svchost") == null);
 
         // ---- closed: only these
@@ -72,7 +86,7 @@ public partial class MainWindow
         await Task.Delay(1200);
         Snap(folder, "sweepreal-list");
         var chosen = _sweepNow.FindAll(SweepTicked);
-        check($"{chosen.Count} to close, no other", chosen.Count == 8 && chosen.All(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase)));
+        check($"{chosen.Count} to close, no other", chosen.Count == 10 && chosen.All(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase)));
         if (chosen.Any(p => !p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase))) return;
         clock.Restart();
         await SweepGo(chosen, force: false);
@@ -80,7 +94,7 @@ public partial class MainWindow
         Snap(folder, "sweepreal-done");
         string Ends(string name) => _sweepEnds.FirstOrDefault(e => e.Key.EndsWith("\\" + name.ToLowerInvariant() + ".exe")).Value?.ToString() ?? "gone";
         bool Lives(string name) => Process.GetProcessesByName(name) is { Length: > 0 };
-        check($"done in {took} ms: " + string.Join(", ", kinds.Select(k => k.Item1 + " " + Ends(k.Item1) + (Lives(k.Item1) ? ", lives" : ""))), _sweepDone is { Closed: 6, Of: 8 });
+        check($"done in {took} ms: " + string.Join(", ", kinds.Select(k => k.Item1 + " " + Ends(k.Item1) + (Lives(k.Item1) ? ", lives" : ""))), _sweepDone is { Closed: 8, Of: 10 });
         check("the one that asks stays, and says so", Ends("Asks") == "Asks" && Lives("Asks"));
         check("the one that refuses stays, and hears that the session goes on", Ends("Refuses") == "Refuses" && Lives("Refuses") && Said().Contains("Refuses: session goes on"));
         check("with a window: closed by its cross, its children too", !Lives("Plain") && Said().Contains("Plain: bye") && !Said().Contains("Plain: asked to end"));
@@ -95,20 +109,20 @@ public partial class MainWindow
         int had = Ready();
         await SweepBack();
         clock.Restart();
-        int speak = words ? 5 : 6;   // the one without a window says nothing, unless it has lost its words
+        int speak = words ? 7 : 8;   // the one without a window says nothing, unless it has lost its words
         while (Ready() < had + speak && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
         check($"started again{(words ? " with the words they had" : "")}: {Ready() - had} of {speak}", Ready() == had + speak && _sweepGone.Count == 0);
 
         // ---- by force
-        _sweepAt = default;
+        _sweepAt = 0;
         await Task.Delay(1500);
         await LookAtPrograms();
         chosen = _sweepNow.FindAll(SweepTicked);
         if (chosen.Any(p => !p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase))) return;
         await SweepGo(chosen, force: true);
-        check("by force all of them go: " + _sweepDone, _sweepDone is { } d && d.Closed == d.Of && d.Of == 8 && kinds.All(k => !Lives(k.Item1)));
+        check("by force all of them go: " + _sweepDone, _sweepDone is { } d && d.Closed == d.Of && d.Of == 10 && kinds.All(k => !Lives(k.Item1)));
         _settings.SweepMode = "all"; _settings.SweepOnly.Clear();
-        _sweepGone.Clear(); _sweepNow = []; _sweepEnds.Clear(); _sweepDone = null; _sweepAt = default;
+        _sweepGone.Clear(); _sweepNow = []; _sweepEnds.Clear(); _sweepDone = null; _sweepAt = 0;
         CloseHomeWidget();
         try { Directory.Delete(Path.GetDirectoryName(home)!, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* one of them is still on its way out */ }
     }

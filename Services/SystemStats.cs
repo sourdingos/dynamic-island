@@ -174,6 +174,18 @@ public sealed class SystemStats : IDisposable
 
     [DllImport("kernel32.dll")] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
 
+    [DllImport("kernel32.dll")] private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+    /// <summary>(own) How busy the processors are, all of them together, over the next while (0…1).</summary>
+    public static async Task<double> BusyFor(int ms)
+    {
+        if (!GetSystemTimes(out long idle, out long kernel, out long user)) return 0;
+        await Task.Delay(ms);
+        if (!GetSystemTimes(out long idle2, out long kernel2, out long user2)) return 0;
+        double all = kernel2 - kernel + user2 - user;   // (the kernel's time has the idle time in it)
+        return all <= 0 ? 0 : Math.Clamp(1 - (idle2 - idle) / all, 0, 1);
+    }
+
     /// <summary>(own) Memory in use and all there is, in bytes.</summary>
     public static (long Used, long Whole) Memory()
     {

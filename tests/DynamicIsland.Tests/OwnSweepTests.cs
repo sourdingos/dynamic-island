@@ -13,7 +13,7 @@ public class OwnSweepTests
     private const int Explorer = 10, Me = 11;
 
     private static Proc P(int id, int parent, string path, double mb = 100, int age = -1, bool may = true, bool critical = false, bool console = false) =>
-        new(id, parent, Path.GetFileName(path.Replace('\\', '/')), path, (long)(mb * 1048576), TimeSpan.Zero, T0.AddSeconds(age < 0 ? id : age), may, critical, console);
+        new(id, parent, Path.GetFileName(path.Replace('\\', '/')), path, (long)(mb * 1048576), T0.AddSeconds(age < 0 ? id : age), may, critical, console);
 
     private static ProcessList.Win W(int process, string title = "x", bool folder = false) => new(process * 100, process, title, folder);
 
@@ -144,7 +144,8 @@ public class OwnSweepTests
         var folders = all.Single(p => p.Folders);
         Assert.Equal(2, folders.Windows.Count);
         Assert.Equal(0, folders.Bytes);
-        Assert.Equal(Stay.Goes, WhyStays(folders, R()));
+        Assert.Equal(Stay.Small, WhyStays(folders, R()));   // nothing comes free: why take them away
+        Assert.Equal(Stay.Goes, WhyStays(folders, R() with { KeepSmall = false }));
         Assert.Equal(Stay.Open, WhyStays(folders, R("back")));
         Assert.Equal(Stay.Never, WhyStays(folders, R() with { Never = ["explorer"] }));
         Assert.Equal(Stay.Windows, WhyStays(One(all.Where(p => !p.Folders).ToList(), "explorer"), R()));
@@ -175,6 +176,69 @@ public class OwnSweepTests
         Assert.Equal(Stay.Never, WhyStays(discord, only with { Never = ["discord"] }));
     }
 
+    [Fact]
+    public void Who_has_work_in_hand_is_left_to_it()
+    {
+        Sweep.Program Doing(string path, double load, double kbytes, string name = "")
+        {
+            var p = P(94, Explorer, path) with { Load = load, Writes = kbytes * 1024 };
+            var one = Assert.Single(Together([Shell, p], [], Me), x => x.Exe == Path.GetFileNameWithoutExtension(path.Replace('\\', '/')).ToLowerInvariant());
+            one.Name = name;
+            return one;
+        }
+        const string copier = @"C:\Program Files\Some Copier\copier.exe", archiver = @"C:\Program Files\7-Zip\7zG.exe";
+        Assert.Equal(Stay.Busy, WhyStays(Doing(copier, 0.1, 3000), R()));            // writes megabytes: whoever it is
+        Assert.Equal(Stay.Busy, WhyStays(Doing(copier, 0.1, 3000), R("back")));
+        Assert.Equal(Stay.Goes, WhyStays(Doing(copier, 0.1, 3000), R() with { KeepBusy = false }));
+        Assert.Equal(Stay.Goes, WhyStays(Doing(copier, 2, 20), R()));                // only busy with itself: that is what one wants to be rid of
+        Assert.Equal(Stay.Busy, WhyStays(Doing(archiver, 1, 0), R()));               // made for long work, and at it
+        Assert.Equal(Stay.Busy, WhyStays(Doing(archiver, 0, 200), R()));
+        Assert.Equal(Stay.Goes, WhyStays(Doing(archiver, 0.05, 4), R()));            // open and idle
+        Assert.Equal(Stay.Busy, WhyStays(Doing(@"C:\Users\me\Downloads\Some Setup 2.1.exe", 0.6, 0), R()));
+        Assert.Equal(Stay.Busy, WhyStays(Doing(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe", 0.1, 700, "OBS Studio"), R()));
+        Assert.Equal(Stay.Goes, WhyStays(Doing(Chrome, 1, 5000), R()));              // a browser: only a download holds it
+        Assert.Equal(Stay.Never, WhyStays(Doing(copier, 0, 3000), R() with { Never = ["copier"] }));
+        Assert.Equal(Stay.Goes, WhyStays(Doing(copier, 0, 3000), R("only") with { Only = ["copier"] }));
+    }
+
+    [Fact]
+    public void What_takes_next_to_nothing_stays()
+    {
+        Sweep.Program Of(double mb, double asked, double load)
+        {
+            var one = Together([Shell, P(95, Explorer, @"C:\Program Files\Helper\helper.exe", mb) with { Asked = (long)(asked * 1048576), Load = load }], [], Me);
+            return One(one, "helper");
+        }
+        Assert.Equal(Stay.Small, WhyStays(Of(12, 25, 0), R()));
+        Assert.Equal(Stay.Small, WhyStays(Of(12, 25, 0), R("back")));
+        Assert.Equal(Stay.Goes, WhyStays(Of(12, 25, 0), R() with { KeepSmall = false }));
+        Assert.Equal(Stay.Goes, WhyStays(Of(12, 25, 0.1), R()));    // small, but it keeps the processor busy
+        Assert.Equal(Stay.Goes, WhyStays(Of(12, 300, 0), R()));     // most of it is put away by Windows this moment: it is large all the same
+        Assert.Equal(Stay.Goes, WhyStays(Of(90, 0, 0), R()));
+    }
+
+    [Fact]
+    public void With_a_game_only_what_asks_nothing_goes()
+    {
+        var all = All([P(96, Explorer, Telegram), P(97, Explorer, Chrome), P(98, Explorer, @"C:\Program Files\Office\writer.exe")], W(97), W(98), W(Explorer, "Документы", folder: true));
+        var quietly = R() with { Quietly = true, KeepSmall = false };
+        Assert.Equal(Stay.Goes, WhyStays(One(all, "telegram"), quietly));
+        Assert.Equal(Stay.Goes, WhyStays(One(all, "chrome"), quietly));     // keeps its windows without a question
+        Assert.Equal(Stay.Open, WhyStays(One(all, "writer"), quietly));
+        Assert.Equal(Stay.Open, WhyStays(all.Single(p => p.Folders), quietly));
+        Assert.Equal(Stay.Goes, WhyStays(One(all, "writer"), quietly with { Mode = "only", Only = ["writer"] }));   // chosen by the user himself
+    }
+
+    [Fact]
+    public void Names_are_asked_only_of_what_is_spoken_of()
+    {
+        var all = All([P(80, 3, Win + @"\System32\sihost.exe"), P(87, Explorer, @"C:\Program Files\Admin Tool\tool.exe", may: false), P(90, Explorer, Telegram)]);
+        Assert.Equal(Stay.Own, Untouched(One(all, "dynamicisland"), R()));
+        Assert.Equal(Stay.Windows, Untouched(One(all, "sihost"), R()));
+        Assert.Equal(Stay.Admin, Untouched(One(all, "tool"), R()));
+        Assert.Null(Untouched(One(all, "telegram"), R()));
+    }
+
     private static Sweep.Program Named(string path, string name, string company)
     {
         var root = P(200, Explorer, path);
@@ -188,6 +252,11 @@ public class OwnSweepTests
     [InlineData(@"C:\Program Files\NVIDIA Corporation\NVIDIA App\CEF\NVIDIA Overlay.exe", "NVIDIA Overlay", "NVIDIA Corporation", Stay.Device)]
     [InlineData(@"C:\Program Files (x86)\Razer\Synapse3\Razer Synapse 3.exe", "Razer Synapse", "Razer Inc.", Stay.Device)]
     [InlineData(@"C:\Users\me\AppData\Local\Yandex\Punto Switcher\punto.exe", "Punto Switcher", "Yandex LLC", Stay.Device)]
+    [InlineData(@"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe", "AutoHotkey 64-bit", "AutoHotkey Foundation LLC", Stay.Device)]
+    [InlineData(@"C:\Program Files\PowerToys\PowerToys.exe", "PowerToys Runner", "Microsoft Corporation", Stay.Device)]
+    [InlineData(@"C:\Program Files\StartAllBack\StartAllBackCfg.exe", "StartAllBack", "www.startallback.com", Stay.Device)]
+    [InlineData(@"C:\Users\me\AppData\Local\FluxSoftware\Flux\flux.exe", "f.lux", "f.lux Software LLC", Stay.Device)]
+    [InlineData(@"C:\Program Files\Influx\influx.exe", "Influx", "Somebody", Stay.Goes)]
     [InlineData(@"C:\Program Files\AmneziaVPN\AmneziaVPN.exe", "AmneziaVPN", "AmneziaVPN", Stay.Net)]
     [InlineData(@"C:\Program Files\Hiddify\Hiddify.exe", "Hiddify", "hiddify", Stay.Net)]
     [InlineData(@"C:\Program Files\AnyDesk\AnyDesk.exe", "AnyDesk", "AnyDesk Software GmbH", Stay.Net)]

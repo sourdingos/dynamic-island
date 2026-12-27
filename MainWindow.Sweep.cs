@@ -20,18 +20,18 @@ public partial class MainWindow
 
     /// <summary>What runs now and can be spoken of, as it was looked at last.</summary>
     private List<Sweep.Program> _sweepNow = [];
-    private DateTime _sweepAt;
+    private long _sweepAt;                // when that was; 0: it is to be looked at anew
     private bool _sweepLooking, _sweeping;
+    private int _sweepLooks;              // since the list was opened
     /// <summary>Goes up with every change: what shows it draws itself again.</summary>
     private int _sweepTurn;
     /// <summary>Ticked or unticked by hand: for this time only.</summary>
     private readonly Dictionary<string, bool> _sweepByHand = [];
     /// <summary>What became of those being closed (null: on their way).</summary>
     private readonly Dictionary<string, SweepCloser.End?> _sweepEnds = [];
-    /// <summary>Processor time of each program at the last look, for what it takes now.</summary>
-    private Dictionary<string, (TimeSpan Cpu, DateTime At)> _sweepCpu = [];
-    private readonly Dictionary<string, double> _sweepLoad = [];
     private (int Closed, int Of, long Bytes)? _sweepDone;
+    /// <summary>What was closed is being started again: so many of so many.</summary>
+    private (int Done, int Of)? _sweepReturns;
     /// <summary>What was closed and can come back, till this program is closed itself.</summary>
     private readonly List<SweepCloser.Gone> _sweepGone = [];
     private AudioService? _sweepEars;     // used by the look alone, one at a time
@@ -50,8 +50,9 @@ public partial class MainWindow
 
     private Sweep.Rules SweepRules() => new()
     {
-        Mode = _settings.SweepMode, Never = [.. _settings.SweepNever], Only = [.. _settings.SweepOnly],
+        Mode = _settings.SweepMode, Never = [.. _settings.SweepNever], Only = [.. _settings.SweepOnly], Quietly = _sweptForGame,
         KeepFront = _settings.SweepKeepFront, KeepHeard = _settings.SweepKeepHeard, KeepShops = _settings.SweepKeepShops, KeepDevices = _settings.SweepKeepDevices, KeepNets = _settings.SweepKeepNets,
+        KeepBusy = _settings.SweepKeepBusy, KeepSmall = _settings.SweepKeepSmall,
         Front = (int)_front.Pid, FullScreen = _hwnd != IntPtr.Zero && Native.IsFullscreenAppActive(_hwnd) ? (int)_front.Pid : 0,
         Loading = _downloads.Current != null, IsGame = SweepGames(), Self = Environment.ProcessId,
     };
@@ -90,33 +91,17 @@ public partial class MainWindow
                 });
             }
             if (_sweeping) return;   // the rows say what becomes of them till it is over
-            CountSweepLoad(found);
             _sweepNow = found;
             foreach (var key in _sweepEnds.Keys.ToList()) if (found.All(p => p.Key != key)) _sweepEnds.Remove(key);
         }
         catch (Exception ex) { Log.Error("sweep: look", ex); }
-        finally { _sweepLooking = false; _sweepAt = DateTime.Now; _sweepTurn++; }
+        finally { _sweepLooking = false; _sweepAt = Environment.TickCount64; _sweepTurn++; }
     }
 
     private static List<Sweep.Program> Judge(List<Sweep.Program> all, Sweep.Rules rules)
     {
         foreach (var p in all) p.Why = Sweep.WhyStays(p, rules);
         return all.FindAll(Sweep.Shown);
-    }
-
-    private void CountSweepLoad(List<Sweep.Program> found)
-    {
-        var now = DateTime.UtcNow;
-        var cpu = new Dictionary<string, (TimeSpan, DateTime)>();
-        _sweepLoad.Clear();
-        foreach (var p in found.Where(p => !p.Folders))
-        {
-            var used = TimeSpan.FromTicks(p.Procs.Sum(x => x.Cpu.Ticks));
-            cpu[p.Key] = (used, now);
-            if (_sweepCpu.TryGetValue(p.Key, out var was) && (now - was.At).TotalSeconds is > 0.5 and < 60 and var s && used > was.Cpu)
-                _sweepLoad[p.Key] = Math.Min(100, (used - was.Cpu).TotalSeconds / s / Environment.ProcessorCount * 100);
-        }
-        _sweepCpu = cpu;
     }
 
     /// <summary>For pictures and films: a computer that isn't anyone's.</summary>
@@ -126,7 +111,7 @@ public partial class MainWindow
         Sweep.Program One(string name, int processes, double mb, bool open, string exe)
         {
             var path = $@"C:\Program Files\{exe}\{exe}.exe";
-            var procs = Enumerable.Range(0, processes).Select(_ => new Sweep.Proc(++id, 0, exe + ".exe", path, (long)(mb / processes * 1048576), TimeSpan.Zero, DateTime.UtcNow)).ToList();
+            var procs = Enumerable.Range(0, processes).Select(_ => new Sweep.Proc(++id, 0, exe + ".exe", path, (long)(mb / processes * 1048576), DateTime.UtcNow)).ToList();
             var p = new Sweep.Program { Key = path.ToLowerInvariant(), Root = procs[0], Name = name };
             p.Procs.AddRange(procs);
             if (open) p.Windows.Add(new(id, procs[0].Id, name, false));
@@ -177,7 +162,7 @@ public partial class MainWindow
     private void SweepRulesChanged()
     {
         if (_sweeping) return;
-        _sweepAt = default;
+        _sweepAt = 0;
         SweepChanged();
         _ = Again();
         async Task Again() { await LookAtPrograms(); SweepChanged(); }
@@ -194,7 +179,8 @@ public partial class MainWindow
     {
         Sweep.Stay.Admin => L.T("нужны права администратора"), Sweep.Stay.Never => L.T("в исключениях"), Sweep.Stay.Open => L.T("открыта"), Sweep.Stay.Front => L.T("в ней вы работали"),
         Sweep.Stay.Game => L.T("игра"), Sweep.Stay.Heard => L.T("сейчас звучит"), Sweep.Stay.Loading => L.T("скачивает файл"), Sweep.Stay.Shop => L.T("лаунчер игр"),
-        Sweep.Stay.Device => L.T("программа устройства"), Sweep.Stay.Net => L.T("VPN или удалённый доступ"), Sweep.Stay.Guard => L.T("защита"), _ => "",
+        Sweep.Stay.Device => L.T("программа устройства"), Sweep.Stay.Net => L.T("VPN или удалённый доступ"), Sweep.Stay.Guard => L.T("защита"), Sweep.Stay.Busy => L.T("занята делом"),
+        Sweep.Stay.Small => L.T("почти ничего не берёт"), _ => "",
     };
 
     // ================================================================ it is done
@@ -210,6 +196,8 @@ public partial class MainWindow
         if (_sweeping) return;
         for (int i = 0; _sweepLooking && i < 40; i++) await Task.Delay(50);
         _sweepByHand.Clear();
+        // looked at twice, unless it was looked at a while ago: only so it is seen who has work in hand
+        if (!SweepPretends && !SweepScan.CanCompare) { await LookAtPrograms(ears: false); await Task.Delay(450); }
         await LookAtPrograms();
         var chosen = _sweepNow.FindAll(SweepTicked);
         if (chosen.Count > 0) await SweepGo(chosen, _settings.SweepForce);
@@ -240,7 +228,21 @@ public partial class MainWindow
         long bytes = 0;
         try
         {
-            await Task.WhenAll(chosen.Select(async p =>
+            // The largest first, and not all of them at once: each wakes up to say goodbye, and what Windows had put away of it comes back
+            // into memory for that. Where there is hardly any left, all together are what the computer chokes on.
+            var (used, whole) = MemoryNow();
+            var room = new SemaphoreSlim(_sweptForGame ? 2 : used > whole * 0.85 ? 3 : 8);
+            var all = new List<Task>();
+            foreach (var p in chosen.OrderByDescending(p => p.Bytes))
+            {
+                await room.WaitAsync();
+                var one = CloseOne(p);
+                all.Add(one);
+                _ = Task.WhenAny(one, Task.Delay(1500)).ContinueWith(_ => room.Release(), TaskScheduler.Default);   // (one that waits for an answer doesn't keep the others)
+            }
+            await Task.WhenAll(all);
+
+            async Task CloseOne(Sweep.Program p)
             {
                 // each on a thread of its own: it waits for answers, and the pool's threads are needed elsewhere
                 var (how, end) = await Task.Factory.StartNew<(SweepCloser.Gone?, SweepCloser.End)>(() =>
@@ -261,7 +263,7 @@ public partial class MainWindow
                     if (how != null) { _sweepGone.RemoveAll(g => g.Key == how.Key); _sweepGone.Add(how); }
                 }
                 SweepChanged();
-            }));
+            }
             if (_settings.SweepUnload && !SweepPretends) await UnloadWhatStays();
         }
         catch (Exception ex) { Log.Error("sweep", ex); }
@@ -273,50 +275,74 @@ public partial class MainWindow
         SweepChanged();
     }
 
-    /// <summary>What isn't played, heard or worked in gives back the memory it doesn't need this moment.</summary>
+    /// <summary>What isn't played, heard or worked in gives back the memory it doesn't need this moment. (One that works would take it back at once, and there is nothing to be had of a small one.)</summary>
     private Task UnloadWhatStays()
     {
-        var ids = _sweepNow.Where(p => _sweepEnds.GetValueOrDefault(p.Key) != SweepCloser.End.Closed && p.Why is not (Sweep.Stay.Game or Sweep.Stay.Front or Sweep.Stay.Heard or Sweep.Stay.Admin) && !p.Folders)
+        var ids = _sweepNow.Where(p => _sweepEnds.GetValueOrDefault(p.Key) != SweepCloser.End.Closed && p.Why is not (Sweep.Stay.Game or Sweep.Stay.Front or Sweep.Stay.Heard or Sweep.Stay.Busy or Sweep.Stay.Admin) && p.Load < 0.05 && p.Bytes >= Sweep.SmallBytes)
             .SelectMany(p => p.Procs).Select(x => x.Id).ToList();
         return Task.Run(() => SweepCloser.Unload(ids));
     }
 
-    /// <summary>What was closed is started again, one after another.</summary>
+    /// <summary>What was closed is started again: what had been open first, and the next one once the computer has coped with the one before.</summary>
     private async Task SweepBack()
     {
-        if (_sweepGone.Count == 0 || _sweeping) return;
-        var all = _sweepGone.ToList();
+        if (_sweepGone.Count == 0 || _sweeping || _sweepReturns != null) return;
+        var all = _sweepGone.OrderByDescending(g => g.WasOpen).ToList();
         _sweepGone.Clear();
         _sweepDone = null;
-        SweepChanged();
-        int back = 0;
-        foreach (var g in all)
+        int back = 0, asked = 0;
+        try
         {
-            if (await Task.Run(() => SweepCloser.Reopen(g))) back++;
-            await Task.Delay(250);
+            foreach (var g in all)
+            {
+                if (_sweeping || _shutDown) break;   // a clean-up again meanwhile: the others stay closed
+                _sweepReturns = (asked++, all.Count);
+                SweepChanged();
+                if (await Task.Run(() => SweepCloser.Reopen(g))) back++;
+                for (var wait = Stopwatch.StartNew(); await SystemStats.BusyFor(250) > 0.6 && wait.ElapsedMilliseconds < 5000;) { }
+            }
+        }
+        finally
+        {
+            _sweepReturns = null;
+            _sweepGone.AddRange(all.Skip(asked).Where(g => _sweepGone.All(o => o.Key != g.Key)));
         }
         Log.Write($"sweep: {back} of {all.Count} started again");
-        if (!_shutDown) ShowToast(SweepGlyph, L.F("Возвращено программ: {0}", back), back < all.Count ? L.F("Не запустились: {0}", all.Count - back) : null, null, TintText("#2FD8B4"));
-        _sweepAt = default;
+        if (!_shutDown) ShowToast(SweepGlyph, L.F("Возвращено программ: {0}", back), back < asked ? L.F("Не запустились: {0}", asked - back) : null, null, TintText("#2FD8B4"));
+        _sweepAt = 0;
+        SweepChanged();
     }
 
     // ---------------------------------------------------------------- by itself, with a game
 
+    /// <summary>…and meanwhile only what has nothing to ask goes: its question would come up over the game (<see cref="Sweep.Rules.Quietly"/>).</summary>
     private bool _sweptForGame;
 
     private void SweepAsGameBegins()
     {
         if (!_settings.SweepWithGame || _sweeping || IsToolRun) return;
-        _sweptForGame = true;
         Log.Write("sweep: a game has begun");
-        _ = SweepAtOnce(tell: false);
+        _ = Quietly();
+        async Task Quietly()
+        {
+            _sweptForGame = _sweepBackDue = true;
+            try { await SweepAtOnce(tell: false); }
+            finally { _sweptForGame = false; }
+        }
     }
+
+    private bool _sweepBackDue;
 
     private void SweepAsGameEnds()
     {
-        if (!_sweptForGame) return;
-        _sweptForGame = false;
-        if (_settings.SweepBackAfter) _ = SweepBack();
+        if (!_sweepBackDue) return;
+        _sweepBackDue = false;
+        if (_settings.SweepBackAfter) _ = Back();
+        async Task Back()
+        {
+            while (_sweptForGame && !_shutDown) await Task.Delay(300);   // over before the clean-up was
+            await SweepBack();
+        }
     }
 
     // ================================================================ the widget
@@ -324,7 +350,9 @@ public partial class MainWindow
     /// <summary>What shows it asks for a fresh look now and then: often while the list is open, seldom for a number on a card.</summary>
     private void FeedSweep(bool list)
     {
-        if (_sweeping || _sweepLooking || (DateTime.Now - _sweepAt).TotalSeconds < (list ? 2.5 : 20)) return;
+        // (the list's second look comes soon: only that tells what each program is doing)
+        if (_sweeping || _sweepLooking || _sweepAt != 0 && Environment.TickCount64 - _sweepAt < (list ? _sweepLooks < 2 ? 600 : 2500 : 20_000)) return;
+        if (list) _sweepLooks++;
         _ = LookAtPrograms(list);
     }
 
@@ -364,11 +392,11 @@ public partial class MainWindow
         {
             FeedSweep(false);
             var goes = _sweepNow.FindAll(SweepTicked);
-            var now = $"{_sweeping}|{_sweepAt == default && _sweepNow.Count == 0}|{goes.Count}|{goes.Sum(p => p.Bytes) >> 24}|{_sweepGone.Count}|{_sweepEnds.Values.Count(e => e != null)}";
+            var now = $"{_sweeping}|{_sweepAt == 0 && _sweepNow.Count == 0}|{goes.Count}|{goes.Sum(p => p.Bytes) >> 24}|{_sweepGone.Count}|{_sweepEnds.Values.Count(e => e != null)}|{_sweepReturns}";
             if (now == last) return;
             last = now;
-            amount.Text = _sweeping ? "…" : _sweepAt == default && _sweepNow.Count == 0 ? "…" : goes.Count == 0 ? L.T("Чисто") : SweepSize(goes.Sum(p => p.Bytes));
-            said.Text = _sweeping ? L.T("закрываю…") : goes.Count == 0 ? L.T("лишнего сейчас нет") : small ? L.F("программ: {0}", goes.Count) : L.F("можно освободить, программ: {0}", goes.Count);
+            amount.Text = _sweeping ? "…" : _sweepAt == 0 && _sweepNow.Count == 0 ? "…" : goes.Count == 0 ? L.T("Чисто") : SweepSize(goes.Sum(p => p.Bytes));
+            said.Text = _sweeping ? L.T("закрываю…") : _sweepReturns is { } r ? L.F("возвращаю… {0} из {1}", r.Done + 1, r.Of) : goes.Count == 0 ? L.T("лишнего сейчас нет") : small ? L.F("программ: {0}", goes.Count) : L.F("можно освободить, программ: {0}", goes.Count);
             back.Visibility = _sweepGone.Count > 0 && !_sweeping ? Visibility.Visible : Visibility.Collapsed;
         };
     }
@@ -392,7 +420,8 @@ public partial class MainWindow
     {
         var accent = Acc(0x0F, 0xA2, 0x87);
         _sweepByHand.Clear();
-        if (!_sweeping) { _sweepAt = default; _sweepDone = null; }
+        _sweepLooks = SweepScan.CanCompare ? 1 : 0;
+        if (!_sweeping) { _sweepAt = 0; _sweepDone = null; }
 
         var memory = W("", 12, FontWeights.SemiBold, Dim);
         var (track, fill) = Bar(5, accent);
@@ -441,13 +470,13 @@ public partial class MainWindow
             foreach (var p in _sweepNow.OrderByDescending(p => p.Bytes)) if (!order.Contains(p.Key)) order.Add(p.Key);
             var goes = _sweepNow.Where(p => p.Why == Sweep.Stay.Goes && !SweepOnlyThese).OrderBy(p => order.IndexOf(p.Key)).ToList();
             var stays = _sweepNow.Where(p => p.Why != Sweep.Stay.Goes || SweepOnlyThese).OrderBy(p => p.Why == Sweep.Stay.Admin).ThenBy(p => order.IndexOf(p.Key)).ToList();
-            var now = _settings.SweepMode + "|" + string.Join("|", goes.Select(p => p.Key)) + "||" + string.Join("|", stays.Select(p => p.Key)) + (_sweepAt == default);
+            var now = _settings.SweepMode + "|" + string.Join("|", goes.Select(p => p.Key)) + "||" + string.Join("|", stays.Select(p => p.Key)) + (_sweepAt == 0);
             if (now != laid)
             {
                 laid = now;
                 list.Children.Clear();
                 foreach (var key in rows.Keys.Where(k => _sweepNow.All(p => p.Key != k)).ToList()) rows.Remove(key);
-                if (_sweepNow.Count == 0) list.Children.Add(Quiet(_sweepAt == default ? L.T("Смотрю, что запущено…") : L.T("Лишних программ сейчас нет")));
+                if (_sweepNow.Count == 0) list.Children.Add(Quiet(_sweepAt == 0 ? L.T("Смотрю, что запущено…") : L.T("Лишних программ сейчас нет")));
                 void Head(string words) { var h = W(words, 11.5, FontWeights.SemiBold, Dim); h.Margin = new Thickness(6, list.Children.Count > 0 ? 9 : 0, 0, 3); list.Children.Add(h); }
                 if (SweepOnlyThese && _sweepNow.Count > 0) Head(L.T("Отметьте, что закрывать: остров это запомнит"));
                 foreach (var p in goes) list.Children.Add(RowOf(p));
@@ -463,13 +492,14 @@ public partial class MainWindow
         void Foot()
         {
             var goes = _sweepNow.FindAll(SweepTicked);
-            var now = $"{_sweeping}|{_sweepEnds.Values.Count(e => e != null)}|{goes.Count}|{goes.Sum(p => p.Bytes) >> 23}|{_sweepGone.Count}|{_sweepDone}";
+            var now = $"{_sweeping}|{_sweepEnds.Values.Count(e => e != null)}|{goes.Count}|{goes.Sum(p => p.Bytes) >> 23}|{_sweepGone.Count}|{_sweepDone}|{_sweepReturns}";
             if (now == footed) return;
             footed = now;
             foot.Children.Clear();
             var words = W("", 12.5, FontWeights.SemiBold);
             words.VerticalAlignment = VerticalAlignment.Center;
             if (_sweeping) words.Text = L.F("Закрываю… {0} из {1}", _sweepEnds.Values.Count(e => e != null), _sweepEnds.Count);
+            else if (_sweepReturns is { } r) words.Text = L.F("Возвращаю… {0} из {1}", r.Done + 1, r.Of);
             else
             {
                 if (goes.Count > 0)
@@ -513,9 +543,11 @@ public partial class MainWindow
     private (string Name, string About, Func<bool> Get, Action<bool> Set)[] SweepKeeps =>
     [
         (L.T("Музыка и звонки"), L.T("Не трогать то, что сейчас звучит: музыку, видео, звонок"), () => _settings.SweepKeepHeard, v => _settings.SweepKeepHeard = v),
+        (L.T("Занятые делом"), L.T("Не трогать то, что сейчас работает: пишет на диск, сжимает, кодирует, записывает, устанавливает"), () => _settings.SweepKeepBusy, v => _settings.SweepKeepBusy = v),
         (L.T("Лаунчеры"), L.T("Не трогать лаунчеры игр: Steam, Epic, Battle.net, Riot и другие"), () => _settings.SweepKeepShops, v => _settings.SweepKeepShops = v),
-        (L.T("Устройства"), L.T("Не трогать программы мыши, клавиатуры, звука и видеокарты"), () => _settings.SweepKeepDevices, v => _settings.SweepKeepDevices = v),
+        (L.T("Устройства"), L.T("Не трогать программы мыши, клавиатуры, звука, видеокарты и панели задач"), () => _settings.SweepKeepDevices, v => _settings.SweepKeepDevices = v),
         (L.T("VPN"), L.T("Не трогать VPN, удалённый доступ и виртуальные машины"), () => _settings.SweepKeepNets, v => _settings.SweepKeepNets = v),
+        (L.T("Мелочь"), L.T("Не трогать то, что почти ничего не берёт (меньше 40 МБ и без нагрузки), и окна папок: места не прибавится, а пропажу заметите"), () => _settings.SweepKeepSmall, v => _settings.SweepKeepSmall = v),
         (L.T("Активное окно"), L.T("Не трогать программу, в которой вы работали последней"), () => _settings.SweepKeepFront, v => _settings.SweepKeepFront = v),
     ];
 
@@ -576,7 +608,7 @@ public partial class MainWindow
             if (what.Length == 0) what = p.Folders ? L.F("окон: {0}", p.Windows.Count) : p.Open ? p.Procs.Count > 1 ? L.F("процессов: {0}", p.Procs.Count) : "" : p.Procs.Count > 1 ? L.F("в фоне, процессов: {0}", p.Procs.Count) : L.T("в фоне");
             if (about.Text != what) about.Text = what;
             if (closing && end is SweepCloser.End.Asks or SweepCloser.End.Refuses) about.SetResourceReference(TextBlock.ForegroundProperty, "Warm"); else about.SetResourceReference(TextBlock.ForegroundProperty, "WDim");
-            double load = _sweepLoad.GetValueOrDefault(p.Key);
+            double load = Math.Min(100, p.Load / Environment.ProcessorCount * 100);
             var size = p.Folders ? "" : (load >= 1.5 ? $"{load:0}%  ·  " : "") + SweepSize(p.Bytes);
             if (takes.Text != size) takes.Text = size;
             name.Opacity = closing && end == SweepCloser.End.Closed ? 0.45 : 1;

@@ -12,7 +12,9 @@ namespace DynamicIsland.Services;
 public static class ProcessList
 {
     /// <param name="Bytes">Memory that is its alone: what comes free as it ends.</param>
-    public readonly record struct Proc(int Id, int Parent, string Name, long Bytes, TimeSpan Cpu, DateTime Started);
+    /// <param name="Asked">The memory it has asked for, wherever Windows keeps it now: how large it really is.</param>
+    /// <param name="Written">Bytes it has written since it started: into files, to other programs.</param>
+    public readonly record struct Proc(int Id, int Parent, string Name, long Bytes, long Asked, long Written, TimeSpan Cpu, DateTime Started);
 
     /// <summary>A window with a button on the taskbar, on any virtual desktop. <paramref name="Folder"/>: the Explorer's window of a folder.</summary>
     public readonly record struct Win(IntPtr Handle, int Process, string Title, bool Folder);
@@ -53,7 +55,7 @@ public static class ProcessList
                     var words = Marshal.ReadIntPtr(buffer, at + 64);
                     long own = Marshal.ReadInt64(buffer, at + 8);
                     all.Add(new Proc(id, (int)Marshal.ReadInt64(buffer, at + 88), letters > 0 && words != IntPtr.Zero ? Marshal.PtrToStringUni(words, letters) : "",
-                        own > 0 ? own : Marshal.ReadInt64(buffer, at + 144),
+                        own > 0 ? own : Marshal.ReadInt64(buffer, at + 144), Marshal.ReadInt64(buffer, at + 200), Marshal.ReadInt64(buffer, at + 240),
                         TimeSpan.FromTicks(Marshal.ReadInt64(buffer, at + 40) + Marshal.ReadInt64(buffer, at + 48)), Time(Marshal.ReadInt64(buffer, at + 32))));
                 }
                 if (next == 0) break;
@@ -142,15 +144,38 @@ public static class ProcessList
     {
         var path = Native.ProcessPath((uint)k.Item1);
         bool may = false, critical = false;
+        bool? console = null;
         var h = OpenProcess(Terminate | Synchronize | Limited, false, k.Item1);
         if (h != IntPtr.Zero)
         {
             may = true;
             try { if (!IsProcessCritical(h, out critical)) critical = false; } catch (EntryPointNotFoundException) { /* before Windows 8.1 */ }
+        }
+        else h = OpenProcess(Limited, false, k.Item1);
+        if (h != IntPtr.Zero)
+        {
+            console = MadeForConsole(h);
             Native.CloseHandle(h);
         }
-        return new Facts(path, may, critical, path.Length > 0 && Consoles.GetOrAdd(path, IsConsole));
+        return new Facts(path, may, critical, console ?? (path.Length > 0 && Consoles.GetOrAdd(path, IsConsole)));
     });
+
+    /// <summary>The same as <see cref="IsConsole"/>, as Windows has it of a program that runs: no file is read for it. Null: it doesn't tell.</summary>
+    internal static bool? MadeForConsole(IntPtr process)
+    {
+        var image = Marshal.AllocHGlobal(64);   // SECTION_IMAGE_INFORMATION
+        try { return NtQueryInformationProcess(process, 37, image, 64, out _) == 0 && Marshal.ReadInt32(image, 32) is > 0 and var made ? made == 3 : null; }
+        finally { Marshal.FreeHGlobal(image); }
+    }
+
+    /// <summary>For tests: the same of one process, and how many files had to be read after all.</summary>
+    internal static bool? MadeForConsole(int pid)
+    {
+        var h = OpenProcess(Limited, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try { return MadeForConsole(h); } finally { Native.CloseHandle(h); }
+    }
+    internal static int FilesRead => Consoles.Count;
 
     /// <summary>What is known of those that are gone is forgotten.</summary>
     public static void Forget(IReadOnlyCollection<Proc> alive)

@@ -151,6 +151,7 @@ public partial class MainWindow
             SettingsSwitch(L.T("Выгружать из памяти то, что осталось"), () => _settings.SweepUnload, v => _settings.SweepUnload = v),
             SettingsHint(L.T("Оставшиеся программы отдают память, с которой сейчас не работают. Помогает, когда памяти мало; первые секунды после возврата к ним они отвечают медленнее.")),
             SettingsSwitch(L.T("Очищать само, когда запускается игра"), () => _settings.SweepWithGame, v => _settings.SweepWithGame = v),
+            SettingsHint(L.T("Закрывается то, что работает в фоне, и браузеры. Другие открытые окна остаются: вопрос о несохранённом выскочил бы поверх игры.")),
             SettingsSwitch(L.T("Возвращать закрытое, когда игра закончится"), () => _settings.SweepBackAfter, v => _settings.SweepBackAfter = v),
             KeyRow(SweepKey));
         tile.IsVisibleChanged += (_, _) => { if (tile.IsVisible) Sync(); };

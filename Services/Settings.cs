@@ -423,6 +423,8 @@ public sealed class Settings
     public bool SweepKeepShops { get; set; } = true;
     public bool SweepKeepDevices { get; set; } = true;
     public bool SweepKeepNets { get; set; } = true;
+    public bool SweepKeepBusy { get; set; } = true;
+    public bool SweepKeepSmall { get; set; } = true;
     /// <summary>The list is shown first; else a press closes at once.</summary>
     public bool SweepAsk { get; set; } = true;
     /// <summary>What asks about saving is ended all the same.</summary>

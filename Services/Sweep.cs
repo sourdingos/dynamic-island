@@ -11,9 +11,16 @@ namespace DynamicIsland.Services;
 public static class Sweep
 {
     /// <summary>Why a program stays (Goes: it doesn't). The first four can't be changed by the user, the others are rules he sets.</summary>
-    public enum Stay { Goes, Own, Windows, Admin, Never, NotChosen, Open, Front, Game, Heard, Loading, Shop, Device, Net, Guard }
+    public enum Stay { Goes, Own, Windows, Admin, Never, NotChosen, Open, Front, Game, Heard, Loading, Busy, Shop, Device, Net, Guard, Small }
 
-    public sealed record Proc(int Id, int Parent, string Name, string Path, long Bytes, TimeSpan Cpu, DateTime Started, bool MayEnd = true, bool Critical = false, bool Console = false);
+    public sealed record Proc(int Id, int Parent, string Name, string Path, long Bytes, DateTime Started, bool MayEnd = true, bool Critical = false, bool Console = false)
+    {
+        /// <summary>The memory it has asked for (<see cref="ProcessList.Proc.Asked"/>).</summary>
+        public long Asked { get; init; }
+        /// <summary>What it does now: processors it keeps busy, bytes it writes a second (0 till it has been looked at twice).</summary>
+        public double Load { get; init; }
+        public double Writes { get; init; }
+    }
 
     public sealed class Program
     {
@@ -33,6 +40,9 @@ public static class Sweep
         /// <summary>It has a button on the taskbar; else it works out of sight.</summary>
         public bool Open => Windows.Count > 0;
         public long Bytes => Folders ? 0 : Procs.Sum(p => p.Bytes);
+        public long Asked => Folders ? 0 : Procs.Sum(p => Math.Max(p.Bytes, p.Asked));
+        public double Load => Folders ? 0 : Procs.Sum(p => p.Load);
+        public double Writes => Folders ? 0 : Procs.Sum(p => p.Writes);
         /// <summary>Its file's name without ".exe", lower case.</summary>
         public string Exe => ForegroundApp.KeyOf(Root.Path);
     }
@@ -51,6 +61,10 @@ public static class Sweep
         public bool KeepShops { get; init; } = true;
         public bool KeepDevices { get; init; } = true;
         public bool KeepNets { get; init; } = true;
+        public bool KeepBusy { get; init; } = true;
+        public bool KeepSmall { get; init; } = true;
+        /// <summary>Nobody is there to answer (a game has just begun): what has a window and may ask something stays.</summary>
+        public bool Quietly { get; init; }
         /// <summary>The program worked in last.</summary>
         public int Front { get; init; }
         /// <summary>One that covers the whole screen now: a game, a film.</summary>
@@ -163,11 +177,21 @@ public static class Sweep
     };
     private static readonly Regex ShopFolders = new(@"\\(steam|epic games\\launcher|gog galaxy|ubisoft game launcher|battle\.net|riot games\\riot client|riot vanguard|rockstar games\\launcher|ea desktop)\\", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    /// <summary>What drives a mouse, a keyboard, sound, a graphics card, a laptop's keys and fans.</summary>
-    private static readonly Regex Devices = Words(@"nvidia|advanced micro devices|amd|radeon|intel|realtek|synaptics|elan|elantech|alps|logitech|logi|lghub|razer|steelseries|corsair|icue|hyperx|kingston|roccat|asus|asustek|armoury|lenovo|hewlett|hp inc|omen|dell|alienware|acer|predator|micro-star|msi|gigabyte|giga-byte|asrock|huawei|honor device|samsung electronics|a4tech|bloody|redragon|glorious|wooting|nahimic|a-volute|dolby|dts|waves audio|maxxaudio|creative technology|sound blaster|focusrite|elgato|wacom|huion|xp-?pen|jabra|plantronics|sennheiser|epos|ds4windows|rewasd|x360ce|joytokey|equalizer ?apo|voicemeeter|vb-?audio|killer networking|rivet networks|qualcomm|mediatek|thrustmaster|fanatec|openrgb|signalrgb|fancontrol|fan control|afterburner|rivatuner|rtss|throttlestop|nzxt|cooler master|thermaltake|lian li|deepcool|touchpad|precision touchpad|punto|punto switcher");
+    /// <summary>What drives a mouse, a keyboard, sound, a graphics card, a laptop's keys and fans; what the hands are used to: key makers, another taskbar or Start menu.</summary>
+    private static readonly Regex Devices = Words(@"autohotkey\w*|powertoys\w*|espanso|everylang|caramba\w*|key ?switcher|x-mouse\w*|startallback\w*|startisback\w*|open-?shell|classic ?shell|explorerpatcher|windhawk|translucenttb|displayfusion|f\.lux|twinkle ?tray|eartrumpet|nvidia|advanced micro devices|amd|radeon|intel|realtek|synaptics|elan|elantech|alps|logitech|logi|lghub|razer|steelseries|corsair|icue|hyperx|kingston|roccat|asus|asustek|armoury|lenovo|hewlett|hp inc|omen|dell|alienware|acer|predator|micro-star|msi|gigabyte|giga-byte|asrock|huawei|honor device|samsung electronics|a4tech|bloody|redragon|glorious|wooting|nahimic|a-volute|dolby|dts|waves audio|maxxaudio|creative technology|sound blaster|focusrite|elgato|wacom|huion|xp-?pen|jabra|plantronics|sennheiser|epos|ds4windows|rewasd|x360ce|joytokey|equalizer ?apo|voicemeeter|vb-?audio|killer networking|rivet networks|qualcomm|mediatek|thrustmaster|fanatec|openrgb|signalrgb|fancontrol|fan control|afterburner|rivatuner|rtss|throttlestop|nzxt|cooler master|thermaltake|lian li|deepcool|touchpad|precision touchpad|punto|punto switcher");
 
     /// <summary>What the network goes through, who is connected to this computer, what would lose a machine in it or a disk.</summary>
     private static readonly Regex Nets = Words(@"\w*vpn\w*|wireguard|amnezia\w*|outline|v2ray\w*|xray|sing-?box|neko(?:ray|box)|hiddify\w*|clash\w*|mihomo|happd?|shadowsocks\w*|tailscale\w*|zerotier\w*|warp|cloudflare warp|mullvad|windscribe|radmin|hamachi\w*|adguard\w*|zapret|winws|goodbyedpi|byedpi|ciadpi|proxifier|proxycap|psiphon\w*|lantern|anydesk|teamviewer\w*|rustdesk|parsecd?|rudesktop|ammyy|\w*vnc\w*|virtualbox\w*|vboxsvc|vmware\w*|qemu\w*|docker\w*|com\.docker\w*|veracrypt|truecrypt|cryptomator|acronis\w*|veeam\w*");
+
+    /// <summary>What works long and mustn't be broken off: packs, encodes, records, burns, copies, installs. Open and idle it is a program like any other.</summary>
+    private static readonly Regex Workers = Words(@"7z\w*|7-zip|nanazip\w*|winrar|rar|bandizip|peazip|winzip\w*|ffmpeg|handbrake\w*|obs(?:32|64)?|obs studio|streamlabs\w*|xsplit\w*|bandicam|adobe premiere\w*|adobe media encoder|after ?(?:fx|effects)|davinci resolve|resolve|vegas\w*|shotcut|kdenlive|capcut|movavi\w*|blender|rufus|\w*etcher|ventoy\w*|win32 ?disk ?imager|imgburn|ultraiso|teracopy|fastcopy|freefilesync|macrium\w*|aomei\w*|easeus\w*|setup\w*|\w*install\w*|unins\w*|msiexec|\w*update\w*");
+
+    /// <summary>It has work in hand: writes a lot, or is made for long work and at it. (A browser is asked about apart: <see cref="Rules.Loading"/>; what its parts tell each other counts as written.)</summary>
+    public static bool IsBusy(Program p) => p.Writes >= 1 << 20 && !IsBrowser(p) || (p.Load >= 0.3 || p.Writes >= 100 << 10) && Workers.IsMatch(Said(p));
+
+    /// <summary>Next to nothing would come free, and it would be missed: a small helper by the clock, a folder's window.</summary>
+    public static bool IsSmall(Program p) => p.Folders || p.Asked < SmallBytes && p.Load < 0.02;
+    public const long SmallBytes = 40L << 20;
 
     /// <summary>Protection against viruses: it doesn't let itself be closed, and it needn't be.</summary>
     private static readonly Regex Guards = Words(@"kaspersky|dr\.? ?web|doctor web|eset|avast\w*|avg|avira|bitdefender|mcafee|norton|symantec|malwarebytes|360 (?:total )?security|comodo|f-secure|sophos|trend micro|windows defender|securityhealth\w*");
@@ -201,28 +225,34 @@ public static class Sweep
     private static bool Listed(IReadOnlyCollection<string> list, Program p) => list.Count > 0
         && (AppList.Contains(list, p.Exe, p.Path) || list.Contains(p.Folders ? "explorer" : p.Exe, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>Not to be touched whatever the rules say: known without the program's name, for which its file is read. Null: the rules decide.</summary>
+    public static Stay? Untouched(Program p, Rules r)
+    {
+        if (p.Procs.Any(x => x.Id == r.Self)) return Stay.Own;
+        if (p.Folders) return null;
+        // (a console's host ended by itself would take along what runs in it)
+        if (p.Exe is "openconsole" || Shell.Contains(p.Exe) && (InWindows(p.Path) || WindowsParts.IsMatch(p.Path)) || InWindows(p.Path) && !p.Open || WindowsParts.IsMatch(p.Path) || p.Procs.Any(x => x.Critical)) return Stay.Windows;
+        return !p.Root.MayEnd || p.Procs.All(x => !x.MayEnd) ? Stay.Admin : null;
+    }
+
     /// <summary>Does it stay, and why? What the user has said by a program's name comes before what is known of its kind.</summary>
     public static Stay WhyStays(Program p, Rules r)
     {
-        if (p.Procs.Any(x => x.Id == r.Self)) return Stay.Own;
-        if (!p.Folders)
-        {
-            // (a console's host ended by itself would take along what runs in it)
-            if (p.Exe is "openconsole" || Shell.Contains(p.Exe) && (InWindows(p.Path) || WindowsParts.IsMatch(p.Path)) || InWindows(p.Path) && !p.Open || WindowsParts.IsMatch(p.Path) || p.Procs.Any(x => x.Critical)) return Stay.Windows;
-            if (!p.Root.MayEnd || p.Procs.All(x => !x.MayEnd)) return Stay.Admin;
-        }
+        if (Untouched(p, r) is { } always) return always;
         if (Listed(r.Never, p)) return Stay.Never;
         if (r.Mode == "only") return Listed(r.Only, p) ? Stay.Goes : Stay.NotChosen;
-        if (p.Folders) return r.Mode == "back" ? Stay.Open : Stay.Goes;
+        if (p.Folders) return r.Mode == "back" || r.Quietly ? Stay.Open : r.KeepSmall ? Stay.Small : Stay.Goes;
         if (r.FullScreen != 0 && p.Procs.Any(x => x.Id == r.FullScreen) || p.Procs.Any(x => r.IsGame(x.Path))) return Stay.Game;
         if (IsGuard(p)) return Stay.Guard;
-        if (r.Mode == "back" && p.Open) return Stay.Open;
+        if (p.Open && (r.Mode == "back" || r.Quietly && !IsBrowser(p))) return Stay.Open;
         if (r.KeepFront && r.Front != 0 && p.Procs.Any(x => x.Id == r.Front)) return Stay.Front;
         if (r.KeepHeard && p.Procs.Any(x => r.Heard.Contains(x.Id))) return Stay.Heard;
         if (r.Loading && IsBrowser(p)) return Stay.Loading;
+        if (r.KeepBusy && IsBusy(p)) return Stay.Busy;
         if (r.KeepShops && IsShop(p)) return Stay.Shop;
         if (r.KeepNets && IsNet(p)) return Stay.Net;
         if (r.KeepDevices && IsDevice(p)) return Stay.Device;
+        if (r.KeepSmall && IsSmall(p)) return Stay.Small;
         return Stay.Goes;
     }
 
