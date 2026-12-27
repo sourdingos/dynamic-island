@@ -210,13 +210,15 @@ public class OwnSweepTests
         var me = ProcessList.Read().Find(p => p.Id == Environment.ProcessId);
         if (me.Written == 0) return;   // (Wine doesn't tell)
         var file = Path.GetTempFileName();
-        using var enough = new ManualResetEventSlim();
-        var writing = Task.Run(() =>
+        using ManualResetEventSlim begun = new(), enough = new();
+        var writing = new Thread(() =>   // (of its own: the pool's may all be taken by the other tests)
         {
             var piece = new byte[64 << 10];
             using var f = File.Create(file);
-            while (!enough.Wait(20)) { f.Position = 0; f.Write(piece); f.Flush(); }
+            for (; !enough.Wait(20); begun.Set()) { f.Position = 0; f.Write(piece); f.Flush(); }
         });
+        writing.Start();
+        Assert.True(begun.Wait(10_000));
         using (var held = new SweepCloser.Held([new Proc(me.Id, me.Parent, me.Name, "", me.Bytes, me.Started)]))
         {
             Assert.False(held.Gone);
@@ -224,7 +226,7 @@ public class OwnSweepTests
             Assert.True(held.Work(reckoning: false));
         }
         enough.Set();
-        writing.Wait();
+        writing.Join();
         File.Delete(file);
     }
 

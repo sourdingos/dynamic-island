@@ -9,6 +9,9 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: write   # the last step takes old builds away
     env:
       # code signing runs only when the certificate is in the repository's secrets (see README, "Code signing")
       SIGNING: ${{ secrets.SIGN_CERT_PFX != '' && secrets.SIGN_CERT_PASSWORD != '' }}
@@ -51,15 +54,6 @@ jobs:
             publish/DynamicIsland/DynamicIsland.exe publish/DynamicIsland/DynamicIsland.dll
           if ($LASTEXITCODE -ne 0) { throw "signtool failed: $LASTEXITCODE" }
 
-      - name: Zip
-        shell: pwsh
-        run: Compress-Archive -Path publish/DynamicIsland -DestinationPath DynamicIsland-win-x64.zip
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DynamicIsland-win-x64
-          path: DynamicIsland-win-x64.zip
-
       - name: Installer (Inno Setup)
         shell: pwsh
         run: |
@@ -67,6 +61,7 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           [xml]$proj = Get-Content DynamicIsland.csproj
           $ver = ($proj.Project.PropertyGroup | Where-Object Version | Select-Object -First 1).Version
+          "VER=$ver" >> $env:GITHUB_ENV
           & $iscc /Q "/DAppVer=$ver" installer/DynamicIsland.iss
 
       - name: Sign the installer
@@ -87,5 +82,15 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DynamicIsland-setup
+          name: Atoll-${{ env.VER }}-setup
           path: dist/*-setup.exe
+          if-no-files-found: error
+
+      # two installers are kept: of this version and of the one before it (each the last that was made). What is older goes, for good
+      - name: Old builds go
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/old-builds.ps1   # (only tells for now)
