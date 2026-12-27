@@ -1,0 +1,49 @@
+Программа: Поездка
+
+trip - поездка
+plan - план, планировать
+tip - совет
+cheap - дешёвый
+expensive - дорогой
+floor - этаж, пол
+Central Park - Центральный парк
+remember - помнить
+take - брать, взять
+
+queue - очередь
+line - линия, очередь
+long - длинный
+always - всегда
+icon - икона
+
+before - до, перед, раньше
+after - после
+explore - исследовать
+on foot - пешком
+thing - вещь
+
+Statue of Liberty - статуя Свободы
+buy - покупать
+ticket - билет
+
+rent - снимать в аренду
+the best - самый лучший, лучше всего
+walk - идти пешком, гулять
+shoes - туфли
+important - важно
+slow down - сбавить темп, «притормозить», не торопиться
+sit - сидеть
+sit down - присаживаться
+the underground (брит.) / the subway (амер.) / metro (рос. и др. страны) - метро
+
+island - остров
+beach - пляж
+hour - час
+delicious - вкусный
+
+meal - еда
+have a meal - перекусить
+enough - достаточно
+traditional - традиционный
+restaurant - ресторан
+serve - подавать

@@ -13,6 +13,7 @@ public partial class MainWindow
 
     private void InitClaude()
     {
+        if (Edition.Study) return;   // (own) no agents and no chat there
         ClaudeCopyButton.Label = L.T("Копировать");
         PerfReportButton.Label = L.T("Скопировать отчёт о плавности");
         _bridge.PermissionRequested += req => Dispatcher.BeginInvoke(() => EnqueuePermission(req));

@@ -27,9 +27,10 @@ public partial class MainWindow
             _settings.AtelierTipShown = true;   // the welcome card tells of it
             _settings.SeenVersion = ver;
             _settings.Save();
-            Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); ShowWelcome(); });
+            Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); if (Edition.Study) ShowStudyWelcome(); else ShowWelcome(); });
             return;
         }
+        if (Edition.Study) return;   // the news in the program are the island's
         if (_settings.SeenVersion == ver) return;
         _settings.SeenVersion = ver;
         _settings.Save();
@@ -100,25 +101,28 @@ public partial class MainWindow
 
     private static readonly string[] WelcomeThemes = ["midnight", "liquid", "graphite", "ocean", "lavender", "sunset", "winter", "snow"];
 
+    /// <summary>A sign, what it is about, a line of explanation.</summary>
+    private DockPanel CardRow(string glyph, string head, string text)
+    {
+        var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 17, Width = 34, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        icon.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        var h = new TextBlock { Text = head, FontSize = 13.5, FontWeight = FontWeights.SemiBold };
+        h.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
+        var col = new StackPanel(); col.Children.Add(h); col.Children.Add(t);
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon); row.Children.Add(col);
+        return row;
+    }
+
     private void ShowWelcome(int step = 0)
     {
         var (win, body, buttons, title) = OpenCard(464);
         var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
 
-        void Row(string glyph, string head, string text)
-        {
-            var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 17, Width = 34, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
-            icon.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-            var h = new TextBlock { Text = head, FontSize = 13.5, FontWeight = FontWeights.SemiBold };
-            h.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-            var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) };
-            t.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
-            var col = new StackPanel(); col.Children.Add(h); col.Children.Add(t);
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            DockPanel.SetDock(icon, Dock.Left);
-            row.Children.Add(icon); row.Children.Add(col);
-            body.Children.Add(row);
-        }
+        void Row(string glyph, string head, string text) => body.Children.Add(CardRow(glyph, head, text));
 
         CheckBox Toggle(string text, bool on, Action<bool> set)
         {

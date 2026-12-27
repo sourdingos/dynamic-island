@@ -52,8 +52,7 @@ public sealed class DayUsage
         Load();
     }
 
-    public static string DefaultFile => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "usage.json");
+    public static string DefaultFile => Path.Combine(Edition.Roaming, "usage.json");
 
     private static string KeyOf(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

@@ -144,6 +144,15 @@ public sealed class Reminder
     public string Since { get; set; } = "";
 }
 
+/// <summary>(own) When there is a lesson each week.</summary>
+public sealed class StudyHour
+{
+    /// <summary>0 Sunday … 6 Saturday.</summary>
+    public DayOfWeek Day { get; set; } = DayOfWeek.Monday;
+    /// <summary>Minutes after midnight.</summary>
+    public int At { get; set; } = 17 * 60;
+}
+
 public sealed class CustomTheme
 {
     public string Id { get; set; } = "";
@@ -240,7 +249,8 @@ public sealed class Settings
     public int SideSize { get; set; } = 32;
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
-    public List<string> HiddenTabs { get; set; } = [];
+    /// <remarks>Own: «Учёба» is for whoever switches it on; the edition for learning has it anyway.</remarks>
+    public List<string> HiddenTabs { get; set; } = ["TabStudy"];
     /// <summary>How round the corners are, 0 (nearly square) … 100 (a pill).</summary>
     public int Roundness { get; set; } = 100;
     /// <summary>How solid the folded island is while the cursor is away, 30 … 100 percent.</summary>
@@ -410,6 +420,39 @@ public sealed class Settings
     /// <summary>New chapters are looked for by itself every so many hours (0: only when asked), and when that was last done.</summary>
     public int MangaEvery { get; set; }
     public DateTime? MangaAsked { get; set; }
+
+    // ---- (own) «Учёба»: MainWindow.Study.cs. Times of a day are in minutes after midnight
+    /// <summary>A word comes by itself under the capsule: so many times a day at moments chosen by chance, or every so many minutes (0: by chance), between these times.</summary>
+    public bool StudyPops { get; set; } = true;
+    public int StudyTimes { get; set; } = 6;
+    public int StudyEvery { get; set; }
+    public int StudyFrom { get; set; } = 10 * 60;
+    public int StudyTo { get; set; } = 21 * 60;
+    /// <summary>New words a day; 0: a portion, the words that stand together in the list.</summary>
+    public int StudyNew { get; set; }
+    /// <summary>The last moment answered to: its day and its minute; the day it was told to be quiet for; how many cards in a row nobody answered.</summary>
+    public DateTime StudyDoneOn { get; set; }
+    public int StudyDoneAt { get; set; } = -1;
+    public DateTime StudyQuietOn { get; set; }
+    public int StudyMissed { get; set; }
+    /// <summary>"It is time to repeat", once a day.</summary>
+    public bool StudyRemind { get; set; } = true;
+    public int StudyRemindAt { get; set; } = 19 * 60;
+    public DateTime StudyRemindedOn { get; set; }
+    /// <summary>"In an hour": when it comes again today.</summary>
+    public DateTime? StudyAgainAt { get; set; }
+    /// <summary>"There is a lesson soon": the evening before and an hour before. The last lesson told of, and whether the hour before has been too.</summary>
+    public bool StudyLessonRemind { get; set; } = true;
+    public List<StudyHour> StudyLessons { get; set; } = [];
+    public DateTime StudyLessonTold { get; set; }
+    public bool StudyLessonToldTwice { get; set; }
+    /// <summary>So many minutes after the computer was switched on or woke (0: not).</summary>
+    public int StudyAfterStart { get; set; }
+    /// <summary>"You haven't practised for days".</summary>
+    public bool StudyLongAgo { get; set; } = true;
+    public DateTime StudyLongAgoOn { get; set; }
+    /// <summary>Whose the report for the teacher is.</summary>
+    public string StudyPupil { get; set; } = "";
 
     // ---- (own) «Очистка фона»: MainWindow.Sweep.cs
     /// <summary>What is closed: "all" (open windows and what works out of sight), "back" (only what works out of sight), "only" (the programs of <see cref="SweepOnly"/>).</summary>
@@ -716,12 +759,10 @@ public sealed class Settings
     public int GeminiVoiceVolume { get; set; } = 100;
 
     /// <summary>The settings file; tests point it elsewhere.</summary>
-    internal static string FilePath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DynamicIsland", "settings.json");
+    internal static string FilePath { get; set; } = Path.Combine(Edition.Roaming, "settings.json");
 
     private const int CurrentVersion = 3;
-    internal const int CurrentOwn = 11;
+    internal const int CurrentOwn = 12;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
@@ -746,7 +787,7 @@ public sealed class Settings
                 // up to 2.0.0 the Gemini key was written as plain text
                 plainKey = (JsonNode.Parse(text) as JsonObject)?["GeminiVoiceApiKey"]?.GetValue<string>();
             }
-            else s = new Settings();
+            else s = Fresh();
         }
         catch (Exception ex)
         {
@@ -755,7 +796,7 @@ public sealed class Settings
             try { kept = FilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"); File.Copy(FilePath, kept, overwrite: false); }
             catch (Exception copy) { kept = "not kept: " + copy.GetType().Name; Untouchable = true; }
             Log.Write("settings: unreadable, starting fresh (" + ex.GetType().Name + "), the old file: " + kept + (Untouchable ? "; nothing is saved over it this run" : ""));
-            s = new Settings();
+            s = Fresh();
         }
         if (!string.IsNullOrEmpty(plainKey))
         {
@@ -773,6 +814,39 @@ public sealed class Settings
         }
         s.BringOwn();
         return s;
+    }
+
+    /// <summary>(own) How the program comes: this edition's own way.</summary>
+    private static Settings Fresh()
+    {
+        var s = new Settings();
+        if (Edition.Study) s.ForStudy();
+        return s;
+    }
+
+    /// <summary>(own) How the edition for learning comes: words on Home and their number on the capsule, time and notes beside them.</summary>
+    internal void ForStudy()
+    {
+        Language = "ru";   // it explains English to those who read Russian, whatever Windows speaks
+        HiddenTabs = [];
+        HomeActions = HomeMusic = HomeWeather = HomeApps = false;
+        Actions = [];
+        HomeWidgets = new() { ["study"] = "M", ["clock"] = "S", ["timer"] = "S", ["notes"] = "M", ["todo"] = "M" };
+        PillRight = "none";
+        Parts = new() { InRight = [new MiniPart { Id = "study" }] };
+        WheelAction = "none";
+        LeaveOutForStudy();
+    }
+
+    /// <summary>What isn't in that edition (MainWindow.Edition.cs) is off here too, whatever a profile brought along: nothing works for it unseen.</summary>
+    internal void LeaveOutForStudy()
+    {
+        CommandHotkey = SweepHotkey = "";
+        LayoutFix = SweepWithGame = GameStats = CleanDesktop = false;
+        MangaEvery = 0;
+        SmartIsland = MirrorNotifications = NotifyFlash = ShowLevels = ShowProgress = ShowCapsLock = ShowKeyboardLayout = ShowDiscordCall = Karaoke = false;
+        TrackUsage = TrackGames = GameSummary = GameCoversOnline = MorningCard = EveningAlarm = AutoUpdateCheck = MangaNotify = false;
+        MusicHeart = DownloadCard = "none";
     }
 
     /// <summary>What is new in a build of ours is brought to an older file once (what is chosen after that stays), and what a file edited by hand may hold is put right.</summary>
@@ -793,6 +867,8 @@ public sealed class Settings
             MotionLevel = "off";
             Reactive = false;
         }
+        if (OwnVersion < 12 && !Edition.Study && !HiddenTabs.Contains("TabStudy")) HiddenTabs.Add("TabStudy");
+        if (Edition.Study) LeaveOutForStudy();
         OwnVersion = CurrentOwn;
         AnimationSpeed = Math.Clamp(AnimationSpeed, 50, 250);
         AnimationBounce = Math.Clamp(AnimationBounce, 0, 100);

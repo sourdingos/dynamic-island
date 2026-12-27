@@ -191,9 +191,10 @@ public partial class MainWindow
     // ================================================================ tabs: order and which ones are shown
 
     private static readonly string[] DefaultTabOrder =
-        ["TabHome", "TabMusic", "TabWeather", "TabChat", "TabTimer", "TabClip", "TabNotes", "TabCalendar", "TabDay", "TabFun", "TabSystem", "TabWidgets"];
+        ["TabHome", "TabMusic", "TabWeather", "TabChat", "TabTimer", "TabClip", "TabNotes", "TabCalendar", "TabStudy", "TabDay", "TabFun", "TabSystem", "TabWidgets"];
 
-    private RadioButton[] AllPageTabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabDay, TabFun, TabSystem, TabWidgets];
+    private RadioButton[] AllPageTabs => _allPageTabs ??= TabsHere([TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabStudy, TabDay, TabFun, TabSystem, TabWidgets]);
+    private RadioButton[]? _allPageTabs;
 
     private RadioButton[]? _pageTabs;
 
@@ -204,7 +205,7 @@ public partial class MainWindow
     {
         var all = AllPageTabs;
         var order = _settings.TabOrder.Where(n => all.Any(t => t.Name == n)).Distinct().ToList();
-        order.AddRange(DefaultTabOrder.Where(n => !order.Contains(n)));
+        order.AddRange((Edition.Study ? StudyTabs : DefaultTabOrder).Where(n => !order.Contains(n)));
         return order.Select(n => all.First(t => t.Name == n)).ToList();
     }
 
@@ -490,7 +491,8 @@ public partial class MainWindow
         reset.Click += (_, _) => ResetPillSize();
         var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         buttons.Children.Add(size); buttons.Children.Add(reset);
-        var right = new List<(string, string)> { ("weather", L.T("Погода")) };
+        var right = new List<(string, string)>();
+        if (!Edition.Study) right.Add(("weather", L.T("Погода")));
         if (BatteryPercent() >= 0) right.Add(("battery", L.T("Батарея")));
         right.Add(("none", L.T("Ничего")));
         IslandTopHost.Children.Add(MiniTile());
@@ -516,7 +518,8 @@ public partial class MainWindow
         var widgets = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить виджеты"), Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Left };
         widgets.Click += (_, _) => EditWidgets(true);
         IslandHost.Children.Add(SettingsTile(L.T("ВИДЖЕТЫ НА РАБОЧЕМ СТОЛЕ"),
-            SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, погода, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
+            SettingsHint(Edition.Study ? L.T("Стеклянные карточки на рабочем столе: слово с ответами, часы, календарь, таймер, заметки. Добавляйте их и двигайте в режиме изменения.")
+                : L.T("Стеклянные карточки на рабочем столе: музыка, погода, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
             widgets));
 
         // Behaviour: what the cursor, a click and the key do; how soon it opens under the cursor

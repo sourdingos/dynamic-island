@@ -26,8 +26,7 @@ public sealed class Note
 /// <summary>Quick notes, kept in %APPDATA%\DynamicIsland\notes.json.</summary>
 public static class NotesStore
 {
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "notes.json");
+    private static readonly string FilePath = Path.Combine(Edition.Roaming, "notes.json");
 
     public static List<Note> Notes { get; } = KeptFile.Read<List<Note>>(FilePath, "notes") ?? [];
 

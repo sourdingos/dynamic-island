@@ -55,6 +55,7 @@ public partial class MainWindow
         new("sun", L.T("Солнце"), L.T("Восход, закат и долгота дня"), WidgetSize.Small, GMain, ""),
         new("photos", L.T("Фото"), L.T("Ваши снимки из папки «Изображения», по очереди"), WidgetSize.Medium, GMain, ""),
 
+        new("study", L.T("Слово"), L.T("Вопрос по словам прямо на главной"), WidgetSize.Medium, GDo, "\uE7BE", Expands: false),
         new("todo", L.T("Список дел"), L.T("Отмечайте сделанное, добавляйте новое"), WidgetSize.Medium, GDo, ""),
         new("reminders", L.T("Напоминания"), L.T("Что впереди сегодня и завтра"), WidgetSize.Medium, GDo, ""),
         new("notes", L.T("Заметки"), L.T("Последние заметки, новая — прямо с рабочего стола"), WidgetSize.Medium, GDo, ""),
@@ -120,7 +121,7 @@ public partial class MainWindow
     private int _widgetTicks;
 
     private bool HasBattery => BatteryPercent() >= 0;
-    private IEnumerable<WidgetKind> OfferedWidgets => WidgetKinds.Where(k => k.Id != "battery" || HasBattery);
+    private IEnumerable<WidgetKind> OfferedWidgets => WidgetKinds.Where(k => (k.Id != "battery" || HasBattery) && WidgetHere(k.Id));
 
     /// <summary>Live glass behind the widgets (not in Lite mode, not in demo pictures: they can't show it).</summary>
     private bool WidgetGlass => !Lite && _settings.WidgetLiveGlass && !Settings.ReadOnly && !Motion.NoTransparency;
@@ -1137,6 +1138,7 @@ public partial class MainWindow
         "calc" => CalcWidget(body),
         "stopwatch" => StopwatchWidget(body),
         "water" => WaterWidget(body, wash),
+        "study" => StudyWidget(body),
         "todo" => TodoWidget(body, compact: true),
         "countdown" => CountdownWidget(body, wash),
         "volume" => VolumeWidget(body, wash),

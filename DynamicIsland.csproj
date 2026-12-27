@@ -32,6 +32,17 @@
     <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
   </PropertyGroup>
 
+  <!-- (own) -p:Edition=Study: of the same code the program for learning English, with a name, folders and an installer of its own (Services/Edition.cs) -->
+  <PropertyGroup Condition="'$(Edition)' == 'Study'">
+    <DefineConstants>$(DefineConstants);STUDY</DefineConstants>
+    <AssemblyName>AtollStudy</AssemblyName>
+    <ApplicationIcon>Assets\study\icon.ico</ApplicationIcon>
+    <Version>1.0.0-study</Version>
+    <Product>Atoll Study</Product>
+    <AssemblyTitle>Atoll Study</AssemblyTitle>
+    <Description>Atoll Study: English words on an island at the top of the screen. Made of Atoll for Windows (MIT).</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="DynamicIsland.Tests" />
   </ItemGroup>
@@ -62,7 +73,9 @@
   <ItemGroup>
     <None Update="Assets\claude-hook.ps1" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\icon.ico" />
+    <Resource Include="Assets\study\icon.ico" />
     <EmbeddedResource Include="Assets\lang\*.json" />
+    <EmbeddedResource Include="Assets\study\*.txt" />
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="DynamicIsland.CHANGELOG.md" />
   </ItemGroup>
 

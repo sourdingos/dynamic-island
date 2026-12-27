@@ -44,7 +44,7 @@ public partial class MainWindow
 
     private const string OpenPart = "open:";
     private List<MiniKind>? _miniKinds;
-    private List<MiniKind> MiniKinds => _miniKinds ??= MakeMiniKinds();
+    private List<MiniKind> MiniKinds => _miniKinds ??= MakeMiniKinds().FindAll(k => PartHere(k.Id));
 
     private List<MiniKind> MakeMiniKinds()
     {
@@ -75,6 +75,8 @@ public partial class MainWindow
 
             new("game", MiniValues, "\uE7FC", L.T("Время в игре"), "#8E8CFF", "value* icon text", GameFace) { Press = () => OpenFun("games"), Room = "0:00", Tip = () => _gameClock?.Now is { } g ? g.Game.Name : L.T("сегодня во всех играх") },
             new("manga", MiniValues, "\uE736", L.T("Новые главы"), green, "icon* value", MangaFace) { Press = () => OpenFun("manga"), Tip = () => string.Join(", ", Mangas.Titles.Where(m => m.Fresh > 0).Take(4).Select(m => m.Name)) },
+
+            new("study", MiniValues, "\uE7BE", L.T("Слова на сегодня"), blue, "value* icon", StudyFace) { Press = () => OpenStudyTab(), Room = "99", Tip = StudyTip },
 
             new("timer", MiniDoes, "\uE916", L.T("Таймер"), amber, "ring value* icon", TimerFace) { Press = PressTimerPart, Wheel = TurnTimerPart, Room = "00:00", Tip = () => _timer.Active ? L.T("клик — пауза и дальше") : L.F("клик — запустить на {0} мин, колёсико меняет время", _settings.PartTimer) },
         };

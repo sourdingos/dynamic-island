@@ -228,7 +228,7 @@ public static class Sweep
     /// <summary>Not to be touched whatever the rules say: known without the program's name, for which its file is read. Null: the rules decide.</summary>
     public static Stay? Untouched(Program p, Rules r)
     {
-        if (p.Procs.Any(x => x.Id == r.Self)) return Stay.Own;
+        if (p.Procs.Any(x => x.Id == r.Self) || p.Exe is "dynamicisland" or "atollstudy") return Stay.Own;   // this one, and the other edition of it
         if (p.Folders) return null;
         // (a console's host ended by itself would take along what runs in it)
         if (p.Exe is "openconsole" || Shell.Contains(p.Exe) && (InWindows(p.Path) || WindowsParts.IsMatch(p.Path)) || InWindows(p.Path) && !p.Open || WindowsParts.IsMatch(p.Path) || p.Procs.Any(x => x.Critical)) return Stay.Windows;

@@ -28,8 +28,8 @@ public partial class MainWindow
             SettingsHint(L.T("Нажмите «+» там, где нужна новая деталь: в самой капсуле или в кружочке рядом с ней. Нажмите на деталь, чтобы сменить её вид, подвинуть или убрать.")),
             _miniEditor,
             SettingsSlider(L.T("Размер кружочков"), 24, 36, 2, () => _settings.SideSize, v => { _settings.SideSize = v; BuildMinis(); }, v => v == 36 ? L.T("как капсула") : v.ToString(Loc.Culture)),
-            SettingsChoice(L.T("Сердечко"), "MusicHeart", [("yandex", L.T("Для Яндекс Музыки")), ("any", L.T("Для любой музыки")), ("none", L.T("Нет"))], () => _settings.MusicHeart, v => _settings.MusicHeart = v),
-            SettingsHint(L.T("Появляется справа от капсулы, пока играет музыка. В Яндекс Музыке нажимает её собственную кнопку «Нравится»: в плеере острова, в приложении или во вкладке браузера, которая открыта впереди. Если окно плеера свёрнуто, а песня сменилась, остров на мгновение покажет его: иначе не видно, стоит ли уже лайк. Другую музыку сохраняет в избранном острова.")),
+            Edition.Study ? new Border() : new StackPanel { Children = { SettingsChoice(L.T("Сердечко"), "MusicHeart", [("yandex", L.T("Для Яндекс Музыки")), ("any", L.T("Для любой музыки")), ("none", L.T("Нет"))], () => _settings.MusicHeart, v => _settings.MusicHeart = v),
+                SettingsHint(L.T("Появляется справа от капсулы, пока играет музыка. В Яндекс Музыке нажимает её собственную кнопку «Нравится»: в плеере острова, в приложении или во вкладке браузера, которая открыта впереди. Если окно плеера свёрнуто, а песня сменилась, остров на мгновение покажет его: иначе не видно, стоит ли уже лайк. Другую музыку сохраняет в избранном острова.")) } },
             SettingsHint(L.T("Правый клик по детали на экране открывает её меню. У боковых краёв экрана и на панели задач кружочки не показываются.")));
     }
 
@@ -155,7 +155,7 @@ public partial class MainWindow
         var all = new StackPanel();
         all.Children.Add(new TextBlock { Style = (Style)FindResource("Caption"), Text = PlaceName(_miniPlace), Margin = new Thickness(0, 0, 0, 8) });
         var groups = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-        foreach (var g in MiniGroups)
+        foreach (var g in MiniGroups.Where(g => g == MiniOwn || MiniKinds.Exists(k => k.Group == g)))
         {
             var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = "MiniGroup", Content = g, IsChecked = g == _miniGroup, Margin = new Thickness(0, 0, 4, 4) };
             chip.Checked += (_, _) => { _miniGroup = g; RenderMiniEditor(); };

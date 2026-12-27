@@ -86,6 +86,11 @@
             <MenuItem Header="…" IsEnabled="False"/>
           </MenuItem>
           <Separator/>
+          <MenuItem x:Name="StudyMenu" Header="Учёба" SubmenuOpened="StudyMenu_Opened"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE7BE;"/></MenuItem.Icon>
+            <MenuItem Header="Показать слово сейчас" Click="StudyPopNow_Click"/>
+            <MenuItem x:Name="StudyPopsItem" Header="Слово приходит само" IsCheckable="True" Click="StudyPops_Click"/>
+            <MenuItem x:Name="StudyQuietItem" Header="Сегодня хватит" Click="StudyQuiet_Click"/>
+          </MenuItem>
           <MenuItem x:Name="PinMenuItem" Header="Закрепить открытым" Click="PinMenu_Click"><MenuItem.Icon><TextBlock x:Name="PinMenuIcon" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE718;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Спрятать (смахнуть вверх)" InputGestureText="Ctrl+Alt+I" Click="HideIsland_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE70E;"/></MenuItem.Icon></MenuItem>
           <MenuItem Header="Настройки" Click="OpenSettings_Click"><MenuItem.Icon><TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE713;"/></MenuItem.Icon></MenuItem>
@@ -325,6 +330,7 @@
             <RadioButton x:Name="TabCalendar" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Календарь" Tag="&#xE787;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabDay" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Итоги дня" Tag="&#xE9D2;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabFun" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Развлечения" Tag="&#xE8F1;" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabStudy" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Учёба" Tag="&#xE7BE;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabSystem" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Система" Tag="&#xE7FC;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabWidgets" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Виджеты" Tag="&#xE8A9;" Checked="Tab_Checked"/>
           </v:RubberStack>
@@ -926,6 +932,9 @@
             <!-- ======== GAMES AND MANGA ======== (own: MainWindow.Fun.cs) -->
             <StackPanel x:Name="FunPage" Width="640" Visibility="Collapsed"/>
 
+            <!-- ======== STUDY (own; built in code: MainWindow.Study.cs) ======== -->
+            <StackPanel x:Name="StudyPage" Width="620" Visibility="Collapsed"/>
+
             <!-- ======== SYSTEM ======== -->
             <StackPanel x:Name="SystemPage" Width="600" Visibility="Collapsed">
               <!-- control centre: radios, VPN, clean desktop, dock, power -->
@@ -1261,7 +1270,7 @@
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Блоки, кнопки быстрых действий, виджеты и мини-виджеты ставятся, двигаются и меняют размер прямо на главной. Туда ведут эта кнопка, карандаш в шапке главной и долгое нажатие на плитку."/>
                     <Button x:Name="HomeEditSettings" Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Padding="14,7" Content="Настроить главную прямо на острове" Click="HomeEdit_Click"/>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                    <TextBlock x:Name="SystemOrderHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="Во вкладке «Система» порядок плиток меняется так: зажмите Ctrl и перетащите плитку."/>
                   </StackPanel>
                 </Border>
@@ -1281,9 +1290,9 @@
                                Text="Курсор пролетает по острову (в игре, по пути к вкладкам) — остров становится прозрачным и пропускает клики к окну под ним. Задержите на нём курсор или упритесь в верхний край — и он вернётся. В играх на весь экран не мешает совсем."/>
                     </StackPanel>
                     <CheckBox x:Name="SmartSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Умный остров"/>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
+                    <TextBlock x:Name="SmartHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
                                Text="Открывается на том, что важно сейчас (таймер, звонок, скопированное, музыка) или на вкладке, которую вы обычно открываете в это время. Пока вы печатаете, не раскрывается от курсора, а сообщения ждут паузы. При низком заряде ноутбука включает облегчённую графику. Привычки хранятся только на этом ПК."/>
-                    <Button Style="{StaticResource GhostPill}" HorizontalAlignment="Left" Padding="12,6" Margin="0,0,0,10"
+                    <Button x:Name="SmartForget" Style="{StaticResource GhostPill}" HorizontalAlignment="Left" Padding="12,6" Margin="0,0,0,10"
                             Content="Забыть привычки" Click="ResetHabits_Click"/>
                   </StackPanel>
                 </Border>
@@ -1344,7 +1353,7 @@
                         </StackPanel>
                       </StackPanel>
                     </StackPanel>
-                    <DockPanel Margin="0,0,0,8">
+                    <DockPanel x:Name="FpsRow" Margin="0,0,0,8">
                       <Button x:Name="FpsGrantButton" DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,5"
                               Content="Разрешить" Visibility="Collapsed" Click="FpsGrant_Click"/>
                       <StackPanel VerticalAlignment="Center">
@@ -1426,7 +1435,7 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="КЛАВИШИ" Margin="0,0,0,10"/>
                     <StackPanel x:Name="OpenHotkeyHost"/>
-                    <DockPanel Margin="0,0,0,10">
+                    <DockPanel x:Name="CommandHotkeyRow" Margin="0,0,0,10">
                       <ComboBox x:Name="CommandHotkeyBox" DockPanel.Dock="Right" Style="{StaticResource SoftCombo}" Width="200"
                                 SelectionChanged="CommandHotkey_Changed"/>
                       <StackPanel VerticalAlignment="Center">
@@ -1535,9 +1544,9 @@
                       <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Margin="0,0,8,0" Padding="12,7"
                               Click="CheckUpdates_Click" Content="Проверить сейчас"/>
                       <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Margin="0,0,8,0" Padding="12,7"
-                              Click="WhatsNew_Click" Content="Что нового"/>
+                              x:Name="WhatsNewButton" Click="WhatsNew_Click" Content="Что нового"/>
                       <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Обновления" FontSize="13"/>
+                        <TextBlock x:Name="UpdateTitle" Text="Обновления" FontSize="13"/>
                         <TextBlock x:Name="UpdateStatus" Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                       </StackPanel>
                     </DockPanel>
@@ -1555,7 +1564,7 @@
                             Click="Uninstall_Click" ToolTip="Удалить приложение, автозапуск и хуки Claude Code">
                       <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="Удалить Atoll" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="UninstallWords" Text="Удалить Atoll" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Button>
                   </StackPanel>

@@ -28,7 +28,7 @@ function Settings($more) {
   $s = '{"Language":"ru","Version":3,"NewYearMode":"off","Onboarded":true,"SeenVersion":"2.5.0","CaptureHidden":false' + $more + '}'
   Set-Content "$env:APPDATA\DynamicIsland\settings.json" $s -Encoding utf8
 }
-function Show($path, $name, $width) {
+function Show($path, $name, $width, $quality = 72) {
   if (-not (Test-Path $path)) { "PIC-MISSING $name"; return }
   $img = [System.Drawing.Image]::FromFile($path)
   $w = [Math]::Min($width, $img.Width); $h = [int]($img.Height * $w / $img.Width)
@@ -38,7 +38,7 @@ function Show($path, $name, $width) {
   $g.DrawImage($img, 0, 0, $w, $h)
   $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
   $p = New-Object System.Drawing.Imaging.EncoderParameters 1
-  $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
+  $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]$quality)
   $ms = New-Object System.IO.MemoryStream; $small.Save($ms, $codec, $p)
   $img.Dispose()   # otherwise the file stays taken, and the next run can't write its picture there
   $b = [Convert]::ToBase64String($ms.ToArray())

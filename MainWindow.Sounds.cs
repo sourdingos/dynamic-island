@@ -17,6 +17,7 @@ public partial class MainWindow
         ("timer", L.T("Таймер"), L.T("Звенит выбранное время или пока не выключите"), "chime", 30),
         ("pomodoro", L.T("Помодоро"), L.T("Пора отдохнуть или за работу"), "marimba", 0),
         ("reminder", L.T("Напоминания"), L.T("Звенит выбранное время или пока не ответите"), "bell", 10),
+        ("study", L.T("Слово для учёбы"), L.T("Когда оно приходит само"), "drop", 0),
         ("event", L.T("События календаря"), L.T("Когда событие начинается"), "bell", 0),
         ("message", L.T("Сообщения из программ"), L.T("Telegram, Discord и другие уже звучат сами"), "", 0),
         ("important", L.T("Важные сообщения"), L.T("Те, где есть ваши важные слова"), "crystal", 0),
@@ -77,7 +78,7 @@ public partial class MainWindow
             heard = Signals.Play(SoundOf(kind), Math.Max(SoundVolume, 0.05));
         }
 
-        foreach (var (kind, name, about, _, _) in SoundKinds)
+        foreach (var (kind, name, about, _, _) in SoundKinds.Where(k => SoundHere(k.Kind)))
         {
             var label = new TextBlock { Text = name, FontSize = 13 };
             label.SetResourceReference(TextBlock.ForegroundProperty, "Fg");

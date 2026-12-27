@@ -51,9 +51,11 @@ public partial class MainWindow
         _profileSays.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         _profileSays.Visibility = Visibility.Collapsed;
         ProfileHost.Children.Add(SettingsTile(L.T("ПРОФИЛЬ: ПЕРЕНОС НА ДРУГОЙ КОМПЬЮТЕР"),
-            SettingsHint(L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, время в программах, виджеты, темы, свои звуки и картинки, файлы с полки.")),
+            SettingsHint(Edition.Study ? L.T("Одним файлом всё, что есть в острове: слова и ответы, заметки, дела с историей и снимками, напоминания, настройки.")
+                : L.T("Одним файлом всё, что есть в острове: настройки, заметки, дела с историей и снимками, напоминания, игры, манга, обложки, время в программах, виджеты, темы, свои звуки и картинки, файлы с полки.")),
             password,
-            SettingsHint(L.T("С паролем файл зашифрован, и в нём есть ключ Gemini. Без пароля ваши заметки прочтёт любой, у кого окажется файл. Забытый пароль не восстановить.")),
+            SettingsHint(Edition.Study ? L.T("С паролем файл зашифрован. Без пароля ваши заметки прочтёт любой, у кого окажется файл. Забытый пароль не восстановить.")
+                : L.T("С паролем файл зашифрован, и в нём есть ключ Gemini. Без пароля ваши заметки прочтёт любой, у кого окажется файл. Забытый пароль не восстановить.")),
             _profileKeys, _profileSays, _profileInside, _profileLast));
         ShowLastProfile();
     }
@@ -69,7 +71,7 @@ public partial class MainWindow
         try
         {
             Microsoft.Win32.FileDialog ask_ = save
-                ? new Microsoft.Win32.SaveFileDialog { Title = L.T("Сохранить профиль"), FileName = $"Atoll {DateTime.Now:yyyy-MM-dd}{Profile.Extension}", Filter = filter, DefaultExt = Profile.Extension }
+                ? new Microsoft.Win32.SaveFileDialog { Title = L.T("Сохранить профиль"), FileName = $"{Edition.Name} {DateTime.Now:yyyy-MM-dd}{Profile.Extension}", Filter = filter, DefaultExt = Profile.Extension }
                 : new Microsoft.Win32.OpenFileDialog { Title = L.T("Загрузить профиль"), Filter = filter + "|" + L.T("Все файлы") + "|*.*" };
             return ask_.ShowDialog(this) == true ? ask_.FileName : null;
         }

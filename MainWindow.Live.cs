@@ -60,7 +60,7 @@ public partial class MainWindow
             Chime("done");
             ShowToast("\uE73E", L.T("Готово"), ProgressWatcher.Friendly(app), null, (Brush)FindResource("Accent"), ms: 4000, keep: true);
         };
-        Safely("shell hook", InitShellHook);
+        if (!Edition.Study) Safely("shell hook", InitShellHook);
         Safely("check page", InitSelfCheck);
         Safely("widgets", InitWidgets);
         Safely("system settings", WatchSystemSettings);
@@ -77,7 +77,7 @@ public partial class MainWindow
         IcsBox.Text = _settings.CalendarIcs;
         PomodoroFocusSwitch.IsChecked = _settings.PomodoroFocus;
         _ = _calendar.RefreshAsync(force: true);
-        _ = InitNotificationsAsync();
+        if (!Edition.Study) _ = InitNotificationsAsync();   // (it would ask to read them)
     }
 
     private async Task InitNotificationsAsync()
@@ -293,8 +293,9 @@ public partial class MainWindow
         WatchSleep();
         WatchGames();
         WatchManga();
+        WatchStudy();
         // the Downloads folder can sit on a sleeping or network drive: never wait for it on the UI thread
-        if (!_downloadsBusy)
+        if (!_downloadsBusy && !Edition.Study)
         {
             _downloadsBusy = true;
             _ = Task.Run(() => { try { _downloads.Poll(); } catch (Exception ex) { Log.Error("downloads: poll", ex); } }).ContinueWith(_ => _downloadsBusy = false);
@@ -311,7 +312,7 @@ public partial class MainWindow
         }
         if (_slowCount % 4 == 1) Measure("volume device", WatchVolumeDevice);
         WatchMonitor();
-        if (_slowCount % 2 == 1) WatchMessengerTitles();
+        if (_slowCount % 2 == 1 && !Edition.Study) WatchMessengerTitles();
         if (_demoMedia != null) _privacy = new([], []);   // demo shows nothing real
         else if (_slowCount % 2 == 0 && !_privacyBusy)
         {
@@ -326,7 +327,7 @@ public partial class MainWindow
         // Discord call: Discord has a live microphone stream open (not just an old Windows record)
         // listing every process is not free: look for Discord every 3 s
         // asked on a background thread (Windows audio can take its time, and the island must not freeze for it)
-        if ((_slowCount % 3 == 0 || _discordInCall) && !_callProbeBusy && !_liveDemo)
+        if ((_slowCount % 3 == 0 || _discordInCall) && !_callProbeBusy && !_liveDemo && !Edition.Study)
         {
             _callProbeBusy = true;
             _ = Task.Run(() =>

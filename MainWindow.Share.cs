@@ -311,7 +311,7 @@ public partial class MainWindow
         try
         {
             bool pulled = folder == null;   // into a chat: a file for the moment
-            folder ??= Path.Combine(Path.GetTempPath(), "DynamicIsland", "share");
+            folder ??= Path.Combine(Path.GetTempPath(), Edition.Id, "share");
             Directory.CreateDirectory(folder);
             if (pulled) foreach (var old in Directory.EnumerateFiles(folder, "*.png").Where(f => DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(1)).ToList()) File.Delete(old);
             var plain = string.Join(' ', new string([.. name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '.' ? ' ' : c)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));

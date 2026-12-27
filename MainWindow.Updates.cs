@@ -22,6 +22,13 @@ public partial class MainWindow
     {
         AutoUpdateSwitch.IsChecked = _settings.AutoUpdateCheck;
         if (AppPackage.IsPackaged) { UpdatesTile.Visibility = Visibility.Collapsed; return; }   // the Store updates it
+        if (Edition.Study)
+        {
+            UpdateTitle.Text = Edition.Name + " " + Updater.Current.ToString(2);
+            UpdateStatus.Text = L.T("Новая версия ставится поверх этой: слова, ответы и настройки остаются. Сама программа в интернет не выходит.");
+            CheckUpdatesButton.Visibility = AutoUpdateSwitch.Visibility = WhatsNewButton.Visibility = Visibility.Collapsed;
+            return;
+        }
         if (!Updater.FromUpstream)
         {
             UpdateStatus.Text = L.F("Своя сборка {0}. Обновления оригинального Atoll отключены.", Updater.Display);

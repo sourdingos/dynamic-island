@@ -24,6 +24,7 @@ public partial class MainWindow
             PinMenuItem.Header = _userPinned ? L.T("Открепить") : L.T("Закрепить открытым");
             PinMenuIcon.Text = _userPinned ? "" : "";
             FillOutfitMenu();
+            StudyMenu.Visibility = StudyHere ? Visibility.Visible : Visibility.Collapsed;
         };
         InitAtelierTip();
     }

@@ -340,7 +340,7 @@ public partial class MainWindow
         DropCoreView.Glyph = "\uE898";   // an arrow up: "in here"
         DropCoreView.Near(true);
         DropTitle.Text = L.T("Отпустите файл на острове");
-        DropSubtitle.Text = L.T("Поделиться, ZIP, конвертировать или сжать картинку");
+        DropSubtitle.Text = Edition.Study ? L.T("Список слов: текст, таблица или документ Word") : L.T("Поделиться, ZIP, конвертировать или сжать картинку");
         DropActions.Visibility = Visibility.Collapsed;
         if (_hidden) ShowIsland();
         SetMode(Mode.Drop);
@@ -367,8 +367,18 @@ public partial class MainWindow
         ShowDropped(files);
     }
 
+    /// <summary>(own) A list of words dropped on the island: «Учёба» opens with it.</summary>
+    private void StudyDropped(string file)
+    {
+        _dropped = [];
+        SetMode(Mode.Compact);
+        Dispatcher.BeginInvoke(() => OpenStudyFile(file), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
     private void ShowDropped(string[] files)
     {
+        bool words = StudyHere && files.Length == 1 && File.Exists(files[0]) && StudyFile.Takes(files[0]);
+        if (words && Edition.Study) { StudyDropped(files[0]); return; }
         _dropped = files;
 
         long size = files.Where(File.Exists).Sum(f => new FileInfo(f).Length);
@@ -379,7 +389,8 @@ public partial class MainWindow
         DropSubtitle.Text = size > 0 ? DownloadWatcher.FormatBytes(size) : L.T("папка");
 
         DropActions.Children.Clear();
-        AddDropAction("\uE7B8", L.T("На полку"), () => { AddToShelf(files); Done(L.T("На полке"), L.F("{0} файл(ов) ждут во вкладке «Буфер → Полка»", _settings.Shelf.Count)); });
+        if (words) AddDropAction("\uE7BE", L.T("В «Учёбу»"), () => StudyDropped(files[0]), keepOpen: true);
+        if (!Edition.Study) AddDropAction("\uE7B8", L.T("На полку"), () => { AddToShelf(files); Done(L.T("На полке"), L.F("{0} файл(ов) ждут во вкладке «Буфер → Полка»", _settings.Shelf.Count)); });
         AddDropAction("", L.T("Поделиться"), () => FileDropActions.Share(_hwnd, files), keepOpen: true);
         AddDropAction("", L.T("Копировать для вставки"), () => { FileDropActions.CopyFiles(files); Done(L.T("Файлы в буфере"), L.T("Вставьте в Telegram, чат или папку: Ctrl+V")); });
         AddDropAction("", L.T("В ZIP"), () => _ = WorkOnDrop(files, L.T("Сжимаю в ZIP"), L.T("Архив готов"), p => FileDropActions.Zip(files, p)));

@@ -22,6 +22,8 @@ public sealed class SideToast : Window
     private readonly TextBlock _text = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     private readonly Border _pill;
+    private readonly DockPanel _row;
+    private readonly Border _own = new() { Visibility = Visibility.Collapsed };
     private readonly ScaleTransform _scale = new(0.7, 0.7);
     private readonly DispatcherTimer _timer = new();
     private readonly Image _picture = new() { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -69,12 +71,12 @@ public sealed class SideToast : Window
         _title.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         _text.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
         var words = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 280, Children = { _title, _text } };
-        var row = new DockPanel { Children = { _badge, _buttons, words } };
+        _row = new DockPanel { Children = { _badge, _buttons, words } };
         DockPanel.SetDock(_badge, Dock.Left);
         DockPanel.SetDock(_buttons, Dock.Right);
         _pill = new Border
         {
-            CornerRadius = new CornerRadius(24), Padding = new Thickness(6, 6, 16, 6), BorderThickness = new Thickness(1), Child = new Grid { Children = { row, _bar } },
+            CornerRadius = new CornerRadius(24), Padding = new Thickness(6, 6, 16, 6), BorderThickness = new Thickness(1), Child = new Grid { Children = { _row, _own, _bar } },
             Margin = new Thickness(8), Cursor = Cursors.Hand, RenderTransformOrigin = new Point(0, 0.5), RenderTransform = _scale,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black },
         };
@@ -102,6 +104,7 @@ public sealed class SideToast : Window
         };
         MouseLeftButtonUp += (_, _) =>
         {
+            if (_own.Child != null) return;   // it is answered with what is in it
             var a = _action;
             _action = null;
             Hide(animate: true);
@@ -113,6 +116,30 @@ public sealed class SideToast : Window
             Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW | 0x08000000);   // WS_EX_NOACTIVATE
             if (_hideFromCapture) Native.SetWindowDisplayAffinity(h, Native.WDA_EXCLUDEFROMCAPTURE);
         };
+    }
+
+    /// <summary>In place of the usual line, something of its own (a question with its answers): shown by <see cref="Show"/> as before, but a click beside it doesn't put it away.</summary>
+    public FrameworkElement? Inside
+    {
+        get => _own.Child as FrameworkElement;
+        set
+        {
+            _own.Child = value;
+            _own.Visibility = value != null ? Visibility.Visible : Visibility.Collapsed;
+            _row.Visibility = value != null ? Visibility.Collapsed : Visibility.Visible;
+            _pill.Padding = value != null ? new Thickness(16, 13, 16, 13) : new Thickness(6, 6, 16, 6);
+            _pill.Cursor = value != null ? Cursors.Arrow : Cursors.Hand;
+            _bar.Margin = value != null ? new Thickness(4, 0, 4, -7) : new Thickness(14, 0, 4, -3);
+        }
+    }
+
+    /// <summary>It stays so long from now on (ms), with the line that shows it or without.</summary>
+    public void Stay(double ms, bool counts)
+    {
+        if (!_shown) return;
+        _bar.Visibility = counts ? Visibility.Visible : Visibility.Collapsed;
+        _all = ms;
+        Run(ms);
     }
 
     /// <summary>A file it is about: it can be dragged off the card into another program.</summary>

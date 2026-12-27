@@ -29,6 +29,7 @@ public partial class MainWindow
 
     private void StartedOrWoke(bool woke, DateTime at)
     {
+        StudyStarted(at);
         if (!StartReminders.Begin(_settings.StartReminders, _settings.Reminders, woke, at)) return;
         RemindersChanged();
     }

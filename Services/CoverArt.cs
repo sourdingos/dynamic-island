@@ -13,7 +13,7 @@ namespace DynamicIsland.Services;
 /// </summary>
 public static class CoverArt
 {
-    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "covers");
+    public static string Folder { get; set; } = Path.Combine(Edition.Local, "covers");
 
     private const int Kept = 120;
     private static readonly Dictionary<string, (BitmapSource? Picture, long Used)> Cache = [];

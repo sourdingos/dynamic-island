@@ -10,8 +10,7 @@ namespace DynamicIsland.Services;
 /// </summary>
 public static class StartupGuard
 {
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "startup.pending");
+    private static string FilePath => Path.Combine(Edition.Local, "startup.pending");
 
     private static bool _on;
 

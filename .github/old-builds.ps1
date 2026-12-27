@@ -1,5 +1,5 @@
-# Which of the builds kept on GitHub stay: the last installer of each of the two newest versions. The others are deleted with -Delete, else only told.
-# (The version is in the artifact's name; up to own.10 all of them were called DynamicIsland-setup, so the last of these counts as one version.)
+# Which of the builds kept on GitHub stay: of each of the two programs (Atoll, Atoll Study) the last installer of its two newest versions. The others are
+# deleted with -Delete, else only told. (The version is in the artifact's name; up to own.10 all of them were called DynamicIsland-setup, so the last of these counts as one version.)
 param([switch]$Delete)
 
 $repo = $env:GITHUB_REPOSITORY
@@ -7,10 +7,11 @@ $lines = gh api --paginate "repos/$repo/actions/artifacts?per_page=100" -q '.art
 if ($LASTEXITCODE -ne 0) { throw "the list of builds couldn't be had" }
 $all = $lines | ForEach-Object { $id, $name, $made = $_ -split "`t"; [pscustomobject]@{ Id = $id; Name = $name; Made = $made } } | Sort-Object Made -Descending
 
-$kept = @()
+$kept = @{ island = @(); study = @() }
 foreach ($a in $all) {
-  if ($a.Name -like '*-setup' -and $kept.Count -lt 2 -and $kept -notcontains $a.Name) {
-    $kept += $a.Name
+  $of = if ($a.Name -like 'Atoll-Study-*') { 'study' } else { 'island' }
+  if ($a.Name -like '*-setup' -and $kept[$of].Count -lt 2 -and $kept[$of] -notcontains $a.Name) {
+    $kept[$of] += $a.Name
     "stays: $($a.Name), $($a.Made)"
     continue
   }

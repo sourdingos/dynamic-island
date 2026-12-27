@@ -39,7 +39,7 @@ public partial class MainWindow
     /// </summary>
     private static readonly (string Id, string Shapes, string Opens)[] HomeKinds =
     [
-        ("notes", "MSTL", "TabNotes"), ("todo", "MTLS", "open"), ("reminders", "MLT", "TabCalendar"), ("clipboard", "MLT", "TabClip"),
+        ("study", "MS", "TabStudy"), ("notes", "MSTL", "TabNotes"), ("todo", "MTLS", "open"), ("reminders", "MLT", "TabCalendar"), ("clipboard", "MLT", "TabClip"),
         ("calendar", "SM", "TabCalendar"), ("month", "MSL", "TabCalendar"), ("timer", "SM", "TabTimer"), ("stopwatch", "SM", "TabTimer"),
         ("games", "MSL", "TabFun"), ("gameshelf", "MSTL", "TabFun"), ("gameone", "MSTL", "TabFun"), ("manga", "MSL", "TabFun"), ("mangashelf", "MSTL", "TabFun"),
         ("usage", "MSL", "TabDay"), ("focus", "SM", ""), ("volume", "ST", ""), ("countdown", "SM", "open"),

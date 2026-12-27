@@ -155,9 +155,16 @@ public static partial class Profile
         int Of(string name) => settings[name] is JsonArray a ? a.Count : 0;
         return new()
         {
-            ["notes"] = In("notes.json"), ["todos"] = Of("WidgetTodos"), ["done"] = In("todo-history.json"), ["reminders"] = Of("Reminders") + Of("StartReminders"), ["games"] = In("games.json"), ["manga"] = In("manga.json"),
+            ["notes"] = In("notes.json"), ["todos"] = Of("WidgetTodos"), ["done"] = In("todo-history.json"), ["reminders"] = Of("Reminders") + Of("StartReminders"), ["games"] = In("games.json"), ["manga"] = In("manga.json"), ["words"] = Words(from),
             ["pictures"] = Files(Path.Combine(from.Roaming, "pictures")).Count(), ["covers"] = Files(Path.Combine(from.Local, "covers")).Count(),
         };
+    }
+
+    /// <summary>The words of «Учёба».</summary>
+    private static int Words(Places from)
+    {
+        var file = Path.Combine(from.Roaming, "study.json");
+        return File.Exists(file) ? new StudyBook(file).Words.Count() : 0;
     }
 
     /// <summary>"12 заметок, 40 дел в истории…": what there is of it.</summary>
@@ -165,7 +172,7 @@ public static partial class Profile
     {
         string[] all =
         [
-            .. new (string Key, string Say)[] { ("notes", L.T("заметок: {0}")), ("todos", L.T("дел: {0}")), ("done", L.T("дел в истории: {0}")), ("reminders", L.T("напоминаний: {0}")), ("games", L.T("игр: {0}")), ("manga", L.T("тайтлов: {0}")), ("pictures", L.T("снимков: {0}")), ("covers", L.T("обложек: {0}")) }
+            .. new (string Key, string Say)[] { ("words", L.T("слов для учёбы: {0}")), ("notes", L.T("заметок: {0}")), ("todos", L.T("дел: {0}")), ("done", L.T("дел в истории: {0}")), ("reminders", L.T("напоминаний: {0}")), ("games", L.T("игр: {0}")), ("manga", L.T("тайтлов: {0}")), ("pictures", L.T("снимков: {0}")), ("covers", L.T("обложек: {0}")) }
                 .Where(c => a.Counts.GetValueOrDefault(c.Key) > 0).Select(c => string.Format(c.Say, a.Counts[c.Key])),
         ];
         return L.T("все настройки") + (all.Length > 0 ? ", " + string.Join(", ", all) : "");

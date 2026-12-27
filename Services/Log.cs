@@ -5,8 +5,7 @@ namespace DynamicIsland.Services;
 /// <summary>Tiny log at %LOCALAPPDATA%\DynamicIsland\log.txt for "it didn't work" moments.</summary>
 public static class Log
 {
-    internal static string FilePath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland", "log.txt");
+    internal static string FilePath { get; set; } = Path.Combine(Edition.Local, "log.txt");
 
     private static volatile string _secret = "";
     private static readonly Dictionary<string, int> Repeats = [];

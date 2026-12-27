@@ -270,7 +270,7 @@ public partial class MainWindow
             if (_homeChosen == "ActionsGrid")
             {
                 var chosen = _settings.Actions.Where(a => AllActions.Any(x => x.Id == a)).Distinct().ToList();
-                var strip = ReorderStrip(chosen.Concat(AllActions.Select(a => a.Id).Where(a => !chosen.Contains(a))).Select(a => new StripItem(a, AllActions.First(x => x.Id == a).Label, chosen.Contains(a))), state =>
+                var strip = ReorderStrip(chosen.Concat(AllActions.Select(a => a.Id).Where(a => !chosen.Contains(a) && ActionHere(a))).Select(a => new StripItem(a, AllActions.First(x => x.Id == a).Label, chosen.Contains(a))), state =>
                 {
                     _settings.Actions = state.Where(s => s.On).Select(s => s.Id).ToList();
                     _settings.Save();
@@ -328,14 +328,14 @@ public partial class MainWindow
     private IEnumerable<(string Key, string Glyph, string Group)> HomeOffers()
     {
         if (!_settings.HomeActions) yield return ("ActionsGrid", "\uE945", GMain);
-        if (!_settings.HomeMusic) yield return ("HomeMusic", "\uE8D6", GMain);
-        if (!_settings.HomeWeather) yield return ("HomeWeather", "\uE706", GMain);
+        if (!_settings.HomeMusic && !Edition.Study) yield return ("HomeMusic", "\uE8D6", GMain);
+        if (!_settings.HomeWeather && !Edition.Study) yield return ("HomeWeather", "\uE706", GMain);
         if (!_settings.HomeApps) yield return ("HomeApps", "\uE71D", GMain);
         var offered = OfferedWidgets.ToDictionary(k => k.Id);
         foreach (var (id, _, _) in HomeKinds)
             if (!_homeWidgets.ContainsKey(id) && offered.TryGetValue(id, out var kind)) yield return (TileKey(id), kind.Icon, kind.Group);
         foreach (var (id, glyph, _) in AllActions)
-            if (!_settings.HomeButtons.ContainsKey(id)) yield return (ButtonKey(id), glyph, GButtons);
+            if (!_settings.HomeButtons.ContainsKey(id) && ActionHere(id)) yield return (ButtonKey(id), glyph, GButtons);
         foreach (var k in HomeMiniKinds)
             if (!_settings.HomeMinis.ContainsKey(k.Id)) yield return (MiniKey(k.Id), k.Glyph, GMini);
     }

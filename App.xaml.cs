@@ -10,6 +10,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         StartClock.Begin();
+#if DEBUG
+        if (e.Args.Contains("--study")) Edition.Study = true;   // tests: what the edition for learning looks like
+#endif
         base.OnStartup(e);
         WatchCrashes();
 
@@ -31,7 +34,7 @@ public partial class App : Application
             return;
         }
 
-        _mutex = new Mutex(true, "DynamicIsland.SingleInstance", out bool created);
+        _mutex = new Mutex(true, Edition.Id + ".SingleInstance", out bool created);
         if (!created && e.Args.Contains("--restart"))
         {
             // relaunched after a language change: wait for the old instance to let go

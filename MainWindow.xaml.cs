@@ -110,6 +110,7 @@ public partial class MainWindow : Window
             if (_menusOpen == 0 && _mode == Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();   // closed away from the island: it folds as on leaving
         }));
 
+        StandBesideTheOther();
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
         Island.LostMouseCapture += (_, _) =>
@@ -226,7 +227,7 @@ public partial class MainWindow : Window
                 {
                     "music" => TabMusic, "weather" => TabWeather, "chat" => TabChat,
                     "timer" => TabTimer, "clip" => TabClip, "notes" => TabNotes,
-                    "calendar" => TabCalendar, "day" => TabDay, "fun" => TabFun, "system" => TabSystem, "widgets" => TabWidgets,
+                    "calendar" => TabCalendar, "day" => TabDay, "fun" => TabFun, "study" => TabStudy, "system" => TabSystem, "widgets" => TabWidgets,
                     "settings" => TabSettings, _ => TabHome,
                 };
                 tab.IsChecked = true;
@@ -3379,6 +3380,7 @@ public partial class MainWindow : Window
             _ = RunPromoAsync(args.ElementAtOrDefault(promo + 1) ?? "promo", args.ElementAtOrDefault(promo + 2) ?? "ru");
 #endif
 
+        if (Edition.Study) return;   // (own) neither is in it: MainWindow.Edition.cs
         await SafelyAsync("media", InitMediaAsync);
         await SafelyAsync("weather", InitWeatherAsync);
     }
@@ -3397,7 +3399,7 @@ public partial class MainWindow : Window
         // the frosted glass photographs the screen behind the island: without this the island would
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
         ApplyCaptureExclusion();
-        Native.AddClipboardFormatListener(_hwnd);
+        if (!Edition.Study) Native.AddClipboardFormatListener(_hwnd);
         RegisterHotkeys();
     }
 
@@ -3405,12 +3407,12 @@ public partial class MainWindow : Window
     {
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
-            if ((!_keysQuiet || _settings.KeysOffButShots && id >= 3) && !Native.RegisterHotKey(_hwnd, id, mods, vk))
+            if ((id == 1 || !Edition.Study) && (!_keysQuiet || _settings.KeysOffButShots && id >= 3) && !Native.RegisterHotKey(_hwnd, id, mods, vk))
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
         if (_keysQuiet) return;   // (own) the program in front has the keys now: MainWindow.Quiet.cs
         RegisterCommandHotkey();
         foreach (var k in OwnKeys) RegisterKey(k);
-        if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
+        if (!Edition.Study && !Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
             Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
     }
 
@@ -3528,6 +3530,7 @@ public partial class MainWindow : Window
         _gameClock?.End();
         _games?.Save(wait: true);
         _mangas?.Save(wait: true);
+        _study?.Save(wait: true);
         _settings.Save();
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
@@ -3995,9 +3998,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabDay, TabFun, TabSystem, TabWidgets, TabSettings];
+    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabStudy, TabDay, TabFun, TabSystem, TabWidgets, TabSettings];
 
-    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, DayPage, FunPage, SystemPage, WidgetsPage, SettingsPage];
+    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, StudyPage, DayPage, FunPage, SystemPage, WidgetsPage, SettingsPage];
 
     private FrameworkElement CurrentPage
     {
@@ -4209,6 +4212,7 @@ public partial class MainWindow : Window
         else if (TabTimer.IsChecked == true) RenderTimer();
         else if (TabDay.IsChecked == true) { _dayBack = 0; RenderDay(); }
         else if (TabFun.IsChecked == true) ShowFunPage();
+        else if (TabStudy.IsChecked == true) ShowStudyPage();
         else if (TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
         else if (TabWidgets.IsChecked == true) ShowWidgetsPage();
         Remeasure();
@@ -4615,7 +4619,7 @@ public partial class MainWindow : Window
         UpdateCoverAccent();
         WatchAltPeek();
         KeepPinnedOpen();
-        if (_tickCount % 8 == 0) _media.PollInBackground();
+        if (_tickCount % 8 == 0 && !Edition.Study) _media.PollInBackground();
         if (_tickCount % 4 == 0) _slowDue = true;
         if (_slowDue && !Morphing)
         {
@@ -4886,11 +4890,11 @@ public partial class MainWindow : Window
 
     private void CreateTray()
     {
-        using var iconStream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico"))!.Stream;
+        using var iconStream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/" + (Edition.Study ? "study/" : "") + "icon.ico"))!.Stream;
         _tray = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(iconStream, Forms.SystemInformation.SmallIconSize),
-            Text = Settings.Safe ? "Atoll · " + L.T("безопасный режим") : "Atoll",
+            Text = Settings.Safe ? Edition.Name + " · " + L.T("безопасный режим") : Edition.Name,
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
@@ -4900,9 +4904,17 @@ public partial class MainWindow : Window
         throughItem.Click += (_, _) => { _settings.Ghost = !_settings.Ghost; _settings.Save(); };
         _tray.ContextMenuStrip.Opening += (_, _) => throughItem.Checked = _settings.Ghost;
         _tray.ContextMenuStrip.Items.Add(throughItem);
-        _tray.ContextMenuStrip.Items.Add(L.T("Скриншот области  (Ctrl+Alt+S)"), null, (_, _) => _ = RunAction("region"));
+        if (Edition.Study)
+        {
+            _tray.ContextMenuStrip.Items.Add(L.T("Показать слово сейчас"), null, (_, _) => PopWordNow());
+            var popsItem = new Forms.ToolStripMenuItem(L.T("Слово приходит само")) { CheckOnClick = false };
+            popsItem.Click += (_, _) => ToggleStudyPops();
+            _tray.ContextMenuStrip.Opening += (_, _) => popsItem.Checked = _settings.StudyPops;
+            _tray.ContextMenuStrip.Items.Add(popsItem);
+        }
+        else _tray.ContextMenuStrip.Items.Add(L.T("Скриншот области  (Ctrl+Alt+S)"), null, (_, _) => _ = RunAction("region"));
         _tray.ContextMenuStrip.Items.Add(L.T("Выровнять по центру"), null, (_, _) => AlignIsland());
-        _tray.ContextMenuStrip.Items.Add(L.T("Сменить тему  (Ctrl+Alt+T)"), null, (_, _) => ToggleTheme());
+        _tray.ContextMenuStrip.Items.Add(Edition.Study ? L.T("Сменить тему") : L.T("Сменить тему  (Ctrl+Alt+T)"), null, (_, _) => ToggleTheme());
         _tray.ContextMenuStrip.Items.Add(L.T("Изменить виджеты"), null, (_, _) => EditWidgets(true));
         _tray.ContextMenuStrip.Items.Add(L.T("Добавить виджет…"), null, (_, _) => EditWidgets(true, gallery: true));
         var pauseItem = new Forms.ToolStripMenuItem(L.T("Пауза виджетов")) { CheckOnClick = false };

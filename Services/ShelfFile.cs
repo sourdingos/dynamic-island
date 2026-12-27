@@ -9,7 +9,7 @@ public sealed class ShelfFile<T>(string file, string name)
     private readonly object _writing = new();
     private int _asked, _written;
 
-    public static string In(string fileName) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", fileName);
+    public static string In(string fileName) => Path.Combine(Edition.Roaming, fileName);
 
     public List<T> Read() => KeptFile.Read<List<T>>(file, name) ?? [];
 

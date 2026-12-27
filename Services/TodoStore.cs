@@ -24,7 +24,7 @@ public static class TodoStore
     public const int Keep = 1000;
 
     /// <summary>The file; tests point it elsewhere.</summary>
-    internal static string FilePath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "todo-history.json");
+    internal static string FilePath { get; set; } = Path.Combine(Edition.Roaming, "todo-history.json");
 
     private static List<DoneTodo>? _history;
     /// <summary>What was done, the latest first.</summary>

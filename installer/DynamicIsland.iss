@@ -3,6 +3,8 @@
 ;   dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
 ;   iscc /DAppVer=1.2.1 installer\DynamicIsland.iss          -> dist\DynamicIsland-1.2.1-setup.exe
 ;
+;   iscc /DStudy /DAppVer=1.0 installer\DynamicIsland.iss   -> dist\Atoll-Study-1.0-setup.exe: (own) the edition for learning, built with -p:Edition=Study
+;
 ; Per-user install (no admin rights), Start-menu entry, optional desktop icon and autostart,
 ; a proper entry in Windows "Installed apps", and an uninstaller that also removes the Claude Code
 ; hooks and autostart, and offers to delete settings, notes and chat logins.
@@ -19,16 +21,34 @@
   #endif
 #endif
 
+; (own) the two editions are two programs for Windows: neither installs over the other, closes it or takes its data away
+#ifdef Study
+  #define Name "Atoll Study"
+  #define Exe "AtollStudy"
+  #define Id "{{B7E3C0F4-5A1D-4E6B-9C52-7D0F1A8E3C64}"
+  #define File "Atoll-Study"
+#else
+  #define Name "Atoll"
+  #define Exe "DynamicIsland"
+  #define Id "{{6D2A9B57-3C41-4E8E-9F0B-5A7C1E2D8B90}"
+  #define File "Atoll"
+#endif
+
 [Setup]
-AppId={{6D2A9B57-3C41-4E8E-9F0B-5A7C1E2D8B90}
-AppName=Atoll
+AppId={#Id}
+AppName={#Name}
 AppVersion={#AppVer}
-AppVerName=Atoll {#AppVer}
+AppVerName={#Name} {#AppVer}
+#ifdef Study
+AppPublisher=Atoll Study
+AppComments=На основе Atoll для Windows (Fuwni, лицензия MIT)
+#else
 AppPublisher=Fuwni
 AppPublisherURL=https://github.com/Fuwni/dynamic-island-windows
 AppSupportURL=https://github.com/Fuwni/dynamic-island-windows/issues
+#endif
 VersionInfoVersion={#AppNum}
-DefaultDirName={localappdata}\Programs\DynamicIsland
+DefaultDirName={localappdata}\Programs\{#Exe}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 DisableWelcomePage=no
@@ -36,13 +56,19 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=Atoll-{#AppVer}-setup
-SetupIconFile=..\Assets\icon.ico
-UninstallDisplayIcon={app}\DynamicIsland.exe
-UninstallDisplayName=Atoll
+OutputBaseFilename={#File}-{#AppVer}-setup
+UninstallDisplayIcon={app}\{#Exe}.exe
+UninstallDisplayName={#Name}
 WizardStyle=modern
+#ifdef Study
+SetupIconFile=..\Assets\study\icon.ico
+WizardImageFile=study.bmp
+WizardSmallImageFile=study-small.bmp
+#else
+SetupIconFile=..\Assets\icon.ico
 WizardImageFile=wizard.bmp
 WizardSmallImageFile=wizard-small.bmp
+#endif
 Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=no
@@ -58,14 +84,22 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [CustomMessages]
-en.AutoStart=Start Atoll with Windows
-ru.AutoStart=Запускать Atoll вместе с Windows
-uk.AutoStart=Запускати Atoll разом із Windows
-es.AutoStart=Iniciar Atoll con Windows
-de.AutoStart=Atoll mit Windows starten
-pt.AutoStart=Iniciar o Atoll com o Windows
+en.AutoStart=Start {#Name} with Windows
+ru.AutoStart=Запускать {#Name} вместе с Windows
+uk.AutoStart=Запускати {#Name} разом із Windows
+es.AutoStart=Iniciar {#Name} con Windows
+de.AutoStart={#Name} mit Windows starten
+pt.AutoStart=Iniciar o {#Name} com o Windows
+#ifdef Study
+en.DeleteData=Also delete your words, answers, notes and settings?
+#else
 en.DeleteData=Also delete your settings, notes and chat logins?
+#endif
+#ifdef Study
+ru.DeleteData=Удалить также слова, ответы, заметки и настройки?
+#else
 ru.DeleteData=Удалить также настройки, заметки и вход в чаты?
+#endif
 uk.DeleteData=Видалити також налаштування, нотатки та вхід у чати?
 es.DeleteData=¿Eliminar también los ajustes, las notas y las sesiones de chat?
 de.DeleteData=Auch Einstellungen, Notizen und Chat-Anmeldungen löschen?
@@ -82,30 +116,32 @@ Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Extras}
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:Extras}"; Flags: unchecked
 
 [Files]
-Source: "..\publish\DynamicIsland\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\{#Exe}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Atoll"; Filename: "{app}\DynamicIsland.exe"
-Name: "{autodesktop}\Atoll"; Filename: "{app}\DynamicIsland.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Exe}.exe"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}.exe"; Tasks: desktopicon
 
 [Registry]
 ; same value the app's own "Start with Windows" switch uses, so both stay in sync
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DynamicIsland"; \
-  ValueData: """{app}\DynamicIsland.exe"""; Tasks: autostart; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Exe}"; \
+  ValueData: """{app}\{#Exe}.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 
+#ifndef Study
 [InstallDelete]
 ; shortcuts from before the rename
 Type: files; Name: "{autoprograms}\Dynamic Island.lnk"
 Type: files; Name: "{autodesktop}\Dynamic Island.lnk"
+#endif
 
 [Run]
-Filename: "{app}\DynamicIsland.exe"; Description: "{cm:LaunchProgram,Atoll}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Exe}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 ; auto-update (setup.exe /SILENT /RELAUNCH=1): start the new version straight away
-Filename: "{app}\DynamicIsland.exe"; Flags: nowait; Check: ShouldRelaunch
+Filename: "{app}\{#Exe}.exe"; Flags: nowait; Check: ShouldRelaunch
 
 [UninstallRun]
 ; the app removes its Claude Code hooks and autostart entry itself
-Filename: "{app}\DynamicIsland.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "Cleanup"
+Filename: "{app}\{#Exe}.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "Cleanup"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -121,9 +157,9 @@ procedure CloseIsland();
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DynamicIsland.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#Exe}.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1500);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM DynamicIsland.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#Exe}.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -143,7 +179,7 @@ begin
   if (CurUninstallStep = usPostUninstall) and (not UninstallSilent) then
     if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin
-      DelTree(ExpandConstant('{userappdata}\DynamicIsland'), True, True, True);
-      DelTree(ExpandConstant('{localappdata}\DynamicIsland'), True, True, True);
+      DelTree(ExpandConstant('{userappdata}\{#Exe}'), True, True, True);
+      DelTree(ExpandConstant('{localappdata}\{#Exe}'), True, True, True);
     end;
 end;

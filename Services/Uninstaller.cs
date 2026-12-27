@@ -9,8 +9,8 @@ namespace DynamicIsland.Services;
 /// </summary>
 public static class Uninstaller
 {
-    public static string AppDataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland");
-    public static string LocalDataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicIsland");
+    public static string AppDataFolder => Edition.Roaming;
+    public static string LocalDataFolder => Edition.Local;
 
     /// <summary>The installer's uninstaller next to the exe, when the app was installed with the setup.</summary>
     public static string? InstalledUninstaller =>
@@ -32,10 +32,16 @@ public static class Uninstaller
     public static void RemoveRegistrations()
     {
         try { if (Settings.Current.CleanDesktop) CleanDesktop.Apply(false, Settings.Current.TaskbarWasAutoHide, Settings.Current.IconsWereVisible); } catch (Exception ex) { Log.Write("uninstall: clean desktop: " + ex.GetType().Name + ": " + ex.Message); }
+        if (Edition.Study) { ForgetAutostart(); return; }   // the hooks are the other edition's
         try { if (ClaudeHooks.IsInstalled) ClaudeHooks.Uninstall(); } catch (Exception e) { Log.Write("uninstall hooks: " + e.Message); }
         try { if (CodexHooks.IsInstalled) CodexHooks.Uninstall(); } catch (Exception e) { Log.Write("uninstall codex hooks: " + e.Message); }
         try { if (AntigravityHooks.IsInstalled) AntigravityHooks.Uninstall(); } catch (Exception e) { Log.Write("uninstall antigravity hooks: " + e.Message); }
-        // only our own autostart entry: another copy of the island may own it
+        ForgetAutostart();
+    }
+
+    /// <summary>Only our own autostart entry: another copy of the island may own it.</summary>
+    private static void ForgetAutostart()
+    {
         try { if (Autostart.IsEnabled) Autostart.Set(false); } catch (Exception e) { Log.Write("uninstall autostart: " + e.Message); }
     }
 
@@ -46,7 +52,7 @@ public static class Uninstaller
     public static void ScheduleDelete(bool data, bool appFolder)
     {
         var targets = new List<string>();
-        if (data) { targets.Add(AppDataFolder); targets.Add(LocalDataFolder); targets.Add(Path.GetDirectoryName(ClaudeBridge.TokenPath)!); }
+        if (data) { targets.Add(AppDataFolder); targets.Add(LocalDataFolder); if (!Edition.Study) targets.Add(Path.GetDirectoryName(ClaudeBridge.TokenPath)!); }
         if (appFolder && !IsDevBuild) targets.Add(AppContext.BaseDirectory.TrimEnd('\\'));
         if (targets.Count == 0) return;
         // the paths go into a cmd line: one with % (expanded by cmd) or a quote could point rmdir somewhere else

@@ -14,7 +14,7 @@ public static class PictureStore
     public static readonly string[] Kinds = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff"];
     private const long MostBytes = 60L << 20;
 
-    internal static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "pictures");
+    internal static string Folder { get; set; } = Path.Combine(Edition.Roaming, "pictures");
 
     private static readonly ConcurrentDictionary<string, BitmapSource> Small = new();
 

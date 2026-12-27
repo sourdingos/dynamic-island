@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      edition:
+        description: 'island: Atoll itself; study: Atoll Study, the one for learning English'
+        type: choice
+        options: [island, study]
+        default: island
 
 jobs:
   build:
@@ -15,6 +21,10 @@ jobs:
     env:
       # code signing runs only when the certificate is in the repository's secrets (see README, "Code signing")
       SIGNING: ${{ secrets.SIGN_CERT_PFX != '' && secrets.SIGN_CERT_PASSWORD != '' }}
+      # (own) which of the two programs it is: a push makes the island, the other one is asked for by hand
+      EDITION: ${{ inputs.edition == 'study' && 'Study' || 'Island' }}
+      EXE: ${{ inputs.edition == 'study' && 'AtollStudy' || 'DynamicIsland' }}
+      FILE: ${{ inputs.edition == 'study' && 'Atoll-Study' || 'Atoll' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +37,7 @@ jobs:
 
       - name: Publish (self-contained, win-x64)
         # compiled ahead: it starts sooner, and what opens for the first time doesn't wait for the compiler
-        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o publish/DynamicIsland
+        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Edition=${{ env.EDITION }} -o publish/${{ env.EXE }}
 
       - name: Signing certificate
         if: env.SIGNING == 'true'
@@ -51,7 +61,7 @@ jobs:
         run: |
           $ts = if ($env:SIGN_TIMESTAMP_URL) { $env:SIGN_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
           & $env:SIGNTOOL sign /f $env:SIGN_PFX /p $env:SIGN_CERT_PASSWORD /fd SHA256 /tr $ts /td SHA256 /d Atoll `
-            publish/DynamicIsland/DynamicIsland.exe publish/DynamicIsland/DynamicIsland.dll
+            "publish/$env:EXE/$env:EXE.exe" "publish/$env:EXE/$env:EXE.dll"
           if ($LASTEXITCODE -ne 0) { throw "signtool failed: $LASTEXITCODE" }
 
       - name: Installer (Inno Setup)
@@ -59,10 +69,11 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          [xml]$proj = Get-Content DynamicIsland.csproj
-          $ver = ($proj.Project.PropertyGroup | Where-Object Version | Select-Object -First 1).Version
+          $ver = (dotnet msbuild DynamicIsland.csproj -getProperty:Version -p:Edition=$env:EDITION).Trim() -replace '(\.0)?-study$'   # "1.0.0-study" is called 1.0
           "VER=$ver" >> $env:GITHUB_ENV
-          & $iscc /Q "/DAppVer=$ver" installer/DynamicIsland.iss
+          $defines = @("/DAppVer=$ver"); if ($env:EDITION -eq 'Study') { $defines += '/DStudy' }
+          & $iscc /Q $defines installer/DynamicIsland.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
 
       - name: Sign the installer
         if: env.SIGNING == 'true'
@@ -82,11 +93,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Atoll-${{ env.VER }}-setup
+          name: ${{ env.FILE }}-${{ env.VER }}-setup
           path: dist/*-setup.exe
           if-no-files-found: error
 
-      # two installers are kept: of this version and of the one before it (each the last that was made). What is older goes, for good
+      # two installers of each of the two programs are kept: of its last version and of the one before it (each the last that was made). What is older goes, for good
       - name: Old builds go
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         continue-on-error: true
