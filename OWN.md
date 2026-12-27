@@ -163,17 +163,7 @@ GitHub Actions собирает установщик и ZIP после кажд�
 
 Там же есть `Check on Windows` (запускается вручную, кнопка Run workflow), проверки на настоящей Windows: `look` (собственные тесты, настоящая мышь и клавиатура, снимки экрана в журнале), `speed` (что задерживает интерфейс), `cost` (сколько процессора берёт то, что двигается; `rest` в поле «part» разбирает остров в покое, `games` меряет оформления на игровые темы, `capsule` частоту кадров на капсуле), `glass` (стекло и размытие под плашками поверх полосатого окна), `profile` (на что уходит процессорное время, по потокам), `part` (одна часть собственных тестов), `sound` (что слышно; машине GitHub для этого ставится виртуальная звуковая карта, сама она потом удаляется). Скрипты: `.github/*.ps1`.
 
-Минуты GitHub: бесплатный тариф даёт на месяц 12 долларов машинного времени, минута Windows стоит 1 цент, то есть около 1200 минут. Сборка берёт 5–6 минут, большой набор проверок `look` около 20, одна часть 5–12. Когда они кончаются, запуск падает за пару секунд с сообщением о платежах и лимите («recent account payments have failed or your spending limit needs to be increased»); счётчик обнуляется в день начала расчётного месяца (Settings → Billing and licensing).
-
-Без GitHub, на своём компьютере с Windows: поставить .NET 10 SDK (`winget install -e --id Microsoft.DotNet.SDK.10`), скачать код (Code → Download ZIP), распаковать и в этой папке в PowerShell:
-
-```
-taskkill /IM DynamicIsland.exe
-dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$env:LOCALAPPDATA\Programs\DynamicIsland"
-& "$env:LOCALAPPDATA\Programs\DynamicIsland\DynamicIsland.exe"
-```
-
-Новая версия встаёт в папку установленной; настройки лежат отдельно и не меняются. Тесты: `dotnet test tests/DynamicIsland.Tests -c Release`.
+Минуты GitHub: бесплатный тариф даёт на месяц 12 долларов машинного времени, минута Windows стоит 1 цент, то есть около 1200 минут. Сборка берёт 5–6 минут, большой набор проверок `look` около 20, одна часть 5–12. Когда они кончаются, запуск падает за пару секунд с сообщением о платежах и лимите («recent account payments have failed or your spending limit needs to be increased»); счётчик обнуляется сам раз в месяц. Платить не нужно: надо дождаться этого дня, а проверки на Windows запускать редко, чтобы на сборки всегда хватало.
 
 ## Ролики о программе
 
