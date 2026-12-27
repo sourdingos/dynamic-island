@@ -26,6 +26,7 @@ public partial class MainWindow
         List<Border> Plates(DependencyObject at) => [.. FindAll<Border>(at).Where(b => b.IsVisible && b.Cursor == Cursors.Hand && b.Child is Grid && AutomationProperties.GetName(b).Length > 0)];
         async Task Shot(string name, int wait = 650) { await Task.Delay(wait); Snap(folder, name); }
 
+        var was = (Widgets: _settings.HomeWidgets, _settings.HomeActions, _settings.HomeMusic, _settings.HomeWeather, _settings.HomeApps, Hidden: _settings.HiddenTabs.ToList());
         _settings.HiddenTabs.Remove("TabStudy");
         ApplyTabLayout();
         (_settings.StudyPops, _settings.StudyNew, _settings.StudyEvery, _settings.StudyTimes) = (true, 0, 0, 6);
@@ -48,12 +49,12 @@ public partial class MainWindow
         check("with lessons there is a pace to choose", ButtonIn(_studyBody, L.T("раз в неделю")).IsVisible);
         Press(ButtonIn(_studyBody, L.T("раз в неделю")));
         var called = FindAll<TextBox>(_studyBody).First(t => t != _studyText);
-        called.Text = "Программа Олега";
+        called.Text = "Программа преподавателя";
         await Task.Delay(100);
         Press(ButtonIn(_studyBody, "Добавить 8 слов"));
         await Shot("study-two-lessons", 900);
         var made = Study.Sets[0];
-        check($"the list is there: {made.Name}, {made.Lessons.Count} lessons, {made.Words.Count()} words, a lesson every {made.Pace} days", made is { Name: "Программа Олега", Lessons.Count: 2, Pace: 7 } && made.Words.Count() == 8 && _studyView == "");
+        check($"the list is there: {made.Name}, {made.Lessons.Count} lessons, {made.Words.Count()} words, a lesson every {made.Pace} days", made is { Name: "Программа преподавателя", Lessons.Count: 2, Pace: 7 } && made.Words.Count() == 8 && _studyView == "");
         check("the first lesson is open, the second waits", made.Lessons[0].Opened != null && made.Lessons[1].Opened == null);
 
         // the same again, corrected
@@ -343,6 +344,11 @@ public partial class MainWindow
         SetMode(Mode.Compact);
         _pinnedOpen = false;
         _study = new StudyBook(Path.Combine(home, "none.json"));
+        // Home as the parts after this one know it
+        (_settings.HomeWidgets, _settings.HomeActions, _settings.HomeMusic, _settings.HomeWeather, _settings.HomeApps, _settings.HiddenTabs) = was;
+        TabHome.IsChecked = true;
+        ApplyTabLayout();
+        BuildHome();
     }
 
     /// <summary>"--run own &lt;folder&gt; edition --study": the edition for learning as it comes: what is in it, and that the rest isn't.</summary>

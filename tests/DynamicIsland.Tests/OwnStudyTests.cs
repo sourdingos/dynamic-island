@@ -337,10 +337,10 @@ public class OwnStudyTests
     public void A_corrected_programme_keeps_what_is_known()
     {
         var book = Book();
-        var set = Take(book, "# Урок 1\ntrip - поездка\nqeue - очередь\nold - старый\n# Урок 2\nline - линия", "Олег");
+        var set = Take(book, "# Урок 1\ntrip - поездка\nqeue - очередь\nold - старый\n# Урок 2\nline - линия", "Английский");
         foreach (var w in set.Lessons[0].Words) { book.Answer(w, true, Now); }
-        Assert.Same(set, book.Named(" олег "));
-        Take(book, "# Урок 1\ntrip - поездка, путешествие\nqueue - очередь\n# Урок 2\nline - линия, строка\nlong - длинный", "Олег", into: set, now: Now.AddDays(1));
+        Assert.Same(set, book.Named(" английский "));
+        Take(book, "# Урок 1\ntrip - поездка, путешествие\nqueue - очередь\n# Урок 2\nline - линия, строка\nlong - длинный", "Английский", into: set, now: Now.AddDays(1));
         Assert.Single(book.Sets);
         var words = set.Words.ToDictionary(w => w.Term);
         Assert.Equal(["line", "long", "queue", "trip"], words.Keys.Order());
@@ -639,6 +639,7 @@ public class OwnStudyTests
         s.ForStudy();
         Assert.Empty(s.HiddenTabs);
         Assert.Contains("study", s.HomeWidgets.Keys);
+        Assert.False(s.CaptureHidden);
         Assert.False(s.TrackUsage || s.TrackGames || s.MirrorNotifications || s.HomeActions || s.HomeMusic || s.HomeWeather);
         var brought = new Settings { MirrorNotifications = true, TrackUsage = true, LayoutFix = true, SweepWithGame = true, CommandHotkey = "Alt+Space", SweepHotkey = "F8", MangaEvery = 6, OwnVersion = 12 };
         brought.LeaveOutForStudy();

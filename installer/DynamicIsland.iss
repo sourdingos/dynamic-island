@@ -26,12 +26,12 @@
   #define Name "Atoll Study"
   #define Exe "AtollStudy"
   #define Id "{{B7E3C0F4-5A1D-4E6B-9C52-7D0F1A8E3C64}"
-  #define File "Atoll-Study"
+  #define OutName "Atoll-Study"
 #else
   #define Name "Atoll"
   #define Exe "DynamicIsland"
   #define Id "{{6D2A9B57-3C41-4E8E-9F0B-5A7C1E2D8B90}"
-  #define File "Atoll"
+  #define OutName "Atoll"
 #endif
 
 [Setup]
@@ -56,7 +56,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename={#File}-{#AppVer}-setup
+OutputBaseFilename={#OutName}-{#AppVer}-setup
 UninstallDisplayIcon={app}\{#Exe}.exe
 UninstallDisplayName={#Name}
 WizardStyle=modern

@@ -835,6 +835,7 @@ public sealed class Settings
         PillRight = "none";
         Parts = new() { InRight = [new MiniPart { Id = "study" }] };
         WheelAction = "none";
+        CaptureHidden = false;   // a pupil sends a screenshot of it, or shows the screen at a lesson
         LeaveOutForStudy();
     }
 
