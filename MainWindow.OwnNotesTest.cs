@@ -127,7 +127,7 @@ public partial class MainWindow
         var signs = ((StackPanel)rows[0].Header).Children.OfType<Border>().ToList();
         Up(signs[3]); Up(signs[4]);
         check("struck and program text from the menu: " + fresh.Value.Format, fresh.Value.Is(fresh.Value.Text.IndexOf("важно"), 5, Looks.Struck) && fresh.Value.Is(fresh.Value.Text.IndexOf("важно"), 5, Looks.Mono) && fresh.ContextMenu.IsOpen);
-        rows.First(r => ((TextBlock?)(r.Header as TextBlock))?.Text == L.T("Убрать форматирование")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        rows.First(r => (r.Header as TextBlock)?.Text == L.T("Убрать форматирование")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         check("and all of it off again: " + fresh.Value.Format, fresh.Value.Format == $"b{fresh.Value.Text.IndexOf("врачу")}+5 u{fresh.Value.Text.IndexOf("подарок")}+7");
         fresh.ContextMenu.IsOpen = false;
         await Task.Delay(300);
@@ -284,7 +284,7 @@ public partial class MainWindow
         NoClickOutside = false;
         Island.IsHitTestVisible = true;
         void Press(bool down, bool right = false) => mouse_event(right ? down ? 0x0008u : 0x0010u : down ? 0x0002u : 0x0004u, 0, 0, 0, IntPtr.Zero);
-        static void Send(ushort vk, char c, bool up) => Native.SendInput(1, [new Native.INPUT { type = 1, u = new Native.INPUTUNION { ki = new Native.KEYBDINPUT { wVk = vk, wScan = (ushort)c, dwFlags = (up ? 2u : 0u) | (c != 0 ? 4u : 0u) } } }], System.Runtime.InteropServices.Marshal.SizeOf<Native.INPUT>());
+        static void Send(ushort vk, char c, bool up) => Native.SendInput(1, [new Native.INPUT { type = 1, u = new Native.INPUTUNION { ki = new Native.KEYBDINPUT { wVk = vk, wScan = c, dwFlags = (up ? 2u : 0u) | (c != 0 ? 4u : 0u) } } }], System.Runtime.InteropServices.Marshal.SizeOf<Native.INPUT>());
         async Task Keys(params ushort[] vk) { foreach (var k in vk) Send(k, '\0', false); foreach (var k in vk.Reverse()) Send(k, '\0', true); await Task.Delay(120); }
         async Task Type(string s) { foreach (var c in s) { Send(0, c, false); Send(0, c, true); await Task.Delay(15); } await Task.Delay(150); }
 

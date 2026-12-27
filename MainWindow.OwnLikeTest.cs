@@ -68,7 +68,7 @@ public partial class MainWindow
         TabMusic.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(1200);
         answer = PlayerLike.Answer.Off;
         LikeButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Task.Delay(700);
-        check("the heart of the Music tab asks the service too", asked[^1] == false && _settings.LikedTracks.Count == 0 && (string)LikeButton.Content == "\uEB51");
+        check("the heart of the Music tab asks the service too", !asked[^1] && _settings.LikedTracks.Count == 0 && (string)LikeButton.Content == "\uEB51");
         _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(1500);
         check("…and the one beside the capsule follows", Heart() && !Lit());
 

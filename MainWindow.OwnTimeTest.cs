@@ -292,11 +292,11 @@ public partial class MainWindow
         check("another one is taken", _settings.GhostHotkey == "F10" && GhostKey.Trouble == null);
         PickKey(OpenKey, "F10");
         check("and it can't open the island as well: " + OpenKey.Trouble, _settings.OpenHotkey == "Ctrl+Alt+O");
-        Native.PostMessage(_hwnd, Native.WM_HOTKEY, (IntPtr)9, IntPtr.Zero);
+        Native.PostMessage(_hwnd, Native.WM_HOTKEY, 9, IntPtr.Zero);
         await Task.Delay(900);
         check("pressed: see-through, and it says so: " + ToastTitle.Text, _settings.Ghost && _mode == Mode.Toast && ToastTitle.Text == L.T("Остров прозрачный"));
         Snap(folder, "ghost-on");
-        Native.PostMessage(_hwnd, Native.WM_HOTKEY, (IntPtr)9, IntPtr.Zero);
+        Native.PostMessage(_hwnd, Native.WM_HOTKEY, 9, IntPtr.Zero);
         await Task.Delay(900);
         check("again: as usual: " + ToastTitle.Text, !_settings.Ghost && ToastTitle.Text == L.T("Остров обычный"));
         Snap(folder, "ghost-off");

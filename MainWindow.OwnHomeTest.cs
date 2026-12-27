@@ -21,7 +21,7 @@ public partial class MainWindow
         TabHome.IsChecked = true; Expand();
         await Task.Delay(1200);
         var host = new Canvas { Width = 1, Height = 1, Opacity = 0.01, IsHitTestVisible = false };
-        ((Panel)HomePage).Children.Add(host);
+        HomePage.Children.Add(host);
         int seen = 0, bad = 0;
         foreach (var (id, _, _) in HomeKinds)
         {
@@ -49,7 +49,7 @@ public partial class MainWindow
             check($"{id}: {(cut.Count == 0 ? "whole in every size" : string.Join("; ", cut.Take(9)) + (cut.Count > 9 ? $" … {cut.Count} in all" : ""))}", cut.Count == 0);
             await Task.Delay(1);
         }
-        ((Panel)HomePage).Children.Remove(host);
+        HomePage.Children.Remove(host);
         check($"{seen} looked at, {bad} cut", bad == 0);
     }
 
