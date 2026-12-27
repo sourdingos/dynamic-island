@@ -21,8 +21,9 @@ jobs:
     env:
       # code signing runs only when the certificate is in the repository's secrets (see README, "Code signing")
       SIGNING: ${{ secrets.SIGN_CERT_PFX != '' && secrets.SIGN_CERT_PASSWORD != '' }}
-      # (own) which of the two programs it is: a push makes the island, the other one is asked for by hand
-      EDITION: ${{ inputs.edition == 'study' && 'Study' || 'Island' }}
+      # (own) which of the two programs it is: a push makes the island, the other one is asked for by hand. (Not called EDITION: MSBuild would take that
+      # for the property of this name everywhere, and the tests are about the island.)
+      WHICH: ${{ inputs.edition == 'study' && 'Study' || 'Island' }}
       EXE: ${{ inputs.edition == 'study' && 'AtollStudy' || 'DynamicIsland' }}
       FILE: ${{ inputs.edition == 'study' && 'Atoll-Study' || 'Atoll' }}
     steps:
@@ -35,9 +36,15 @@ jobs:
       - name: Test
         run: dotnet test tests/DynamicIsland.Tests -c Release
 
+      - name: Nothing left of the island
+        # (own) the tests have built the island here; what is made on the way bears the program's name, and would be taken for the other one's
+        if: env.WHICH == 'Study'
+        shell: pwsh
+        run: Remove-Item obj, bin -Recurse -Force
+
       - name: Publish (self-contained, win-x64)
         # compiled ahead: it starts sooner, and what opens for the first time doesn't wait for the compiler
-        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Edition=${{ env.EDITION }} -o publish/${{ env.EXE }}
+        run: dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Edition=${{ env.WHICH }} -o publish/${{ env.EXE }}
 
       - name: Signing certificate
         if: env.SIGNING == 'true'
@@ -69,9 +76,9 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          $ver = (dotnet msbuild DynamicIsland.csproj -getProperty:Version -p:Edition=$env:EDITION).Trim() -replace '(\.0)?-study$'   # "1.0.0-study" is called 1.0
+          $ver = (dotnet msbuild DynamicIsland.csproj -getProperty:Version -p:Edition=$env:WHICH).Trim() -replace '(\.0)?-study$'   # "1.0.0-study" is called 1.0
           "VER=$ver" >> $env:GITHUB_ENV
-          $defines = @("/DAppVer=$ver"); if ($env:EDITION -eq 'Study') { $defines += '/DStudy' }
+          $defines = @("/DAppVer=$ver"); if ($env:WHICH -eq 'Study') { $defines += '/DStudy' }
           & $iscc /Q $defines installer/DynamicIsland.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
 
