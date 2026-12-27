@@ -175,6 +175,7 @@ public sealed class FormatBox : RichTextBox
 
     public void Select(int start, int length)
     {
+        WriteLate();   // (else a letter on its way would land where the caret goes)
         var from = PointerAt(start);
         Selection.Select(from, length > 0 ? PointerAt(start + length) : from);
     }
@@ -195,11 +196,14 @@ public sealed class FormatBox : RichTextBox
     /// <summary>What stands before the paragraph's words, unseen. (A heading and a quote are known by how they look: that is what undoing brings back.)</summary>
     private static string SignOf(Paragraph p) => p.BorderThickness.Left > 0 ? "> " : p.ReadLocalValue(TextElement.FontSizeProperty) != DependencyProperty.UnsetValue ? "# " : "";
 
+    /// <summary>…and what should stand there for a line of this kind.</summary>
+    private static string Unseen(NoteText.Kind kind) => kind == NoteText.Kind.Heading ? "# " : kind == NoteText.Kind.Quote ? "> " : "";
+
     private void Fill(Paragraph p, RichText line)
     {
         var read = NoteText.Read(line.Text);
         bool head = read.Kind == NoteText.Kind.Heading, quote = read.Kind == NoteText.Kind.Quote;
-        if (SignOf(p) != (head ? "# " : quote ? "> " : ""))
+        if (SignOf(p) != Unseen(read.Kind))
         {
             foreach (var look in new[] { TextElement.FontSizeProperty, TextElement.FontWeightProperty, Block.MarginProperty, Block.PaddingProperty, Block.BorderThicknessProperty, Block.BorderBrushProperty }) p.ClearValue(look);
             if (head) (p.FontSize, p.FontWeight, p.Margin) = (Math.Round(FontSize * 1.16), FontWeights.SemiBold, new Thickness(0, 2, 0, 2));
@@ -302,14 +306,16 @@ public sealed class FormatBox : RichTextBox
         var now = Value.Lines();
         var then = next.Lines();
         var blocks = Paragraphs.ToList();
+        // ("# " just typed is letters yet: the same text, and still to become a heading)
+        bool Stands(int i, RichText line) => now[i].Same(line) && SignOf(blocks[i]) == Unseen(NoteText.Read(line.Text).Kind);
         _own = true;
         BeginChange();
         try
         {
             if (blocks.Count != now.Length || blocks.Count != Document.Blocks.Count) { Document.Blocks.Clear(); (blocks, now) = ([], []); }   // something of another kind has got in
             int top = 0, tail = 0, least = Math.Min(now.Length, then.Length);
-            while (top < least && now[top].Same(then[top])) top++;
-            while (tail < least - top && now[^(tail + 1)].Same(then[^(tail + 1)])) tail++;
+            while (top < least && Stands(top, then[top])) top++;
+            while (tail < least - top && Stands(now.Length - tail - 1, then[^(tail + 1)])) tail++;
             int old = now.Length - tail, made = then.Length - tail;
             for (int i = top; i < made; i++)
             {
@@ -437,7 +443,7 @@ public sealed class FormatBox : RichTextBox
         var mods = Keyboard.Modifiers;
         bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift);
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key is Key.Enter or Key.Back or Key.Space || ctrl) WriteLate();
+        if (key is Key.Enter or Key.Back or Key.Space || ctrl) { WriteLate(); TurnSign(); }
         if (key == Key.Enter && !ctrl)
         {
             e.Handled = true;
@@ -490,20 +496,41 @@ public sealed class FormatBox : RichTextBox
         TypePlain(e.Text);
     }
 
-    /// <summary>After a letter: a sign that is complete becomes what it stands for.</summary>
+    /// <summary>A sign that has just been completed ("[] ", "- "), with what stands before it on its line, and where that line begins.</summary>
+    private (int From, string Sign)? _sign;
+
+    /// <summary>
+    /// After a letter, or after several: on a busy computer all that was typed meanwhile comes in one piece, the space that completes a sign
+    /// with the word behind it. The sign becomes what it stands for a moment later, not in the middle of the change that is told of.
+    /// </summary>
     private void Typed(TextChangedEventArgs e)
     {
         if (_own || _filling) return;
-        if (ManyLines && Selection.IsEmpty && e.Changes.Count == 1 && e.Changes.First() is { AddedLength: > 0 and < 4 } && CaretPosition.GetTextInRun(LogicalDirection.Backward).EndsWith(' '))
+        if (ManyLines && Selection.IsEmpty && e.UndoAction is not (UndoAction.Undo or UndoAction.Redo) && e.Changes.Count == 1 && e.Changes.First() is { AddedLength: > 0 } added
+            && Document.ContentStart.GetPositionAtOffset(added.Offset) is { } first)
         {
             var t = Value;
-            int at = Start;
-            if (LineHere(t) is var (from, line) && at - from is > 1 and < 12 && NoteText.Typed(t, at) is { } made)
-            {
-                Dispatcher.BeginInvoke(() => { if (Value.Same(t)) Apply(made.Text, made.At); }, System.Windows.Threading.DispatcherPriority.Input);   // not in the middle of the change that is told of
-            }
+            int at = Start, typed = OffsetOf(first);
+            var (from, line) = LineHere(t);
+            for (int end = Math.Max(typed - from, 0) + 1; end <= Math.Min(at - from, 11); end++)
+                if (line[end - 1] == ' ' && NoteText.Typed(t, from + end) != null)
+                {
+                    _sign = (from, line[..end]);
+                    Dispatcher.BeginInvoke(TurnSign, System.Windows.Threading.DispatcherPriority.Input);
+                    break;
+                }
         }
         Edited?.Invoke();
+    }
+
+    private void TurnSign()
+    {
+        if (_sign is not var (from, sign)) return;
+        _sign = null;
+        var t = Value;
+        int end = from + sign.Length, caret = Start;
+        if (caret < end || Chosen > 0 || string.CompareOrdinal(t.Text, from, sign, 0, sign.Length) != 0 || NoteText.Typed(t, end) is not { } made) return;   // changed meanwhile
+        Apply(made.Text, made.At + caret - end);
     }
 
     protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)

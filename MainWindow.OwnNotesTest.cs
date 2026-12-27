@@ -18,14 +18,19 @@ public partial class MainWindow
     private static void KeyOn(UIElement on, Key k) => on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on)!, 0, k) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
     /// <summary>Letters as Windows sends them, one after another, the space as a key of its own.</summary>
-    private static async Task TypeInto(FormatBox box, string s)
+    private static async Task TypeInto(FormatBox box, string s, int pause = 8)
     {
         foreach (var c in s)
         {
-            if (c == ' ') { var before = box.Value; KeyOn(box, Key.Space); if (box.Value.Same(before)) EditingCommands_Space(box); }
+            if (c == ' ')
+            {
+                var down = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.Space) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                box.RaiseEvent(down);
+                if (!down.Handled) EditingCommands_Space(box);
+            }
             else box.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, box, c.ToString())) { RoutedEvent = TextCompositionManager.PreviewTextInputEvent });
             if (c != ' ') box.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, box, c.ToString())) { RoutedEvent = TextCompositionManager.TextInputEvent });
-            await Task.Delay(8);
+            if (pause > 0) await Task.Delay(pause);
         }
         // (the last letters are still on their way: whoever reads the text must have them all the same)
     }
@@ -168,6 +173,18 @@ public partial class MainWindow
         Snap(folder, "notes-saved");
         KeyOn(fresh, Key.Enter);
         check("nothing written, nothing saved", notes.Count == 6);
+        // on a busy computer letters come in pieces, the space of a sign together with the word behind it
+        await TypeInto(fresh, "[] позвонить врачу", pause: 0);
+        KeyOn(fresh, Key.Enter);
+        check("letters that come all at once make the same box, and Enter goes on with the list: " + Said(fresh), Said(fresh) == "☐ позвонить врачу / ☐ " && notes.Count == 6);
+        fresh.Select(0, fresh.Value.Length); fresh.Put(RichText.Empty);
+        await TypeInto(fresh, "# Итоги года", pause: 0);
+        await Task.Delay(100);
+        var top = fresh.Document.Blocks.OfType<Paragraph>().First();
+        check("a sign typed makes a heading at once, and is seen no more: " + new TextRange(top.ContentStart, top.ContentEnd).Text, fresh.Value.Text == "# Итоги года" && top.FontWeight == FontWeights.SemiBold && new TextRange(top.ContentStart, top.ContentEnd).Text == "Итоги года" && fresh.Start == 12);
+        fresh.Select(0, fresh.Value.Length); fresh.Put(RichText.Empty);
+        KeyOn(fresh, Key.Back);   // the words are gone, now the heading itself
+        check("and nothing is left of it", fresh.Blank && notes.Count == 6);
         notes.RemoveAt(0); _settings.Reminders.Clear(); RenderNotes();
 
         // ---- one of the list

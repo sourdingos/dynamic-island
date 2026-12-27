@@ -203,7 +203,7 @@ public partial class MainWindow : Window
         _gaze.Start();
         _watch.Start();
         ScheduleBlink();
-        Safely("tray", CreateTray);
+        _ = Dispatcher.InvokeAsync(() => { if (!_shutDown) Safely("tray", CreateTray); }, DispatcherPriority.Background);   // (own) once the capsule is on the screen
 
         if (rescued)
             _ = Dispatcher.InvokeAsync(() => ShowToast("\uE7BA", L.T("Включена облегчённая графика"),

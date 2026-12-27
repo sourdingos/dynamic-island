@@ -145,7 +145,7 @@ public partial class MainWindow
         _ = Task.Run(() => { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true); GC.WaitForPendingFinalizers(); });
     }
 
-    private int _warmIn = 13;   // seconds after the start
+    private int _warmIn = -1, _warmOpenAt;   // seconds yet to go; the opening is made ready before the pages
     private Queue<(FrameworkElement Page, Action? Fill)>? _coldPages;
 
     /// <summary>
@@ -154,8 +154,10 @@ public partial class MainWindow
     /// </summary>
     private void WarmPages()
     {
+        // started with Windows itself: others have more need of the computer in the first seconds. Started by hand it may be opened at once
+        if (_warmIn < 0) (_warmIn, _warmOpenAt) = DateTime.Now - StartReminders.SignedInAt() < TimeSpan.FromMinutes(3) ? (13, 8) : (5, 4);
         if (_warmIn == 0) return;
-        if (--_warmIn == 8) WarmOpening();
+        if (--_warmIn == _warmOpenAt) WarmOpening();
         if (_warmIn > 0) return;
         _warmIn = 1;
         if (_mode != Mode.Compact || _rendering || ExpandedView.Visibility == Visibility.Visible || Island.IsMouseOver) return;

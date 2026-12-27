@@ -53,7 +53,14 @@ public partial class MainWindow
     {
         if (LiquidGlass && !_lensTried) { _lensTried = true; _lens = LiquidLensEffect.TryCreate(); }
         var lens = LiquidGlass ? _lens : null;
-        if (FrostBlur.Effect is BlurEffect b) b.Radius = lens != null ? 22 : LiquidGlass ? 6 : ClearBlur ? PlateBlurRadius : 36;
+        if (FrostBlur.Effect is BlurEffect b)
+        {
+            b.Radius = lens != null ? 22 : LiquidGlass ? 6 : ClearBlur ? PlateBlurRadius : 36;
+            // (own) well blurred nothing fine is left of it: kept at a quarter of its size it looks the same, and a new picture is
+            // blurred for a small part of the work. Where a processor does that and no card, it held each new size up for a quarter of a second
+            double kept = lens != null || b.Radius < 8 ? 1 : b.Radius < 16 ? 0.5 : 0.25;
+            if (FrostHost.CacheMode is BitmapCache { IsFrozen: false } c && c.RenderAtScale != kept) c.RenderAtScale = kept;
+        }
         if (FrostLens.Effect == lens) return;
         FrostLens.Effect = lens;
         // the lens's picture is exactly the island and a band around it; the clear box keeps that size whatever is drawn

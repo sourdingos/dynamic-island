@@ -107,7 +107,9 @@ public sealed class WallpaperService
     private const double Downscale = 1 / 3.0;
     public double BlurPx { get; set; } = 36;
 
-    public IReadOnlyList<Monitor> Monitors { get; private set; } = [];
+    private IReadOnlyList<Monitor> _monitors = [];
+    private bool _due;   // (own) nobody has asked for it yet: it is made once somebody does
+    public IReadOnlyList<Monitor> Monitors { get { if (_due) Rebuild(); return _monitors; } private set => _monitors = value; }
     public bool Available => Monitors.Count > 0;
     public bool LiveWallpaper { get; private set; }
     /// <summary>A live wallpaper is drawn, but its program's preview picture stands in for it (close enough once blurred).</summary>
@@ -135,11 +137,12 @@ public sealed class WallpaperService
 
     public WallpaperService()
     {
-        _debounce.Tick += (_, _) => { _debounce.Stop(); Rebuild(); };
+        _debounce.Tick += (_, _) => { _debounce.Stop(); if (!_due) Rebuild(); };
         _liveTimer.Tick += (_, _) => RefreshLiveFrame();
     }
 
-    public void Start()
+    /// <param name="needed">(own) There are widgets to be shown. Else the whole wallpaper isn't read and blurred at each start, and at each change of it, for nobody.</param>
+    public void Start(bool needed)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == Microsoft.Win32.UserPreferenceCategory.Desktop) Soon(); };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Soon();
@@ -155,7 +158,7 @@ public sealed class WallpaperService
             }
         }
         catch (Exception e) { Log.Write("wallpaper watch: " + e.Message); }
-        Rebuild();
+        if (needed) Rebuild(); else _due = true;
     }
 
     public void Soon() { _debounce.Stop(); _debounce.Start(); }
@@ -175,6 +178,7 @@ public sealed class WallpaperService
 
     public void Rebuild()
     {
+        _due = false;
         var sw = Stopwatch.StartNew();
         LiveWallpaper = Override == null && DetectLiveWallpaper();
         FromLivePreview = false;

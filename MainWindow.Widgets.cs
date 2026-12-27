@@ -255,6 +255,7 @@ public partial class MainWindow
     private void RefreshWidgetGlass()
     {
         SyncWidgetTint();
+        if (_widgets.Count == 0) return;
         var kind = WidgetGlassKind();
         _wallpaper.BlurPx = _settings.GlassBlur;
         foreach (var (id, w) in _widgets.ToList())
@@ -280,7 +281,7 @@ public partial class MainWindow
                                            && !(Native.GetForegroundWindow() is var fg && fg != IntPtr.Zero && Native.IsZoomed(fg) && !OwnsWindow(fg));
         if (IsToolRun) return;
         _wallpaper.BlurPx = _settings.GlassBlur;
-        _wallpaper.Start();
+        _wallpaper.Start(needed: !_settings.WidgetsHidden && _settings.DesktopWidgets.Count > 0);
         Spec = GridLayout.Get(_settings.WidgetGrid);
         DesktopWidgetWindow.OnTop = _settings.WidgetsOnTop;
         _layoutKey = CurrentLayoutKey();
