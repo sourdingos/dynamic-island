@@ -211,6 +211,8 @@ public partial class MainWindow : Window
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (_settings.Hidden) HideIsland(animate: false);
         else Emerge();   // here, in the Loaded handler, before the first frame is drawn: no flash of the pill at start
+        StartClock.Mark("made ready");
+        _ = Dispatcher.InvokeAsync(StartClock.Over, DispatcherPriority.Loaded);   // drawn comes before
 
 #if DEBUG   // tests, pictures and demo videos: not in the release build
         int i = Array.IndexOf(args, "--expand");

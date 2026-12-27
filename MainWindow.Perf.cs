@@ -54,8 +54,10 @@ public partial class MainWindow
     /// <summary>Sets up one feature; if it fails, the log says which and the rest of the island still starts.</summary>
     private void Safely(string what, Action init)
     {
+        long from = Stopwatch.GetTimestamp();
         try { init(); }
         catch (Exception e) { Log.Write($"start: {what} failed: {e}"); }
+        StartClock.Part(what, Stopwatch.GetElapsedTime(from));
     }
 
     private async Task SafelyAsync(string what, Func<Task> init)

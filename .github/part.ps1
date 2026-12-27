@@ -24,6 +24,15 @@ if ($part -match 'sweepreal') {   # programs that stand in for others', to be cl
   dotnet build tests/StandIn/StandIn.csproj -c Release -r win-x64 --self-contained false -v q -nologo
   $env:ATOLL_STANDIN = "$pwd\tests\StandIn\bin\Release\net10.0-windows\win-x64"
 }
+if ($part -eq 'launch') {   # the program as the installer has it, started a few times: what its log says of the way to the capsule on the screen
+  dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\release" -v q -nologo
+  foreach ($look in '', ',"LiteGraphics":false,"Backdrop":"aurora","Atelier":{"tiles.blur":"40"}') {
+    "=== $look"
+    Settings $look
+    foreach ($time in 1..4) { Remove-Item $log -ErrorAction SilentlyContinue; $p = Start-Process "$pwd\release\DynamicIsland.exe" -PassThru; Start-Sleep 9; Stop $p; Log 'start:|Exception' }
+  }
+  return
+}
 $plain = $exe
 if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
 if ($part -match 'before:') {
