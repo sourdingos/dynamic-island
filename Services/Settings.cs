@@ -721,7 +721,7 @@ public sealed class Settings
         "DynamicIsland", "settings.json");
 
     private const int CurrentVersion = 3;
-    internal const int CurrentOwn = 10;
+    internal const int CurrentOwn = 11;
 
     /// <summary>
     /// The file is there but could be neither read nor copied aside (held by a backup or an antivirus, no rights):
