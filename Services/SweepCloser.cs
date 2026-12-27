@@ -44,8 +44,8 @@ public static class SweepCloser
         public HashSet<int> Alive => [.. _all.Where(p => Native.WaitForSingleObjectEx(p.Handle, 0, false) != 0).Select(p => p.Id)];
         public bool Gone => _all.All(p => Native.WaitForSingleObjectEx(p.Handle, 0, false) == 0);
 
-        /// <summary>Do they write or reckon anything to speak of in the next half a second? (That is how long it takes to tell.)</summary>
-        public bool Work()
+        /// <summary>Do they write anything to speak of in the next half a second (that is how long it takes to tell), or reckon, if that counts?</summary>
+        public bool Work(bool reckoning)
         {
             (long Time, ulong Bytes) Done()
             {
@@ -61,7 +61,7 @@ public static class SweepCloser
             var was = Done();
             Thread.Sleep(500);
             var now = Done();
-            return now.Time - was.Time >= 30 * TimeSpan.TicksPerMillisecond || now.Bytes - was.Bytes >= 64 << 10;
+            return now.Bytes - was.Bytes >= 64 << 10 || reckoning && now.Time - was.Time >= 30 * TimeSpan.TicksPerMillisecond;
         }
 
         /// <summary>The first of them first: it can't start the others again.</summary>
@@ -134,8 +134,9 @@ public static class SweepCloser
             SayEnd(there, asked: true);
             if (Until(() => held.Gone, 4000)) return End.Closed;
         }
-        // it doesn't go. While it is at something it may be saving it: it has longer for that than Windows gives it as it shuts down
-        if (!force) Until(() => held.Gone || !held.Work(), 20_000);
+        // it doesn't go. While it is at something it may be saving it: it has longer for that than Windows gives it as it shuts down.
+        // (Of one that was out of sight only what it writes counts: what just keeps the processor busy there is what one wants to be rid of)
+        if (!force) Until(() => held.Gone || !held.Work(reckoning: p.Open), 20_000);
         return Finish(held);
     }
 
