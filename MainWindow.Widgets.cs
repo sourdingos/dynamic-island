@@ -1212,11 +1212,6 @@ public partial class MainWindow
         };
     }
 
-    private static readonly (string Name, string Zone)[] WorldCities =
-    [
-        ("Нью-Йорк", "Eastern Standard Time"), ("Лондон", "GMT Standard Time"), ("Токио", "Tokyo Standard Time"),
-    ];
-
     private Action WorldClockWidget(Grid body)
     {
         var grid = new UniformGrid { Columns = 3, Rows = 1 };
@@ -1242,8 +1237,7 @@ public partial class MainWindow
                 if (tz == null) { time.Text = "—"; continue; }
                 var t = TimeZoneInfo.ConvertTime(now, tz);
                 time.Text = t.ToString("HH:mm");
-                int h = (int)Math.Round((t - now).TotalHours);
-                diff.Text = (t.Date > now.Date ? L.T("Завтра") : t.Date < now.Date ? L.T("Вчера") : L.T("Сегодня")) + (h == 0 ? "" : $", {(h > 0 ? "+" : "")}{h} {L.T("ч")}");
+                diff.Text = DayThere(t, now);
                 dn.Text = t.Hour is >= 6 and < 20 ? "" : "";
             }
         };

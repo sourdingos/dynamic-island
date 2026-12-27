@@ -2,7 +2,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using DynamicIsland.Views;
 
 namespace DynamicIsland.Services;
 
@@ -622,10 +621,9 @@ public static class SharePicture
             var name = Words(t.Name, 54, FontWeights.SemiBold, _fg, room, story ? 2 : 4);
             if (name.Height > (story ? 160 : 300)) name = Words(t.Name, 44, FontWeights.SemiBold, _fg, room, story ? 2 : 4);
             // its state, its marks
-            double before = at;
             if (_s.OneState.Name.Length > 0 || t.Loved)
             {
-                double pill = x == left || !story ? left : left;
+                double pill = left;
                 if (_s.OneState.Name.Length > 0)
                 {
                     var s = Words(_s.OneState.Name, 24, FontWeights.SemiBold, _fg);

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Windows.Threading;
 using DynamicIsland.Services;
 
 namespace DynamicIsland;

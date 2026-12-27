@@ -78,10 +78,19 @@ public static class SweepCloser
         if (p.Open)
         {
             var windows = p.Windows.Select(w => w.Handle).ToList();
+            var popups = windows.ToDictionary(h => h, GetLastActivePopup);
             if (Sweep.IsBrowser(p)) SayEnd(windows);
             else foreach (var h in windows) Native.PostMessage(h, WmClose, IntPtr.Zero, IntPtr.Zero);
             bool Shut() => windows.All(h => !Native.IsWindowVisible(h));
-            Until(() => held.Gone || Shut(), patience);
+            // a window has come up before one of its own and stays there: a question, there is no need to be patient any longer
+            long since = 0;
+            bool Asks()
+            {
+                bool up = popups.Any(w => Native.IsWindowVisible(w.Key) && GetLastActivePopup(w.Key) is var now && now != w.Key && now != w.Value && Native.IsWindowVisible(now));
+                since = !up ? 0 : since == 0 ? Environment.TickCount64 : since;
+                return up && Environment.TickCount64 - since > 2500;
+            }
+            Until(() => held.Gone || Shut() || Asks(), patience);
             if (held.Gone) return End.Closed;
             if (!Shut()) return force ? Finish(held) : End.Asks;
             // no window is left of it: it goes by itself, and may have something to write yet. Only hidden: it has gone to the tray

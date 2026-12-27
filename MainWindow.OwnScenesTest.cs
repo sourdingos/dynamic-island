@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using DynamicIsland.Services;
 using DynamicIsland.Views;
 
@@ -134,7 +133,7 @@ public partial class MainWindow
             var sheet = new WrapPanel { Width = 1240 };
             foreach (var kind in GarlandView.Decors)
                 foreach (double at in docked ? new[] { 3.3 } : [2.2, 5.1])
-                    sheet.Children.Add(Hung(kind, docked, at, docked ? 230 : 230, corner));
+                    sheet.Children.Add(Hung(kind, docked, at, 230, corner));
             if (docked)
             {
                 foreach (var kind in GarlandView.Kinds) sheet.Children.Add(Hung(kind, false, 2, 230, 8));   // squarer corners

@@ -1,8 +1,5 @@
 #if DEBUG   // a look at our characters: not in the release build
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using DynamicIsland.Services;
 using DynamicIsland.Views;
 
 namespace DynamicIsland;

@@ -1,7 +1,6 @@
 #if DEBUG   // a check with a real mouse: not in the release build
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DynamicIsland.Services;

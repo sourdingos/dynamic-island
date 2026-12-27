@@ -3,9 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using DynamicIsland.Services;
 
 namespace DynamicIsland;
@@ -408,10 +406,16 @@ public partial class MainWindow
                 if (tz == null) { time.Text = "—"; continue; }
                 var t = TimeZoneInfo.ConvertTime(now, tz);
                 time.Text = t.ToString("HH:mm");
-                int h = (int)Math.Round((t - now).TotalHours);
-                diff.Text = (t.Date > now.Date ? L.T("Завтра") : t.Date < now.Date ? L.T("Вчера") : L.T("Сегодня")) + (h == 0 ? "" : $", {(h > 0 ? "+" : "")}{h} {L.T("ч")}");
+                diff.Text = DayThere(t, now);
                 dn.Text = t.Hour is >= 6 and < 20 ? "" : "";
             }
         };
+    }
+
+    /// <summary>(own) "Сегодня, +3 ч": the day somewhere else and how far its clock is from this one.</summary>
+    private static string DayThere(DateTime there, DateTime here)
+    {
+        int h = (int)Math.Round((there - here).TotalHours);
+        return (there.Date > here.Date ? L.T("Завтра") : there.Date < here.Date ? L.T("Вчера") : L.T("Сегодня")) + (h == 0 ? "" : $", {(h > 0 ? "+" : "")}{h} {L.T("ч")}");
     }
 }

@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using DynamicIsland.Services;
-using DynamicIsland.Views;
 
 namespace DynamicIsland;
 
@@ -212,7 +211,7 @@ public partial class MainWindow
             stage.Children.Clear();
             if (g == null || c == null) { stage.Children.Add(EmptyWidget("gameone")); return; }
             Action open = () => OpenFun("games", g.Id);
-            var play = CanStart(g) && !now ? Pill(poster ? Glyph("\uE768", 12, Brushes.White) : (object)L.T("Играть"), () => StartGame(g), poster ? new SolidColorBrush(Color.FromArgb(0xD8, 0x16, 0x16, 0x1A)) : null, poster ? 34 : double.NaN, poster ? 34 : 30) : null;
+            var play = CanStart(g) && !now ? Pill(poster ? Glyph("\uE768", 12, Brushes.White) : L.T("Играть"), () => StartGame(g), poster ? new SolidColorBrush(Color.FromArgb(0xD8, 0x16, 0x16, 0x1A)) : null, poster ? 34 : double.NaN, poster ? 34 : 30) : null;
             if (play != null) System.Windows.Automation.AutomationProperties.SetName(play, L.T("Играть") + ": " + g.Name);
             string time = now ? L.T("играете сейчас") : g.Total() >= 60 ? PlayShort(g.Total()) + (g.Last is { } at ? " · " + AgoShort(at, DateTime.Now) : "") : c.Line;
             if (poster)

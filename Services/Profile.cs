@@ -89,7 +89,7 @@ public static partial class Profile
         {
             using (var disk = File.Create(part))
             using (var closed = password.Length > 0 ? SealedFile.Write(disk, password) : null)
-            using (var zip = new ZipArchive(closed ?? (Stream)disk, ZipArchiveMode.Create, leaveOpen: true))
+            using (var zip = new ZipArchive(closed ?? disk, ZipArchiveMode.Create, leaveOpen: true))
             {
                 void Text(string name, string text) { using var w = new StreamWriter(zip.CreateEntry(name).Open()); w.Write(text); }
                 void Copy(string path, string name)
@@ -132,7 +132,7 @@ public static partial class Profile
             File.Move(part, file, overwrite: true);
             return about;
         }
-        catch { try { File.Delete(part); } catch (IOException) { } throw; }
+        catch { try { File.Delete(part); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* it stays, half written: its name says so */ } throw; }
     }
 
     private static IEnumerable<string> Files(string folder) => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
@@ -364,7 +364,8 @@ public static partial class Profile
 
     /// <summary>
     /// At the start, before anything is read: what waits takes its place; what was there goes to <see cref="Places.Before"/>. All of it or nothing:
-    /// if one step fails, those done are undone. Returns what was done (null: nothing waited).
+    /// if one step fails, those done are undone; if the computer goes out in the middle, the next start ends what was begun. Returns what was
+    /// done (null: nothing waited).
     /// </summary>
     public static Swapped? SwapIfWaiting(Places here)
     {
@@ -373,16 +374,27 @@ public static partial class Profile
         var done = new Stack<(string From, string To)>();
         bool wayBack = false;
         void Move(string from, string to) { if (!Directory.Exists(from)) return; MoveFolder(from, to); done.Push((from, to)); }
+        string was = Path.Combine(here.Before, "roaming"), came = Path.Combine(here.Incoming, "roaming"), covers = Path.Combine(here.Local, "covers"), coversWere = Path.Combine(here.Before, "covers");
         try
         {
             var what = JsonSerializer.Deserialize<Swapped>(File.ReadAllText(ready)) ?? throw new JsonException();
             wayBack = what.WasHere;
-            Drop(here.Before);
-            Directory.CreateDirectory(here.Before);
-            Move(here.Roaming, Path.Combine(here.Before, "roaming"));
-            Move(Path.Combine(here.Local, "covers"), Path.Combine(here.Before, "covers"));
-            Move(Path.Combine(here.Incoming, "roaming"), here.Roaming);
-            Move(Path.Combine(here.Incoming, "covers"), Path.Combine(here.Local, "covers"));
+            // what came is in its place already: it was broken off after that, and only the rest is to be done
+            if (Directory.Exists(came) || !Directory.Exists(was))
+            {
+                if (!Directory.Exists(here.Roaming) && Directory.Exists(was))
+                {
+                    // broken off before that: what lies in "before" is no old copy, it is all there was. Back with it, and once more from the beginning
+                    MoveFolder(was, here.Roaming);
+                    if (!Directory.Exists(covers) && Directory.Exists(coversWere)) MoveFolder(coversWere, covers);
+                }
+                Drop(here.Before);
+                Directory.CreateDirectory(here.Before);
+                Move(here.Roaming, was);
+                Move(covers, coversWere);
+                Move(came, here.Roaming);
+            }
+            Move(Path.Combine(here.Incoming, "covers"), covers);
             File.WriteAllText(here.Note, JsonSerializer.Serialize(what));
             Drop(here.Incoming);
             Log.Write("profile: " + what.Kind);

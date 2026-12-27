@@ -1,6 +1,6 @@
 # One part of our own checks on a real Windows, or a few of them ("covers,share"), and all their pictures: check.yml, "part". (check.ps1 has everything else)
 # "ahead:moves": the same on code optimised and compiled ahead, as in the installer.
-# "before:load", "before:moves", "before:screen": the same measurement of the build before, own.9, on the same machine: to compare.
+# "before:load", "before:moves", "before:screen": the same measurement of the build before, own.10, on the same machine: to compare.
 param([string]$part, [int]$width = 1300)
 . "$PSScriptRoot/check.ps1" -only $true
 Settings ''
@@ -27,7 +27,7 @@ if ($part -match 'sweepreal') {   # programs that stand in for others', to be cl
 $plain = $exe
 if ($part -match 'ahead:') { dotnet publish DynamicIsland.csproj -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\ahead" -v q -nologo }
 if ($part -match 'before:') {
-  $then = '1372e7ea817ae7d39f622acd8f33364445e4211f'; $old = "$env:TEMP\before"
+  $then = 'c2b92ef4d2f8070794502a5a87c8c7f8bff18678'; $old = "$env:TEMP\before"
   git fetch -q --depth 1 origin $then
   git worktree add -q $old $then
   dotnet publish "$old\DynamicIsland.csproj" -c Debug -p:Optimize=true -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$pwd\before" -v q -nologo

@@ -34,16 +34,12 @@ public partial class MainWindow
     private void FillHideAppPicker()
     {
         var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in Process.GetProcesses())
+        // (own) the windows gone through once: asked of each process by itself, all windows were gone through for every one of
+        // some hundreds of processes, and the settings opened late
+        foreach (int id in ProcessList.WithWindow())
         {
-            try
-            {
-                if (p.Id == Environment.ProcessId || p.MainWindowHandle == IntPtr.Zero || string.IsNullOrWhiteSpace(p.MainWindowTitle)) continue;
-                if (p.ProcessName is "explorer" or "ApplicationFrameHost" or "TextInputHost") continue;
-                names.Add(p.ProcessName);
-            }
-            catch { /* exited meanwhile or protected */ }
-            finally { p.Dispose(); }
+            var name = Path.GetFileNameWithoutExtension(Native.ProcessPath((uint)id));
+            if (id != Environment.ProcessId && name is not ("" or "explorer" or "ApplicationFrameHost" or "TextInputHost")) names.Add(name);
         }
         HideAppPicker.Items.Clear();
         GameAppPicker.Items.Clear();

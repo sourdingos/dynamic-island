@@ -144,7 +144,7 @@ public partial class MainWindow
         void Redraw() { soon.Stop(); soon.Start(); }
         void SyncShare()
         {
-            if (manner != null) manner.Visibility = ((UIElement)right.Children[right.Children.IndexOf(manner) - 1]).Visibility = ShareWhat is "all" or "stats" or "period" ? Visibility.Collapsed : Visibility.Visible;
+            if (manner != null) manner.Visibility = right.Children[right.Children.IndexOf(manner) - 1].Visibility = ShareWhat is "all" or "stats" or "period" ? Visibility.Collapsed : Visibility.Visible;
             head.Tag = head.Text = _shareHeads.GetValueOrDefault(HeadKey) ?? ShareHeading(games, ShareWhat);
             bool pick = !one && ShareWhat == "picked", period = !one && ShareWhat == "period";
             picks.Visibility = pick || period ? Visibility.Visible : Visibility.Collapsed;

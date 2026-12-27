@@ -1,7 +1,5 @@
 #if DEBUG   // a check of long use: not in the release build
 using System.Diagnostics;
-using System.Windows;
-using System.Windows.Controls;
 using DynamicIsland.Services;
 
 namespace DynamicIsland;

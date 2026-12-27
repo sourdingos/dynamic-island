@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media.Animation;
-using DynamicIsland.Services;
 
 namespace DynamicIsland;
 

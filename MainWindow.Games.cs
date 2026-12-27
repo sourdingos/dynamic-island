@@ -75,13 +75,16 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ settings: FPS access
 
-    private void RefreshFpsAccess()
+    private bool _fpsAllowed;   // (own) it has been tried and it works: no need to try it again
+
+    // (own) aside: a trace of Windows is begun and ended for it, and the settings stood still for that each time they were opened
+    private async void RefreshFpsAccess()
     {
         if (IsToolRun) return;
 #if DEBUG
         if (FilmClock.Stands) return;   // Windows' tracing waits for the clock to go on
 #endif
-        bool ok = _fps.Running || FpsMeter.HelperAlive() || ProbeFps();
+        bool ok = _fpsAllowed = _fpsAllowed || _fps.Running || FpsMeter.HelperAlive() || await Task.Run(ProbeFps);
         FpsStatus.Text = ok
             ? L.T("Счётчик FPS работает: в играх он появится в пилюле")
             : L.T("Чтобы видеть FPS в играх, нужно один раз разрешить доступ");
@@ -90,7 +93,7 @@ public partial class MainWindow
 
     private static bool ProbeFps()
     {
-        using var probe = new FpsMeter();
+        using var probe = new FpsMeter("AtollFpsTry");   // (own) by a name of its own: the one that counts may be begun meanwhile
         bool ok = probe.Start();
         probe.Stop();
         return ok;

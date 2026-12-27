@@ -1,7 +1,6 @@
 #if DEBUG   // a look at a finished download's card: not in the release build
 using System.IO;
 using System.Windows;
-using System.Windows.Interop;
 using DynamicIsland.Services;
 using DynamicIsland.Views;
 

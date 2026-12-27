@@ -1,7 +1,6 @@
 #if DEBUG
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
 using DynamicIsland.Services;
 using NAudio.Wave;
 

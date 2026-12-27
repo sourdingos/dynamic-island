@@ -4,7 +4,6 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Media;
 using DynamicIsland.Services;
 using Dots = System.Drawing.Imaging.PixelFormat;
 

@@ -1,7 +1,6 @@
 #if DEBUG   // real programs closed by «Очистка фона»: not in the release build
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
 using DynamicIsland.Services;
 
 namespace DynamicIsland;

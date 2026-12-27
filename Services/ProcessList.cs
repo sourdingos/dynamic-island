@@ -109,6 +109,20 @@ public static class ProcessList
         return found;
     }
 
+    /// <summary>The processes with a window of their own that is seen and has a title: what Windows calls the main window of a program.</summary>
+    public static HashSet<int> WithWindow()
+    {
+        var found = new HashSet<int>();
+        EnumWindows((h, _) =>
+        {
+            if (!Native.IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero || Native.WindowText(h).Trim().Length == 0) return true;
+            Native.GetWindowThreadProcessId(h, out uint pid);
+            found.Add((int)pid);
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     /// <summary>Every top-level window of these processes, seen or not.</summary>
     public static List<IntPtr> WindowsOf(IReadOnlySet<int> processes)
     {

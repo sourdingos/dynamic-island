@@ -1,7 +1,5 @@
 #if DEBUG   // a measurement, not in the release build
 using System.Diagnostics;
-using System.Windows;
-using System.Windows.Threading;
 using DynamicIsland.Services;
 
 namespace DynamicIsland;

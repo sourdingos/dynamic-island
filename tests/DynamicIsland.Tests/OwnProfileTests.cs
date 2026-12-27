@@ -276,4 +276,30 @@ public class OwnProfileTests
         Assert.Equal("back", Profile.SwapIfWaiting(c.New)!.Kind);
         Assert.Equal(("[]", "была здесь"), (c.Read(c.New, "notes.json"), c.Read(c.New, "covers\\чужая.jpg")));
     }
+    /// <summary>The computer goes out in the middle of putting it in place: whichever step was the last, nothing of either is lost.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Broken_off_in_the_middle_it_is_ended_the_next_time(int steps)
+    {
+        using var c = new Two();
+        c.Fill();
+        Profile.Save(c.File_, "", "", false, "x", c.Old);
+        using (var open = Profile.Open(c.File_, "", c.New)) Profile.Prepare(open, c.New, k => k, false);
+        Directory.CreateDirectory(c.New.Before);
+        var moves = new[]
+        {
+            (c.New.Roaming, Path.Combine(c.New.Before, "roaming")), (Path.Combine(c.New.Local, "covers"), Path.Combine(c.New.Before, "covers")),
+            (Path.Combine(c.New.Incoming, "roaming"), c.New.Roaming), (Path.Combine(c.New.Incoming, "covers"), Path.Combine(c.New.Local, "covers")),
+        };
+        foreach (var (from, to) in moves.Take(steps)) if (Directory.Exists(from)) Directory.Move(from, to);
+        Assert.Equal("loaded", Profile.SwapIfWaiting(c.New)!.Kind);
+        Assert.Equal(c.Read(c.Old, "notes.json"), c.Read(c.New, "notes.json"));
+        Assert.False(Directory.Exists(c.New.Incoming));
+        Profile.PrepareBack(c.New, Profile.Last(c.New)!, false);
+        Assert.Equal("back", Profile.SwapIfWaiting(c.New)!.Kind);
+        Assert.Equal(("[]", "была здесь"), (c.Read(c.New, "notes.json"), c.Read(c.New, "covers\\чужая.jpg")));
+    }
 }

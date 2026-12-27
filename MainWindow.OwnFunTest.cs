@@ -8,7 +8,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DynamicIsland.Services;
-using DynamicIsland.Views;
 
 namespace DynamicIsland;
 
