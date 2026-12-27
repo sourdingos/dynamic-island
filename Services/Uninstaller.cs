@@ -31,6 +31,7 @@ public static class Uninstaller
     /// <summary>Undo everything the app registered outside its folder (safe to run more than once).</summary>
     public static void RemoveRegistrations()
     {
+        FocusMode.RecoverAfterCrash();   // (own) no next start would switch Windows' notifications on again
         try { if (Settings.Current.CleanDesktop) CleanDesktop.Apply(false, Settings.Current.TaskbarWasAutoHide, Settings.Current.IconsWereVisible); } catch (Exception ex) { Log.Write("uninstall: clean desktop: " + ex.GetType().Name + ": " + ex.Message); }
         if (Edition.Study) { ForgetAutostart(); return; }   // the hooks are the other edition's
         try { if (ClaudeHooks.IsInstalled) ClaudeHooks.Uninstall(); } catch (Exception e) { Log.Write("uninstall hooks: " + e.Message); }

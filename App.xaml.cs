@@ -6,6 +6,8 @@ namespace DynamicIsland;
 public partial class App : Application
 {
     private Mutex? _mutex;
+    /// <summary>(own) Set by the setup and the uninstaller: a message to its windows doesn't end the island, and ended by force it couldn't write its last.</summary>
+    private EventWaitHandle? _quit;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -45,6 +47,11 @@ public partial class App : Application
         {
             Shutdown();
             return;
+        }
+        if (!TestRun)
+        {
+            _quit = new EventWaitHandle(false, EventResetMode.AutoReset, Edition.Id + ".Quit");
+            ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => Dispatcher.BeginInvoke(() => { Log.Write("asked to end"); MainWindow?.Close(); }), null, Timeout.Infinite, executeOnlyOnce: true);
         }
 
         // (own) another profile waits to take its place: once the copy that was running has written its last, and before anything is read
@@ -141,6 +148,7 @@ public partial class App : Application
     {
         if (MainWindow is DynamicIsland.MainWindow) Settings.Current.Flush();   // a slider's last move is not lost
         _mutex?.Dispose();
+        _quit?.Dispose();
         base.OnExit(e);
     }
 }

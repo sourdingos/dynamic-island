@@ -57,12 +57,12 @@ Get-Process | Where-Object { $_.ProcessName -like 'Atoll-Study*' } | Stop-Proces
 
 function Install([string[]]$more) { (Start-Process $setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/LANG=ru') + $more) -PassThru -Wait).ExitCode }
 function Mine { Get-Process AtollStudy -ErrorAction SilentlyContinue }
-# asked to go, as the setup asks it; ended by force if it doesn't
+# asked to end, as the setup asks it; by force if it stays
 function Leave {
   if (-not (Mine)) { return }
-  $c = [Diagnostics.Stopwatch]::StartNew(); "asked to go: $(taskkill /IM AtollStudy.exe 2>&1)"
-  while ((Mine) -and $c.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 100 }
-  "gone after {0:0.0} s: {1}" -f $c.Elapsed.TotalSeconds, $(if (Mine) { 'no, by force' } else { 'yes' })
+  $c = [Diagnostics.Stopwatch]::StartNew(); $e = [Threading.EventWaitHandle]::OpenExisting('AtollStudy.Quit'); $e.Set() | Out-Null; $e.Dispose()
+  while ((Mine) -and $c.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 50 }
+  Check ('asked to end, it is gone after {0:0.0} s' -f $c.Elapsed.TotalSeconds) (-not (Mine))
   Mine | Stop-Process -Force; Start-Sleep 1
 }
 # a click where there is nothing but the desktop: whatever is open folds
@@ -173,9 +173,10 @@ Check "enough for today: $(@(Log 'a word came by itself').Count) words, no third
 
 "=== installed over itself while it runs"
 $had = Answers
-$code = Install
-Check "the setup says $code" ($code -eq 0)
-Check 'it was closed for that' (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue))
+$ends = @(Log 'asked to end').Count
+$c = [Diagnostics.Stopwatch]::StartNew(); $code = Install
+Check "the setup says $code after $([math]::Round($c.Elapsed.TotalSeconds)) s" ($code -eq 0)
+Check 'it was asked to end for that, and did' (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -and @(Log 'asked to end').Count -eq $ends + 1)
 Check "the words are as they were: $(Answers) answers" (@((Kept).Sets).Count -eq 2 -and @(((Kept).Sets | Where-Object Name -eq 'Поездка').Lessons.Words).Count -eq 41 -and (Answers) -eq $had)
 Get-Content $log | Where-Object { $_ -match 'Exception|FAIL|not answering' } | Select-Object -Last 12
 Leave

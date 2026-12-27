@@ -152,11 +152,32 @@ begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
+function OpenEvent(Access, Inherit: Integer; Name: String): Integer; external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: Integer): Integer; external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: Integer): Integer; external 'CloseHandle@kernel32.dll stdcall';
+
+{ (own) Ask a running island to end. It saves what it has, puts back what it changed in Windows, and its event goes with it.
+  Without one there is none running, or one from before own.12. }
+procedure AskIslandToEnd();
+var
+  Event, I: Integer;
+begin
+  for I := 0 to 80 do
+  begin
+    Event := OpenEvent(2, 0, '{#Exe}.Quit');
+    if Event = 0 then Exit;
+    if I = 0 then SetEvent(Event);
+    CloseHandle(Event);
+    Sleep(100);
+  end;
+end;
+
 { Close a running island gently (it saves cookies and settings), then make sure it is gone. }
 procedure CloseIsland();
 var
   Code: Integer;
 begin
+  AskIslandToEnd();
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#Exe}.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1500);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#Exe}.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
