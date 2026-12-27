@@ -30,7 +30,7 @@ public partial class MainWindow
         var home = Path.Combine(Path.GetTempPath(), "Atoll stand-ins " + Environment.ProcessId, "Programs of nobody");
         var log = Path.Combine(home, "log.txt");
         string Said() => File.Exists(log) ? File.ReadAllText(log) : "";
-        var kinds = new[] { ("Plain", "plain", 2), ("Asks", "asks", 0), ("Slow", "slow", 0), ("Tray", "tray", 0), ("Hidden", "hidden", 1), ("Deaf", "deaf", 0), ("Refuses", "refuses", 0), ("Nothing", "none", 0), ("Works", "works", 0), ("Big", "big", 0) };
+        var kinds = new[] { ("Plain", "plain", 2), ("Asks", "asks", 0), ("Slow", "slow", 0), ("Tray", "tray", 0), ("Hidden", "hidden", 1), ("Deaf", "deaf", 0), ("Refuses", "refuses", 0), ("Nothing", "none", 0), ("Works", "works", 0), ("Big", "big", 0), ("Saves", "saves", 0) };
         foreach (var (name, how, children) in kinds)
         {
             var at = Path.Combine(home, name);
@@ -39,9 +39,9 @@ public partial class MainWindow
             Process.Start(new ProcessStartInfo(Path.Combine(at, name + ".exe"), $"{how} \"{log}\" {children} \"some words\"") { UseShellExecute = false })!.Dispose();
         }
         var clock = Stopwatch.StartNew();
-        while (Said().Split('\n').Count(l => l.Contains(": ready")) < 9 && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
+        while (Said().Split('\n').Count(l => l.Contains(": ready")) < kinds.Length - 1 && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
         await Task.Delay(1500);
-        check($"they run, after {clock.ElapsedMilliseconds} ms: {Said().Split('\n').Count(l => l.Contains(": ready some words"))} of 9 are ready", Said().Split('\n').Count(l => l.Contains(": ready some words")) == 9);
+        check($"they run, after {clock.ElapsedMilliseconds} ms: {Said().Split('\n').Count(l => l.Contains(": ready some words"))} of {kinds.Length - 1} are ready", Said().Split('\n').Count(l => l.Contains(": ready some words")) == kinds.Length - 1);
 
         // ---- the whole computer looked at, nothing touched
         var rules = SweepRules() with { Mode = "back", KeepHeard = false };
@@ -85,7 +85,7 @@ public partial class MainWindow
         await Task.Delay(1200);
         Snap(folder, "sweepreal-list");
         var chosen = _sweepNow.FindAll(SweepTicked);
-        check($"{chosen.Count} to close, no other", chosen.Count == 10 && chosen.All(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase)));
+        check($"{chosen.Count} to close, no other", chosen.Count == kinds.Length && chosen.All(p => p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase)));
         if (chosen.Any(p => !p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase))) return;
         clock.Restart();
         await SweepGo(chosen, force: false);
@@ -93,11 +93,12 @@ public partial class MainWindow
         Snap(folder, "sweepreal-done");
         string Ends(string name) => _sweepEnds.FirstOrDefault(e => e.Key.EndsWith("\\" + name.ToLowerInvariant() + ".exe")).Value?.ToString() ?? "gone";
         bool Lives(string name) => Process.GetProcessesByName(name) is { Length: > 0 };
-        check($"done in {took} ms: " + string.Join(", ", kinds.Select(k => k.Item1 + " " + Ends(k.Item1) + (Lives(k.Item1) ? ", lives" : ""))), _sweepDone is { Closed: 8, Of: 10 });
+        check($"done in {took} ms: " + string.Join(", ", kinds.Select(k => k.Item1 + " " + Ends(k.Item1) + (Lives(k.Item1) ? ", lives" : ""))), _sweepDone is { } said && said.Closed == kinds.Length - 2 && said.Of == kinds.Length);
         check("the one that asks stays, and says so", Ends("Asks") == "Asks" && Lives("Asks"));
         check("the one that refuses stays, and hears that the session goes on", Ends("Refuses") == "Refuses" && Lives("Refuses") && Said().Contains("Refuses: session goes on"));
         check("with a window: closed by its cross, its children too", !Lives("Plain") && Said().Contains("Plain: bye") && !Said().Contains("Plain: asked to end"));
-        check("still writing as its window has gone: let to finish", !Lives("Slow") && Said().Contains("Slow: written"));
+        check("has something to do yet as its window has gone, which was hidden first: let to finish", !Lives("Slow") && Said().Contains("Slow: written"));
+        check("writes long after it was told that the session ends: let to finish", !Lives("Saves") && Said().Contains("Saves: session ends") && Said().Contains("Saves: written"));
         check("hides on its cross: told that the session ends, goes by itself", !Lives("Tray") && Said().Contains("Tray: hides") && Said().Contains("Tray: session ends") && Said().Contains("Tray: bye"));
         check("without a window: told the same", !Lives("Hidden") && Said().Contains("Hidden: session ends") && Said().Contains("Hidden: bye"));
         check("doesn't listen, has nothing to listen with: ended", !Lives("Deaf") && Said().Contains("Deaf: session ends") && !Said().Contains("Deaf: bye") && !Lives("Nothing"));
@@ -108,7 +109,7 @@ public partial class MainWindow
         int had = Ready();
         await SweepBack();
         clock.Restart();
-        int speak = words ? 7 : 8;   // the one without a window says nothing, unless it has lost its words
+        int speak = kinds.Length - (words ? 3 : 2);   // the one without a window says nothing, unless it has lost its words; two never went
         while (Ready() < had + speak && clock.Elapsed < TimeSpan.FromSeconds(60)) await Task.Delay(200);
         check($"started again{(words ? " with the words they had" : "")}: {Ready() - had} of {speak}", Ready() == had + speak && _sweepGone.Count == 0);
 
@@ -119,7 +120,7 @@ public partial class MainWindow
         chosen = _sweepNow.FindAll(SweepTicked);
         if (chosen.Any(p => !p.Path.StartsWith(home, StringComparison.OrdinalIgnoreCase))) return;
         await SweepGo(chosen, force: true);
-        check("by force all of them go: " + _sweepDone, _sweepDone is { } d && d.Closed == d.Of && d.Of == 10 && kinds.All(k => !Lives(k.Item1)));
+        check("by force all of them go: " + _sweepDone, _sweepDone is { } d && d.Closed == d.Of && d.Of == kinds.Length && kinds.All(k => !Lives(k.Item1)));
         _settings.SweepMode = "all"; _settings.SweepOnly.Clear();
         _sweepGone.Clear(); _sweepNow = []; _sweepEnds.Clear(); _sweepDone = null; _sweepAt = 0;
         CloseHomeWidget();

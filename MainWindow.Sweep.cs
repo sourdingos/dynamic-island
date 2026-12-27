@@ -252,7 +252,13 @@ public partial class MainWindow
 #endif
                     if (SweepPretends) { Thread.Sleep(400 + p.Procs.Count * 40); return (null, SweepCloser.End.Closed); }
                     var gone = SweepCloser.Remember(p);
+#if DEBUG
+                    var took = Stopwatch.StartNew();
+                    try { return (gone, SweepCloser.Close(p, force)); }
+                    finally { if (_sweepReal) Log.Write($"own:    {p.Exe}: {took.ElapsedMilliseconds} ms"); }
+#else
                     return (gone, SweepCloser.Close(p, force));
+#endif
                 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                 _sweepEnds[p.Key] = end;
                 if (end == SweepCloser.End.Closed)

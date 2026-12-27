@@ -196,6 +196,8 @@ public class OwnSweepTests
         Assert.Equal(Stay.Goes, WhyStays(Doing(archiver, 0.05, 4), R()));            // open and idle
         Assert.Equal(Stay.Busy, WhyStays(Doing(@"C:\Users\me\Downloads\Some Setup 2.1.exe", 0.6, 0), R()));
         Assert.Equal(Stay.Busy, WhyStays(Doing(@"C:\Program Files\obs-studio\bin\64bit\obs64.exe", 0.1, 700, "OBS Studio"), R()));
+        Assert.Equal(Stay.Busy, WhyStays(Doing(@"C:\AI\ComfyUI\python_embeded\python.exe", 0.9, 0, "Python"), R()));   // draws a picture…
+        Assert.Equal(Stay.Goes, WhyStays(Doing(@"C:\AI\ComfyUI\python_embeded\python.exe", 0.01, 0, "Python"), R()));  // …and waits for the next one
         Assert.Equal(Stay.Goes, WhyStays(Doing(Chrome, 1, 5000), R()));              // a browser: only a download holds it
         Assert.Equal(Stay.Never, WhyStays(Doing(copier, 0, 3000), R() with { Never = ["copier"] }));
         Assert.Equal(Stay.Goes, WhyStays(Doing(copier, 0, 3000), R("only") with { Only = ["copier"] }));

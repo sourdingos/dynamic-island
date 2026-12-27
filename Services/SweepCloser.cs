@@ -21,6 +21,8 @@ public static class SweepCloser
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool TerminateProcess(IntPtr h, uint code);
     [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(IntPtr h, out long made, out long gone, out long kernel, out long user);
+    [DllImport("kernel32.dll")] private static extern bool GetProcessIoCounters(IntPtr h, out Io io);
+    [StructLayout(LayoutKind.Sequential)] private struct Io { public ulong Reads, Writes, Others, Read, Written, Other; }
     [DllImport("kernel32.dll", EntryPoint = "K32EmptyWorkingSet")] private static extern bool EmptyWorkingSet(IntPtr h);
 
     /// <summary>The processes of a program, held: a number given again to another process is not taken for one of them.</summary>
@@ -41,6 +43,26 @@ public static class SweepCloser
 
         public HashSet<int> Alive => [.. _all.Where(p => Native.WaitForSingleObjectEx(p.Handle, 0, false) != 0).Select(p => p.Id)];
         public bool Gone => _all.All(p => Native.WaitForSingleObjectEx(p.Handle, 0, false) == 0);
+
+        /// <summary>Do they write or reckon anything to speak of in the next half a second? (That is how long it takes to tell.)</summary>
+        public bool Work()
+        {
+            (long Time, ulong Bytes) Done()
+            {
+                long time = 0;
+                ulong bytes = 0;
+                foreach (var (_, h) in _all)
+                {
+                    if (GetProcessTimes(h, out _, out _, out long kernel, out long user)) time += kernel + user;
+                    if (GetProcessIoCounters(h, out var io)) bytes += io.Written;
+                }
+                return (time, bytes);
+            }
+            var was = Done();
+            Thread.Sleep(500);
+            var now = Done();
+            return now.Time - was.Time >= 30 * TimeSpan.TicksPerMillisecond || now.Bytes - was.Bytes >= 64 << 10;
+        }
 
         /// <summary>The first of them first: it can't start the others again.</summary>
         public void EndAll()
@@ -93,8 +115,11 @@ public static class SweepCloser
             Until(() => held.Gone || Shut() || Asks(), patience);
             if (held.Gone) return End.Closed;
             if (!Shut()) return force ? Finish(held) : End.Asks;
-            // no window is left of it: it goes by itself, and may have something to write yet. Only hidden: it has gone to the tray
-            if (Until(() => held.Gone, windows.Any(Native.IsWindow) ? 700 : 10_000)) return End.Closed;
+            // no window is left of it: it goes by itself, and may have something to write yet. Only hidden, and still there after a while: it has
+            // gone to the tray. (Seen once it says nothing: on its way out a window is hidden first, too)
+            long tray = Environment.TickCount64 + 700;
+            Until(() => held.Gone || Environment.TickCount64 > tray && windows.Any(Native.IsWindow), 10_000);
+            if (held.Gone) return End.Closed;
         }
         var alive = held.Alive;
         var there = ProcessList.WindowsOf(alive);
@@ -109,6 +134,8 @@ public static class SweepCloser
             SayEnd(there, asked: true);
             if (Until(() => held.Gone, 4000)) return End.Closed;
         }
+        // it doesn't go. While it is at something it may be saving it: it has longer for that than Windows gives it as it shuts down
+        if (!force) Until(() => held.Gone || !held.Work(), 20_000);
         return Finish(held);
     }
 

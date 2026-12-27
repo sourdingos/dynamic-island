@@ -3,11 +3,12 @@ using System.Runtime.InteropServices;
 
 // "Name.exe <how> <file to write what happens to> [children]"
 //   plain    closes its window and goes             asks     on its cross asks a question and stays
-//   slow     closes its window, writes 2.5 s more    tray     on its cross hides; goes as the session ends
+//   slow     hides its window, closes it a moment later, needs 2.5 s more     tray     on its cross hides; goes as the session ends
 //   hidden   no window to see; goes as the session ends
 //   deaf     no window to see, doesn't listen         refuses  no window to see, says no to the session's end
 //   none     no window at all
 //   works    no window to see; writes some megabytes a second          big      no window to see; holds 90 MB
+//   saves    no window to see; as the session ends it writes for 6 s, then goes
 internal static class Program
 {
     private const int Close = 0x10, Destroy = 0x02, QueryEnd = 0x11, EndSession = 0x16;
@@ -62,6 +63,12 @@ internal static class Program
         Say("ready " + string.Join(' ', args.Skip(3)));
         while (GetMessageW(out var m, 0, 0, 0) > 0) DispatchMessageW(ref m);
         if (_how == "slow") { Thread.Sleep(2500); Say("written"); }
+        if (_how == "saves")
+        {
+            using (var f = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.DeleteOnClose))
+                for (int i = 0; i < 60; i++) { f.Position = 0; f.Write(new byte[100 << 10]); f.Flush(); Thread.Sleep(100); }
+            Say("written");
+        }
         Say("bye");
         GC.KeepAlive(held);
         return 0;
@@ -72,6 +79,7 @@ internal static class Program
         switch (m)
         {
             case Close when _how == "tray": Say("hides"); ShowWindow(h, 0); return 0;
+            case Close when _how == "slow": ShowWindow(h, 0); Thread.Sleep(400); DestroyWindow(h); return 0;
             case Close when _how == "asks": Say("asks"); if (MessageBoxW(h, "Save?", "Not saved", 0x3) == 7) DestroyWindow(h); return 0;
             case Close: DestroyWindow(h); return 0;
             case Destroy: PostQuitMessage(0); return 0;
