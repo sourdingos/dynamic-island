@@ -11,13 +11,16 @@ on:
         options: [look, speed, sound, part, cost, profile, glass, carry, study]
         default: look
       part:
-        description: 'which part ("time", "home", "sides"…): see OwnTestAsync; for cost: "rest"'
+        description: 'which part ("time", "home", "sides"…): see OwnTestAsync; for cost: "rest"; for study: "inside", "install" or the number of a run of Build, whose own setup is then tried'
         default: ''
 
 jobs:
   look:
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read   # "study" can take the setup of a finished build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -60,4 +63,6 @@ jobs:
       - name: Study
         if: inputs.what == 'study'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./.github/study.ps1 -part "${{ inputs.part }}"

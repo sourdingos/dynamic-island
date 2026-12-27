@@ -1,6 +1,6 @@
 # Atoll Study on a real Windows (check.yml, "study"): its own checks and pictures; then installed with its own setup and used as a pupil would, with a real mouse and
 # keyboard; asked whether it goes to the internet; installed over itself; and at last beside the island, which must not notice it come and go.
-# -part "inside": only the first; "install": all but the first.
+# -part "inside": only the first; "install": all but the first; a number: all but the first with the setup that run of Build has made, the very file people get.
 param([string]$part)
 . "$PSScriptRoot/check.ps1" -only $true
 $ErrorActionPreference = 'Continue'
@@ -27,7 +27,7 @@ function Picture($name) { Desktop $name }
 $tree = "$env:TEMP\study"
 git worktree add -q $tree HEAD
 
-if ($part -ne 'install') {
+if ($part -in '', 'inside') {
   "=== the checks from within"
   dotnet build "$tree\DynamicIsland.csproj" -c Debug -r win-x64 --self-contained false -v q -nologo -p:Edition=Study
   $exe = "$tree\bin\Debug\net10.0-windows10.0.19041.0\win-x64\AtollStudy.exe"
@@ -46,12 +46,15 @@ if ($part -ne 'install') {
 if ($part -eq 'inside') { "study: done, $bad failed"; if ($bad) { exit 1 }; return }
 
 "=== the setup"
-dotnet publish "$tree\DynamicIsland.csproj" -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Edition=Study -o "$tree\publish\AtollStudy" -v q -nologo
-$iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 1 }
-& $iscc /Q /DStudy /DAppVer=1.0 "$tree\installer\DynamicIsland.iss"
+if ($part -match '^\d+$') { gh run download $part -R $env:GITHUB_REPOSITORY -n Atoll-Study-1.0-setup -D "$tree\dist" }
+else {
+  dotnet publish "$tree\DynamicIsland.csproj" -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Edition=Study -o "$tree\publish\AtollStudy" -v q -nologo
+  $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+  if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 1 }
+  & $iscc /Q /DStudy /DAppVer=1.0 "$tree\installer\DynamicIsland.iss"
+}
 $setup = "$tree\dist\Atoll-Study-1.0-setup.exe"
-Check "made: $([math]::Round((Get-Item $setup).Length / 1MB)) MB" (Test-Path $setup)
+Check "made: $([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB, sha256 $((Get-FileHash $setup).Hash)" (Test-Path $setup)
 $p = Start-Process $setup -ArgumentList '/LANG=ru' -PassThru; Start-Sleep 6; Picture 'setup'
 Get-Process | Where-Object { $_.ProcessName -like 'Atoll-Study*' } | Stop-Process -Force; Start-Sleep 2
 
