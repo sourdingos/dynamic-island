@@ -163,12 +163,17 @@ GitHub Actions собирает установщик и ZIP после кажд�
 
 Там же есть `Check on Windows` (запускается вручную, кнопка Run workflow), проверки на настоящей Windows: `look` (собственные тесты, настоящая мышь и клавиатура, снимки экрана в журнале), `speed` (что задерживает интерфейс), `cost` (сколько процессора берёт то, что двигается; `rest` в поле «part» разбирает остров в покое, `games` меряет оформления на игровые темы, `capsule` частоту кадров на капсуле), `glass` (стекло и размытие под плашками поверх полосатого окна), `profile` (на что уходит процессорное время, по потокам), `part` (одна часть собственных тестов), `sound` (что слышно; машине GitHub для этого ставится виртуальная звуковая карта, сама она потом удаляется). Скрипты: `.github/*.ps1`.
 
-На своём компьютере с Windows и .NET 10 SDK:
+Минуты GitHub: на бесплатном тарифе 2000 в месяц, Windows считается вдвое. Сборка берёт около 11, большой набор проверок `look` 30–40. Когда они кончаются, запуск падает за пару секунд с сообщением о платежах и лимите («recent account payments have failed or your spending limit needs to be increased»); счётчик обнуляется в день начала расчётного месяца (Settings → Billing and licensing).
+
+Без GitHub, на своём компьютере с Windows: поставить .NET 10 SDK (`winget install -e --id Microsoft.DotNet.SDK.10`), скачать код (Code → Download ZIP), распаковать и в этой папке в PowerShell:
 
 ```
-dotnet test tests/DynamicIsland.Tests -c Release
-dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -o publish/DynamicIsland
+taskkill /IM DynamicIsland.exe
+dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o "$env:LOCALAPPDATA\Programs\DynamicIsland"
+& "$env:LOCALAPPDATA\Programs\DynamicIsland\DynamicIsland.exe"
 ```
+
+Новая версия встаёт в папку установленной; настройки лежат отдельно и не меняются. Тесты: `dotnet test tests/DynamicIsland.Tests -c Release`.
 
 ## Ролики о программе
 

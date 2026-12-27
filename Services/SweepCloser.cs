@@ -26,7 +26,7 @@ public static class SweepCloser
     [DllImport("kernel32.dll", EntryPoint = "K32EmptyWorkingSet")] private static extern bool EmptyWorkingSet(IntPtr h);
 
     /// <summary>The processes of a program, held: a number given again to another process is not taken for one of them.</summary>
-    private sealed class Held : IDisposable
+    internal sealed class Held : IDisposable
     {
         private readonly List<(int Id, IntPtr Handle)> _all = [];
 

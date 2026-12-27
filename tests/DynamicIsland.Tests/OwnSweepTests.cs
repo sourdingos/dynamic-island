@@ -203,6 +203,31 @@ public class OwnSweepTests
         Assert.Equal(Stay.Goes, WhyStays(Doing(copier, 0, 3000), R("only") with { Only = ["copier"] }));
     }
 
+    /// <summary>A program told to end that still writes isn't ended: this one writes, and is seen at it.</summary>
+    [Fact]
+    public void One_that_writes_is_seen_at_it()
+    {
+        var me = ProcessList.Read().Find(p => p.Id == Environment.ProcessId);
+        if (me.Written == 0) return;   // (Wine doesn't tell)
+        var file = Path.GetTempFileName();
+        using var enough = new ManualResetEventSlim();
+        var writing = Task.Run(() =>
+        {
+            var piece = new byte[64 << 10];
+            using var f = File.Create(file);
+            while (!enough.Wait(20)) { f.Position = 0; f.Write(piece); f.Flush(); }
+        });
+        using (var held = new SweepCloser.Held([new Proc(me.Id, me.Parent, me.Name, "", me.Bytes, me.Started)]))
+        {
+            Assert.False(held.Gone);
+            Assert.Contains(me.Id, held.Alive);
+            Assert.True(held.Work(reckoning: false));
+        }
+        enough.Set();
+        writing.Wait();
+        File.Delete(file);
+    }
+
     [Fact]
     public void What_takes_next_to_nothing_stays()
     {
