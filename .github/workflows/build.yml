@@ -93,4 +93,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./.github/old-builds.ps1   # (only tells for now)
+        run: ./.github/old-builds.ps1 -Delete
